@@ -70,6 +70,18 @@ class TopologyProblem:
     passive_solid: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
     passive_void: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
     weights: list | None = None
+    stress_exclude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
+    # elements left out of the stress measure (protected regions at loads and supports,
+    # osop.opt.protect); they should also be passive solid
+
+    @property
+    def stress_mask(self) -> np.ndarray | None:
+        """Elements in the stress measure (None: all)."""
+        if len(self.stress_exclude) == 0:
+            return None
+        m = np.ones(self.mesh.n_elements, bool)
+        m[np.asarray(self.stress_exclude, int)] = False
+        return m
 
     @property
     def loadcases(self) -> list:

@@ -258,7 +258,7 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
 
     loadcase_fn(mesh) -> LoadCase or list of LoadCase (weights: one per load case; the error
     estimator uses the first load case, or the first mode shape for frequency problems);
-    passive_fn(mesh) -> (solid_idx, void_idx); point_masses_fn(mesh) -> point masses
+    passive_fn(mesh) -> (solid_idx, void_idx) or (solid_idx, void_idx, stress_exclude_idx); point_masses_fn(mesh) -> point masses
     (frequency responses). ``opts.method`` selects the optimizer of every stage: SIMP-OC for
     compliance, the frequency OC of osop.opt.frequency, or the general NLP of
     osop.opt.gradient (stress, frequency, compliance and volume objectives and constraints).
@@ -270,10 +270,11 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
     cycles = []
     for cyc in range(opts.cycles + 1):
         last = cyc == opts.cycles
-        solid, void = passive_fn(mesh)
+        solid, void, *rest = passive_fn(mesh)
         lw = None if opts.method == "frequency" or (opts.method == "nlp" and opts.nlp.objective == "frequency") \
             else weights
-        prob = TopologyProblem(mesh, material, loadcase_fn(mesh), solid, void, lw)
+        prob = TopologyProblem(mesh, material, loadcase_fn(mesh), solid, void, lw,
+                               stress_exclude=rest[0] if rest else np.zeros(0, int))
         pm = point_masses_fn(mesh) if point_masses_fn else None
         res, x, xphys, fld, energy, info, volfrac, mo = _optimise(prob, opts, x0, last, pm)
         scale = mo.Emin + xphys ** mo.penal * (1 - mo.Emin)
@@ -305,7 +306,7 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
         t0 = time.perf_counter()
         new = remesh(spec, mesh, target, opts.h_max, opts.h_min, gradation=opts.gradation)
         x_new = transfer_element_field(mesh, x, new)
-        s_new, v_new = passive_fn(new)
+        s_new, v_new, *_ = passive_fn(new)
         fixed = np.zeros(new.n_elements, bool)
         fixed[s_new] = fixed[v_new] = True
         x_new[s_new], x_new[v_new] = 1.0, 0.0

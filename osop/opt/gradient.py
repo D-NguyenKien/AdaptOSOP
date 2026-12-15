@@ -221,12 +221,14 @@ class _Responses:
         xp, dp = self.dmap.physical(x)
         out = {"xp": xp, "dp": dp, "volume": float(self.v @ xp / self.Vtot), "dvolume": self.v / self.Vtot}
         if self.need_stress:
-            r = self.smodel.evaluate(xp)
+            r = self.smodel.evaluate(xp, mask=self.problem.stress_mask)
             ce = self.loads.energy(self.asm.Ke0, self.asm.edofs, r["u"])
             out.update(compliance=r["compliance"], u=r["u"],
                        dcompliance=-o.penal * (1 - o.Emin) * xp ** (o.penal - 1) * ce,
                        pn=r["pn"], dpn=r["grads"], sigma=r["sigma"],
                        max_von_mises=max(float(s.max()) for s in r["sigma"]))
+            if self.problem.stress_mask is not None:       # including the protected regions
+                out["max_von_mises_all"] = max(float((xp ** o.q * vm).max()) for vm in r["vm"])
         elif self.need_static:
             c, us = self.loads.solve(self.asm.K(o.Emin + (1 - o.Emin) * xp ** o.penal))
             ce = self.loads.energy(self.asm.Ke0, self.asm.edofs, us)
@@ -553,7 +555,7 @@ def _report(resp, z, opts):
     e = resp._scaled(z)
     a = e["a"]
     rsp = {"volume_fraction": a["volume"]}
-    for key in ("compliance", "max_von_mises"):
+    for key in ("compliance", "max_von_mises", "max_von_mises_all"):
         if key in a:
             rsp[key] = float(a[key])
     if "pn" in a:

@@ -2,6 +2,21 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.14.0 – 2026-12-15
+
+### Added
+- **Protected regions at loads and supports** (`optimization.protect`, `osop/opt/protect.py`). With a stress objective or constraint (`"protect": "auto"`, the default), every point-like load and support (a loaded face smaller than 4 h², a loaded edge shorter than 4 h in 2D, or a node set that spans less than 2 h) gets a region of radius 1.5 h that stays solid and is left out of the stress measure (p-norm, constraint and reported maximum). The radius is a length, so it does not shrink when the adaptive mesh is refined. The protected volume is capped at 30% of the volume limit. Options: `radius`, `factor`, `anchors` (`"point"` or `"all"`), `loads`, `supports`, `exclude_stress`, `max_fraction`; `false` switches it off. Works with MMA, GCMMA, IPOPT, SLSQP (uniform and adaptive meshes) and with the BESO stress objective.
+- Results: `max_von_mises_all` (including the protected elements) and `protected_regions` (radius, number of elements, volume fraction).
+- `TopologyProblem.stress_exclude`: elements left out of the stress measure (Python API).
+- 8 tests in `tests/test_protect.py`; documentation section *Protected regions at loads and supports*.
+
+### Changed
+- The pre-flight warnings about point loads and stress peaks at loads or supports now point to `protect`. The warning for peaks next to large supports explains that protection only helps if the peak is a local effect.
+
+### Measured
+- 2D L-bracket with the force on a 1 mm edge (minimum volume, stress limit 60): without protection the run is infeasible on both meshes (peak 111 at the load); with the default protection it is feasible (V = 0.46 at h = 2.5, 0.76 at h = 1.25), close to a hand-made 8 mm solid pad (0.44 and 0.73).
+- The robustness matrix is unchanged: its loads and supports act on large faces and bolt holes. Its nine infeasible compliance + stress cases are infeasible by construction (the same stress limits need a volume fraction of 0.47–0.63, the volume limit is 0.3); protecting the large supports (`"anchors": "all"`) only moved the peak to the edge of the protected band and raised it (box: 65 to 97).
+
 ## 0.13.0 – 2026-12-08
 
 ### Changed

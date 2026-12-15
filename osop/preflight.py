@@ -218,8 +218,9 @@ def _time_nlp_iteration(project: dict, mesh, mat, lcs, opt: dict, method: str) -
     from .opt.topology import TopologyProblem
     from .workflow import _nlp_options, _passive_fn, _point_masses, load_case_weights
     no = _nlp_options({k: v for k, v in opt.items() if k != "adaptive"}, method)
-    s, v = _passive_fn(opt)(mesh)
-    prob = TopologyProblem(mesh, mat, lcs, s, v, None if no.objective == "frequency" else load_case_weights(project))
+    s, v, ex = _passive_fn(opt, lambda m: lcs, project.get("mesh", {}).get("h"))(mesh)
+    prob = TopologyProblem(mesh, mat, lcs, s, v, None if no.objective == "frequency" else load_case_weights(project),
+                           stress_exclude=ex)
     sv = project.get("solver", {})
     with linsolve.configure(sv.get("method", "auto"), rtol=sv.get("rtol"), pc=sv.get("pc")):
         resp = _Responses(prob, no, _point_masses(opt.get("point_masses"), mesh))
@@ -312,8 +313,9 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
                 if nn and (nn <= 3 or small):
                     warnings.append(f"The {kind} on '{s}' acts on {nn} node(s) / a region smaller than about one "
                                     f"element: a point {kind}. Its stress is singular (it grows when the mesh is "
-                                    "refined), so a stress limit cannot be met there; spread it over a larger face "
-                                    "or keep that region solid (passive_solid) and outside the stress check.")
+                                    "refined), so a stress limit cannot be met there. With a stress measure OSOP "
+                                    "keeps that region solid and outside the stress check (optimization.protect, on "
+                                    "by default); spread the load over a larger face if possible.")
     near = None
     if "stress" in kinds or objective == "stress":
         top = np.argsort(vm)[-max(3, len(vm) // 200):]                 # top 0.5 % of the elements
@@ -336,7 +338,10 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
             near = "load or support"
             warnings.append("The highest stresses of the solid part are next to a load or a support, where the "
                             "stress depends on how the load is applied and on the mesh. Consider keeping that "
-                            "region solid (passive_solid).")
+                            "region solid and outside the stress check: optimization.protect with "
+                            "\"anchors\": \"all\" (or passive_solid). This only helps if the peak is a local effect "
+                            "of the load or support: if the stress is high along the whole support, more material "
+                            "or a higher limit is needed.")
     stress["peak_location"] = near
 
     # -- is the stress limit attainable?
@@ -352,8 +357,8 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
         elif quick_design and vol and t_solve * 30 < budget_s:
             from .opt.stress import StressModel
             from .opt.topology import SIMPOptions, TopologyProblem, run_simp
-            s, v = _passive_fn(opt)(mesh)
-            prob = TopologyProblem(mesh, mat, lcs, s, v)
+            s, v, ex = _passive_fn(opt, lambda m: lcs, h)(mesh)
+            prob = TopologyProblem(mesh, mat, lcs, s, v, stress_exclude=ex)
             rmin = float(opt.get("rmin", 2.0 * h))
             r = run_simp(prob, SIMPOptions(volfrac=float(vol), rmin=rmin, max_iter=30))
             sig = StressModel(prob, 3.0, 0.5, 8.0, Emin=1e-9).evaluate(r.xphys, gradient=False)["sigma"]

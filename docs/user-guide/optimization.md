@@ -109,7 +109,7 @@ Why weighted? Stress is a local quantity: the p-norm alone gives almost no infor
 ```
 
 !!! note
-    Apply the load on a small solid pad (`l_bracket` with `pad`, plus `passive_solid: ["pad"]`), not on a few nodes: a point load gives a singular stress that would dominate the p-norm.
+    A point load gives a singular stress that would dominate the p-norm. OSOP protects point-like loads and supports automatically (see [Protected regions](#protected-regions-at-loads-and-supports)); a small solid pad (`l_bracket` with `pad`, plus `passive_solid: ["pad"]`) is still the better model of a real load introduction.
 
 On the L-bracket (6400 elements) the stress design has a 25.9% lower peak von Mises stress than the minimum-compliance BESO design, for only 3.6% more compliance (`opt_stress_lbracket`).
 
@@ -121,6 +121,36 @@ On the L-bracket (6400 elements) the stress design has a 25.9% lower peak von Mi
 **3D.** The same method works on tetrahedral and hexahedral meshes (six stress components, the 3D von Mises stress). The `l_bracket_3d` geometry is the L-bracket extruded to a thickness `T`. With 13 356 tetrahedra (h = 3) the stress design lowers the peak von Mises stress by 24% for 2.2% more compliance (`opt_stress_lbracket_3d`).
 
 ![3D L-bracket: minimum compliance and stress-based designs](../benchmarks/stress_lbracket_3d.png)
+
+## Protected regions at loads and supports
+
+At a point load or a point support the linear-elastic stress is singular: it keeps growing when the mesh is refined. A stress limit that includes those elements cannot be met, and the run ends infeasible whatever the design. The usual remedy in stress-based topology optimization is to keep a small region around the load and the support solid and to check the stress outside it. OSOP does this by itself whenever a stress objective or constraint is used (`"protect": "auto"`, the default):
+
+- **Which loads and supports:** only point-like ones (`"anchors": "point"`): a loaded face smaller than 4 h² in 3D (a loaded edge shorter than 4 h in 2D), or a node set that spans less than 2 h, where h is `mesh.h`.
+- **Region:** every element that touches a loaded or supported node, and every element whose centroid lies within `radius` of one (default 1.5 h). The radius is a length, so it does not shrink when the adaptive mesh is refined near the load.
+- **Treatment:** the region is passive solid, and its elements are left out of the stress measure (p-norm, constraint, reported `max_von_mises`). `results.json` also gives `max_von_mises_all` (including the protected elements) and `protected_regions` (radius, number of elements, volume fraction).
+- **Volume:** the protected volume may use at most 30% of the volume limit (`max_fraction`); the radius is reduced if needed.
+
+```json
+"optimization": {"type": "topology", "objective": "volume",
+                 "constraints": [{"type": "stress", "limit": 60}],
+                 "protect": {"radius": 4.0, "anchors": "point"}}
+```
+
+`"protect": false` switches it off; `true` or a dict switches it on also without a stress measure (the region is then only kept solid). Options: `radius` (length), `factor` (radius in units of h, 1.5), `anchors` (`"point"` or `"all"`), `loads`, `supports` (both true), `exclude_stress` (true), `max_fraction` (0.3).
+
+Measured on the 2D L-bracket with the force on a 1 mm edge (minimum volume, stress limit 60, MMA):
+
+| | h = 2.5 | h = 1.25 |
+|---|---|---|
+| no protection | infeasible, peak 111 at the load | infeasible, peak 111 at the load |
+| `protect` (default) | feasible, V = 0.46 | feasible, V = 0.76 |
+| 8 mm solid pad (`passive_solid`, reference) | feasible, V = 0.44 | feasible, V = 0.73 |
+
+The automatic region gives nearly the same design as a hand-made pad. (The larger volume on the finer mesh comes from the re-entrant corner, whose stress is singular too; round the corner in the geometry.)
+
+!!! warning "Loads and supports on large faces"
+    `"anchors": "all"` also protects loads and supports that act on large faces. This rarely helps: on the four 3D parts of the robustness matrix, whose supports are whole faces or bolt holes, the stress peak only moved to the edge of the protected band and rose (box: 65 to 97), because the band took about 10% of the volume. There, an infeasible result means that the limit needs more material: the same stress limits are met with a volume fraction of 0.47–0.63, not 0.3.
 
 ## Frequency topology optimization
 

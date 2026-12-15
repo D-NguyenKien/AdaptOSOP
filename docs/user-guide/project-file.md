@@ -150,6 +150,7 @@ With `"objective": "stress"` (BESO), the BESO keys plus:
 | `stress_weight` | 0.5 | weight \(w\) of the p-norm stress in \(J = (1-w)c/c_0 + wP/P_0\) (0: compliance BESO) |
 | `pnorm` | 8 | p-norm exponent |
 | `q` | 0.5 | stress relaxation exponent |
+| `protect` | `"auto"` | protected regions at point-like loads and supports (on for the stress objective), as for the gradient-based methods below |
 
 With `"objective": "frequency"` (SIMP, maximum fundamental eigenfrequency):
 
@@ -188,8 +189,9 @@ With `"method": "mma"`, `"gcmma"`, `"ipopt"` or `"slsqp"`:
 | `fallback` | `"mma"` | IPOPT only: `"mma"`, `"gcmma"` or `null`. If IPOPT fails in an outer loop (restoration failure, error), the loop is repeated with this method, which also runs the remaining loops; `null` stops with the error instead |
 | `adaptive` | on | adaptive remeshing between optimizer runs, as for SIMP (`false` for a uniform mesh) |
 | `passive_solid` / `passive_void`, `point_masses` | | as above |
+| `protect` | `"auto"` | protected regions at point-like loads and supports, kept solid and left out of the stress measure; `"auto"`: on when a stress objective or constraint is used. `false`, `true` or `{radius, factor, anchors, loads, supports, exclude_stress, max_fraction}`, see [Protected regions](optimization.md#protected-regions-at-loads-and-supports) |
 
-Results: `objective_value`, `constraints` (value, limit, satisfied), `feasible`, `volume_fraction`, `compliance`, `max_von_mises`, `frequencies`, `load_factors`, `solver_messages`, `history`.
+Results: `objective_value`, `constraints` (value, limit, satisfied), `feasible`, `volume_fraction`, `compliance`, `max_von_mises` (outside protected regions), `max_von_mises_all` (including them, when some are left out), `protected_regions`, `frequencies`, `load_factors`, `solver_messages`, `history`.
 
 ### `shape_rbf`
 

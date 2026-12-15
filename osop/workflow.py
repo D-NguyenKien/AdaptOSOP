@@ -99,12 +99,51 @@ def _single_loadcase_fn(bcs_spec, loads_spec):
     return fn
 
 
-def _passive_fn(opt: dict):
+def _stress_involved(opt: dict) -> bool:
+    """Does the topology optimization use a stress measure (objective or constraint)?"""
+    if opt.get("objective") == "stress":
+        return True
+    return any(c.get("type") == "stress" for c in opt.get("constraints", []) or [])
+
+
+def _protect_options(opt: dict):
+    """optimization.protect (default "auto": on when a stress measure is used) -> ProtectOptions or None."""
+    from .opt.protect import protect_options
+    spec = opt.get("protect", "auto")
+    if spec == "auto":
+        spec = _stress_involved(opt)
+    return protect_options(spec)
+
+
+def _volume_limit(opt: dict):
+    vol = next((c.get("limit") for c in opt.get("constraints", []) or [] if c.get("type") == "volume"), None)
+    return float(vol if vol is not None else opt["volfrac"]) if (vol is not None or "volfrac" in opt) else None
+
+
+def _passive_fn(opt: dict, lcf=None, h0: float | None = None):
+    """fn(mesh) -> (passive solid, passive void, elements left out of the stress measure).
+    With protection on (optimization.protect, see osop.opt.protect) and a load case function
+    ``lcf``, the elements next to loads and supports are added to the passive solid set and,
+    unless ``exclude_stress`` is false, left out of the stress measure."""
+    po = _protect_options(opt) if lcf is not None else None
+    prot = None
+    if po is not None:
+        from .opt.protect import protect_fn
+        prot = protect_fn(po, lcf, h0, _volume_limit(opt))
+
     def fn(mesh: Mesh):
         s = [mesh.element_sets[n] for n in opt.get("passive_solid", []) if n in mesh.element_sets]
         v = [mesh.element_sets[n] for n in opt.get("passive_void", []) if n in mesh.element_sets]
         cat = lambda a: np.concatenate(a) if a else np.zeros(0, int)  # noqa: E731
-        return cat(s), cat(v)
+        solid, void, ex = np.unique(cat(s)), np.unique(cat(v)), np.zeros(0, int)
+        if prot is not None:
+            pe = np.setdiff1d(prot(mesh), void)
+            solid = np.union1d(solid, pe)
+            if po.exclude_stress:
+                ex = pe
+        return solid, void, ex
+
+    fn.protect = prot
     return fn
 
 
@@ -432,7 +471,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 if "adaptive" in opt:
                     _check_adaptive_topology(opt, errors)
                 unknown = set(opt) - set(NLP_KEYS) - {"type", "method", "volfrac", "passive_solid", "passive_void", "adaptive",
-                                                       "point_masses", "export", "retry", "preflight"}
+                                                       "point_masses", "export", "retry", "preflight", "protect"}
                 for k in sorted(unknown):
                     warnings.append(f"option '{k}' is not used by method '{method}'")
             elif objective not in TOPOLOGY_OBJECTIVES:
@@ -476,6 +515,11 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 errors.append(f"optimization.method must be one of {TOPOLOGY_METHODS}")
             if opt.get("export"):
                 _export_options(opt["export"])
+            if "protect" in opt and opt["protect"] != "auto":
+                po = _protect_options(opt)
+                if po is not None and not _stress_involved(opt) and po.exclude_stress:
+                    warnings.append("optimization.protect keeps the regions at loads and supports solid; "
+                                    "no stress measure is used, so exclude_stress has no effect")
         except (TypeError, ValueError) as exc:
             errors.append(f"invalid topology options: {exc}")
     if errors:
@@ -639,7 +683,23 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         results["adaptive_mesh"] = ad
         step("adaptive mesh: " + ("ON" if ad["used"] else "OFF") + f" - {ad['reason']}")
         so = SIMPOptions(**{k: opt[k] for k in SIMP_KEYS if k in opt})
-        pf = _passive_fn(opt)
+        h_design = project.get("mesh", {}).get("h")      # the design resolution (adaptive: also h)
+        pf = _passive_fn(opt, lcf, float(h_design) if h_design else None)
+        if pf.protect is not None:
+            m0 = mesh if "adaptive" not in opt else None
+            if m0 is not None:
+                pe = pf.protect(m0)
+                vv = m0.measures()
+                results["protected_regions"] = {"radius": float(pf.protect.radius), "n_elements": int(len(pe)),
+                                                "volume_fraction": float(vv[pe].sum() / vv.sum()),
+                                                "exclude_stress": bool(_protect_options(opt).exclude_stress)}
+            else:
+                po = _protect_options(opt)
+                results["protected_regions"] = {"radius": float(po.radius if po.radius is not None
+                                                                else po.factor * float(h_design or _h0(opt))),
+                                                "exclude_stress": bool(po.exclude_stress)}
+            step("protected regions at loads and supports: kept solid"
+                 + (" and left out of the stress measure" if _protect_options(opt).exclude_stress else ""))
         objective, method = _topology_kind(opt)
         weights = load_case_weights(project)
         if method in NLP_METHODS:
@@ -658,8 +718,9 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                 r = out["result"]
                 results["cycles"] = out["cycles"]
             else:
-                s, v = pf(mesh)
-                prob = TopologyProblem(mesh, mat, lcf(mesh), s, v, None if no.objective == "frequency" else weights)
+                s, v, ex = pf(mesh)
+                prob = TopologyProblem(mesh, mat, lcf(mesh), s, v, None if no.objective == "frequency" else weights,
+                                       stress_exclude=ex)
                 r = run_nlp_topology(prob, no, point_masses=_point_masses(opt.get("point_masses"), mesh))
             results.update({"objective": no.objective, "objective_value": r.objective_value,
                             "constraints": r.constraints, "feasible": r.feasible, **r.responses,
@@ -678,10 +739,12 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         if objective == "stress":
             from .opt.stress import StressOptions, run_stress_beso
             step("stress-based topology optimisation (BESO, p-norm von Mises, adjoint)")
-            s, v = pf(mesh)
-            r = run_stress_beso(TopologyProblem(mesh, mat, lcf(mesh), s, v, weights),
+            s, v, ex = pf(mesh)
+            r = run_stress_beso(TopologyProblem(mesh, mat, lcf(mesh), s, v, weights, stress_exclude=ex),
                                 StressOptions(**{k: opt[k] for k in STRESS_KEYS if k in opt}))
             results.update({"max_von_mises": r.max_von_mises, "pnorm_stress": r.pnorm_stress})
+            if len(ex):
+                results["max_von_mises_all"] = float(np.max(r.von_mises))
         elif objective == "frequency":
             from .opt.frequency import FrequencyOptions, run_frequency
             step("frequency topology optimisation (SIMP, maximum fundamental eigenfrequency)")
@@ -696,7 +759,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                 r = out["result"]
                 results["cycles"] = out["cycles"]
             else:
-                s, v = pf(mesh)
+                s, v, _ = pf(mesh)
                 r = run_frequency(TopologyProblem(mesh, mat, lcf(mesh), s, v), fo,
                                   point_masses=_point_masses(opt.get("point_masses"), mesh))
             results.update({"frequencies": r.frequencies.tolist(), "initial_frequencies": r.initial_frequencies.tolist(),
@@ -704,7 +767,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         elif method == "beso":
             from .opt.beso import BESOOptions, run_beso
             step("topology optimisation (BESO, soft-kill)")
-            s, v = pf(mesh)
+            s, v, _ = pf(mesh)
             r = run_beso(TopologyProblem(mesh, mat, lcf(mesh), s, v, weights),
                          BESOOptions(**{k: opt[k] for k in BESO_KEYS if k in opt}))
         elif "adaptive" in opt:
@@ -717,7 +780,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             results["cycles"] = out["cycles"]
         else:
             step("topology optimisation (SIMP-OC" + (", Heaviside projection)" if so.projection else ")"))
-            s, v = pf(mesh)
+            s, v, _ = pf(mesh)
             r = run_simp(TopologyProblem(mesh, mat, lcf(mesh), s, v, weights), so)
         if objective != "frequency":
             results["compliance"] = r.compliance

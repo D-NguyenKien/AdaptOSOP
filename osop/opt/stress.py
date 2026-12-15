@@ -182,8 +182,10 @@ def run_stress_beso(problem: TopologyProblem, opts: StressOptions, callback=None
     ref = {}
     state = {"w": opts.stress_weight, "c_prev": None}
 
+    smask = problem.stress_mask
+
     def evaluate(solid, x):
-        r = model.evaluate(x, mask=solid)
+        r = model.evaluate(x, mask=solid if smask is None else solid & smask)
         c, pn = r["compliance"], r["objective"]
         if not ref:                                    # normalisation by the initial design
             ref.update(c=c, pn=pn)
@@ -201,7 +203,7 @@ def run_stress_beso(problem: TopologyProblem, opts: StressOptions, callback=None
         ce = model.loads.energy(model.asm.Ke0, model.asm.edofs, r["u"])
         gk = np.maximum(r["g_k"], 0.0) if opts.clip else r["g_k"]
         alpha = x ** (opts.penal - 1) * ((1 - w) * ce / ref["c"] + w * gk / ref["pn"])
-        vmax = max(float(vm[solid].max()) for vm in r["vm"])
+        vmax = max(float(vm[solid if smask is None else solid & smask].max()) for vm in r["vm"])
         return J, alpha / v, {"pnorm_stress": pn, "max_von_mises": vmax, "compliance": c, "stress_weight": w}
 
     keep = np.asarray(problem.passive_solid, int)
@@ -213,10 +215,11 @@ def run_stress_beso(problem: TopologyProblem, opts: StressOptions, callback=None
                                             guard=None if opts.stress_weight == 0 else
                                             lambda a, b: b["compliance"] > opts.jump_tol * a["compliance"])
     x = np.where(solid, 1.0, opts.xmin)
-    r = model.evaluate(x, gradient=False, mask=solid)
+    sm = solid if smask is None else solid & smask
+    r = model.evaluate(x, gradient=False, mask=sm)
     return StressResult(mesh=mesh, x=x, xphys=solid.astype(float), u=r["u"][0],
                         von_mises=np.where(solid, r["vm"][0], 0.0),
-                        max_von_mises=max(float(vm[solid].max()) for vm in r["vm"]),
+                        max_von_mises=max(float(vm[sm].max()) for vm in r["vm"]),
                         pnorm_stress=r["objective"], compliance=r["compliance"],
                         volume_fraction=float(v[solid].sum() / v.sum()), history=history,
                         converged=converged, runtime_s=time.perf_counter() - t0)

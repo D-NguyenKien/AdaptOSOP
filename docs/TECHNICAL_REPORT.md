@@ -1,11 +1,11 @@
 # OSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.13.0 – Open Structural Optimization Platform
+**Software:** OSOP 0.14.0 – Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
-**Date:** 8 December 2026
+**Date:** 15 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.13.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what OSOP 0.14.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -20,7 +20,7 @@ This report describes what OSOP 0.13.0 implements and how it was verified. All f
 | Design export | STEP (2D extruded solid with B-spline edges, 3D faceted solid) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 12 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 32 example projects; workflow and MCP tests |
 
-**Test suite:** 244 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 252 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -357,6 +357,22 @@ MMA removes the failure, but not the underlying cost: on this problem deep refin
 - MMA runs usually end at the iteration limit of each outer loop (`converged` false), like IPOPT; the designs are feasible but not certified optimal.
 - With the frequency objective MMA needed 600 iterations and was slower than IPOPT (the eigenvalue bounds change between loops and the per-loop stop test is rarely met).
 - The step limit and asymptote settings were tuned on the problems above; other problems may need `move` (outer) adjustments.
+
+### 3.15 Protected regions at loads and supports (`tests/test_protect.py`)
+
+At a point load or support the linear-elastic stress is singular, so a stress limit that includes the neighbouring elements cannot be met. Since 0.14.0, with a stress objective or constraint, OSOP keeps the elements within a radius of 1.5 h (h = `mesh.h`, a fixed length on adaptive meshes) of every point-like load and support solid and leaves them out of the stress measure (`optimization.protect`). A load or support is point-like if it acts on a face smaller than 4 h² (2D: an edge shorter than 4 h) or on nodes that span less than 2 h.
+
+2D L-bracket, force on a 1 mm edge, minimum volume with a von Mises limit of 60 (MMA, uniform mesh):
+
+| | h = 2.5 | h = 1.25 |
+|---|---|---|
+| No protection | infeasible, peak 111 at the load | infeasible, peak 111 at the load |
+| Default protection (radius 1.5 h) | feasible, V = 0.464 | feasible, V = 0.764 |
+| 8 mm solid pad (`passive_solid`) | feasible, V = 0.440 | feasible, V = 0.727 |
+
+The automatic region gives nearly the design of a hand-made pad; the protected volume is 0.2% of the part. The higher volume on the finer mesh is caused by the re-entrant corner, whose stress is also singular (the pad shows the same effect). With the adaptive mesh (default) the protected run is feasible as well (V = 0.70, final elements down to h/2).
+
+**Large faces.** Protection was also tried on the four 3D parts of the robustness matrix (section 6.1), whose supports are clamped faces or bolt holes. On the compliance + stress problems with V = 0.3 the stress limit is exceeded over hundreds of elements, most of them more than 3 h from any load or support. Protecting the supports used about 10% of the volume, and the peak moved to the edge of the band and rose (box: 65 to 97; bracket plate: 37, unchanged). These problems are infeasible by construction: the minimum-volume runs with the same stress limits need V = 0.47–0.63. Large faces are therefore not protected by default (`"anchors": "all"` does it on request).
 
 ## 4. Adaptive mesh refinement
 
