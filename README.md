@@ -18,7 +18,7 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.16.0 |
+| **Version** | 0.17.0 |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](LICENSE) |
 
@@ -43,6 +43,7 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 - **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `osop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
 - **Reliability.** Before a topology optimization starts, pre-flight checks warn about stress limits that cannot be met, stress singularities at sharp corners or point loads, supports that leave the part free to move, and the expected run time and memory. A failed or infeasible run is retried with fallbacks (MMA, uniform mesh, GCMMA, coarser mesh) and explained in plain words. Adaptive 3D remeshing limits the size gradation and optimises the element quality. A robustness test matrix (3D parts, including a STEP file, × methods × constraints) measures the success rate and run time.
 - **Design export.** Optimized topology designs are exported as STEP (2D: extruded solid with B-spline edges; 3D: solid with smooth B-spline faces, or faceted) and as closed, consistently oriented STL for CAD and 3D printing, with a volume-preserving threshold and smoothing. Exported files can be meshed again and re-analysed.
+- **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: OSOP optimizes in the background and the design comes back as a solid (`osop freecad install`; see [FreeCAD workbench](docs/user-guide/freecad.md)).
 - **Benchmark Hub.** Standard problems with pass/fail criteria and a reproducibility record for every run (versions, parameters, timings).
 - **Automation.** JSON project files with validation, a command-line interface and a Python API.
 - **AI-ready.** An MCP server lets AI assistants (Claude Desktop, Claude Code, IDE agents) set up, validate, run and inspect models through controlled tools.
@@ -219,6 +220,8 @@ All 39 benchmarks pass. Details and figures are in [`docs/TECHNICAL_REPORT.md`](
 | `osop/workflow.py`, `osop/cli.py` | project workflow, validation, automatic retries and command-line interface |
 | `osop/preflight.py`, `osop/diagnose.py` | pre-flight checks; plain-language diagnosis and fallbacks |
 | `osop/mcp_server.py` | MCP server for AI agents |
+| `osop/export.py`, `osop/export_smooth.py` | STEP/STL export of designs, smooth 3D STEP |
+| `osop/freecad_workbench/` | FreeCAD workbench (`osop freecad install`) |
 | `osop/io.py`, `osop/viz.py` | VTU/JSON/CalculiX export, plotting |
 | `examples/` | ready-to-run project files |
 | `tests/` | automated tests (CAD/mesh, FEM, optimization, AMR, workflow, MCP) |
@@ -233,14 +236,14 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](ROADMAP.md).
 
 If you use OSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *OSOP – Open Structural Optimization Platform* (Version 0.16.0) [Computer software].
+> Nguyen Kien, D. (2026). *OSOP – Open Structural Optimization Platform* (Version 0.17.0) [Computer software].
 > https://github.com/D-NguyenKien/OSOP
 
 ```bibtex
 @software{NguyenKien_OSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{OSOP - Open Structural Optimization Platform}},
-  version = {0.16.0},
+  version = {0.17.0},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/OSOP},
   license = {MIT}

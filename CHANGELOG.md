@@ -2,6 +2,18 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.17.0 – 2026-12-17
+
+### Added
+- **FreeCAD workbench** (`osop/freecad_workbench/OSOP`, ROADMAP item 6). Commands *New study* (select a solid), *Support* and *Load* (select faces), *Check study*, *Run* (OSOP in the background, output in the report view, summary at the end), *Import design* and *Settings* (the command that starts OSOP). Study properties: problem (`compliance`, `compliance_stress`, `volume_stress`), volume fraction, stress limit, material, mesh size, filter radius, method, iterations, adaptive mesh. Supports and loads are drawn as green and red outlines of their faces. A total force is applied as a traction over the selected faces. The study folder holds `part.step`, `project.json` (runs without FreeCAD too), `osop.log` and `result/`.
+- `osop freecad install [--mod-dir DIR] [--copy]` and `osop freecad path`: install the workbench into FreeCAD's user Mod folders (also the versioned ones of FreeCAD 1.1+).
+- **`points` group selector**: `"groups": {"bolts": {"points": [[x, y, z], ...]}}` selects the face (2D: edge) containing each point, independent of the face numbering of the CAD file; a point near no face is an error.
+- `python -m osop` works like the `osop` command.
+- 6 tests in `tests/test_freecad_workbench.py` (one runs a study inside `freecadcmd` when FreeCAD is installed); documentation page *FreeCAD workbench*.
+
+### Changed
+- Smooth 3D STEP: small patches (below 0.1 × the target patch area) are merged into a neighbour, and a patch whose face OpenCASCADE cannot build is merged and the faces are built again (up to 10 times; `step_info.n_merged`). A cantilever block exported from FreeCAD, which fell back to the faceted STEP in 0.16.0, now gets a smooth solid; the L-bracket has 140 faces instead of 161.
+
 ## 0.16.0 – 2026-12-17
 
 ### Added

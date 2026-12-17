@@ -8,7 +8,8 @@ After installation the `osop` command is on your PATH. `osop --help` lists the s
 | `osop validate PROJECT.json [--preflight]` | check a project without solving it; exits with code 1 if it is invalid. `--preflight` adds the [pre-flight checks](reliability.md) of a topology optimization |
 | `osop mesh SPEC [-s SIZE] [--quad] [-o FILE]` | mesh a geometry spec (a JSON string or file); `FILE` ending in `.vtu` or `.png` |
 | `osop cad SPEC -o part.step` | export a parametric geometry to STEP or BREP |
-| `osop export RESULT_DIR [-f step stl] [--iso V] [--smooth N] [-o BASE]` | export the topology design of a finished run to STEP / STL (see [Exporting designs](export.md)) |
+| `osop export RESULT_DIR [-f step stl] [--iso V] [--smooth N] [--faceted] [-o BASE]` | export the topology design of a finished run to STEP / STL (see [Exporting designs](export.md)) |
+| `osop freecad install [--mod-dir DIR] [--copy]` / `osop freecad path` | install the FreeCAD workbench (see [FreeCAD workbench](freecad.md)) |
 | `osop bench list` | list the verification benchmarks |
 | `osop bench run [NAMES…] [--quick] [-o DIR]` | run benchmarks and write the JSON and figures |
 | `osop mcp` | start the MCP server for AI agents (see [AI agents](../ai-agents-mcp.md)) |

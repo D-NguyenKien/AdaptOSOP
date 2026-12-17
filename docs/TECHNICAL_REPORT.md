@@ -1,11 +1,11 @@
 # OSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.16.0 – Open Structural Optimization Platform
+**Software:** OSOP 0.17.0 – Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.16.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what OSOP 0.17.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -19,8 +19,9 @@ This report describes what OSOP 0.16.0 implements and how it was verified. All f
 | Adaptive mesh refinement | ZZ error estimator (SPR for quadratic elements), adaptive FEM with linear or quadratic elements, adaptive topology optimization in 2D and 3D (compliance, frequency, MMA or IPOPT with stress constraints) | 6 benchmarks against uniform refinement |
 | Design export | STEP (2D extruded solid with B-spline edges, 3D solid with smooth B-spline faces or faceted) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 14 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 32 example projects; workflow and MCP tests |
+| FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; OSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 259 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 265 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -479,7 +480,7 @@ In both cases the adaptive run reaches an equal or better objective with fewer D
 - the threshold \(s\) keeps the volume of the density design; the region measure is computed exactly per simplex;
 - constrained Taubin smoothing (points stay on their mesh edges, so the surface cannot intersect itself), followed by a common shift of the points along their edges that restores the volume; small disconnected pieces are removed;
 - 2D: B-spline iso-lines and straight boundary segments become OpenCASCADE faces with holes, written as a planar STEP face and as a STEP solid extruded to the thickness, and meshed to a binary STL;
-- 3D: closed, outward-oriented binary STL and an AP214 STEP solid with smooth faces (`osop.export_smooth`, 0.16.0): the triangle surface is cut into disk-shaped patches about 8 edge lengths across (sharp edges above 40° always separate patches; farthest-point seeds, geodesic assignment, splitting of non-disk patches), patch boundaries become interpolating B-splines, each patch an OpenCASCADE filling surface (or a plane), and the faces of each closed surface are sewn into a shell (cavities and separate parts included). The solid volume (within 3%), the vertex-to-face distance (within 1.5 edge lengths) and the re-imported file are checked; the construction runs in a child process with a time limit and falls back to a faceted B-rep STEP file. L-bracket (`lbracket3d_adaptive`): 161 faces (107 B-spline, 54 planar) for 14 942 triangles, volume 0.2%, distance max 0.62 / mean 0.04 edge lengths, 5 s;
+- 3D: closed, outward-oriented binary STL and an AP214 STEP solid with smooth faces (`osop.export_smooth`, 0.16.0): the triangle surface is cut into disk-shaped patches about 8 edge lengths across (sharp edges above 40° always separate patches; farthest-point seeds, geodesic assignment, splitting of non-disk patches), patch boundaries become interpolating B-splines, each patch an OpenCASCADE filling surface (or a plane), and the faces of each closed surface are sewn into a shell (cavities and separate parts included). The solid volume (within 3%), the vertex-to-face distance (within 1.5 edge lengths) and the re-imported file are checked; the construction runs in a child process with a time limit and falls back to a faceted B-rep STEP file. Since 0.17.0 patches below 0.1 × the target area, and patches whose filling fails, are merged into a neighbour. L-bracket (`lbracket3d_adaptive`): 140 faces (86 B-spline, 54 planar) for 14 942 triangles, volume 0.3%, distance max 0.62 / mean 0.05 edge lengths, 4 s;
 - `stl_file` geometry: a closed STL (with cavities) is filled with tetrahedra, so that exported designs can be analysed again.
 
 The benchmark optimizes SIMP cantilevers (load window at the tip, rmin = 3 elements, V = 0.3), exports them, meshes the files again and re-analyses them with the same supports and load:
@@ -487,7 +488,7 @@ The benchmark optimizes SIMP cantilevers (load window at the tip, rmin = 3 eleme
 | Case | Exported volume / design | Files read back | Re-analysis / design compliance |
 |---|---|---|---|
 | 2D, 80 × 40 quad4 → STEP face, tri6 (9 679 elements) | **1.000** | re-meshed face area +0.1%, STL volume 0.3% | **0.982** |
-| 3D, 32 × 8 × 8 hex8 → STL (13 184 triangles), tet10 (33 384 elements) | **0.999** | smooth STEP (156 faces) volume 0.45%, distance max 0.63 edge lengths; faceted STEP exact (< 1e-9) | **0.946** (0.964 against the thresholded design on hex20) |
+| 3D, 32 × 8 × 8 hex8 → STL (13 184 triangles), tet10 (33 384 elements) | **0.999** | smooth STEP (127 faces) volume 0.49%, distance max 0.57 edge lengths; faceted STEP exact (< 1e-9) | **0.946** (0.964 against the thresholded design on hex20) |
 
 The exported shapes are slightly stiffer than the density designs, which still contain penalized intermediate densities. Two limits were found in the studies: members must be about three elements thick (on 24 × 6 × 6 hex8 with thinner members the exported design was 54% more compliant), and with rmin ≤ 2 elements SIMP can join diagonal members at a single node, which the exported shape cuts apart (40 × 20 cantilever: 13 times more compliant). OpenCASCADE's own mass properties of B-spline bounded faces are approximate by several percent, so the 2D files are checked by meshing.
 
@@ -496,6 +497,8 @@ The exported shapes are slightly stiffer than the density designs, which still c
 ## 6. Workflow
 
 One JSON project file describes the whole chain: geometry → mesh → material → constraints and loads → optimization. `osop validate` checks it without solving, and `osop run` produces a result folder with provenance. Thirty-two example projects are in `examples/`.
+
+**FreeCAD workbench (0.17.0).** `osop/freecad_workbench/OSOP` is a FreeCAD workbench (installed with `osop freecad install`). A study is a document group that links the solid and holds supports and loads (Part::FeaturePython objects that reference faces); material, problem (minimum compliance, with or without a stress limit, or minimum volume with a stress limit), mesh size and optimizer are properties. *Run* exports the solid to STEP, writes the OSOP project (a `cad_file` geometry whose groups are points on the selected faces, a total force converted to a traction over the face area) and runs `osop run` as a separate process (its own Python; FreeCAD's library paths are removed from its environment), polled by a timer so that FreeCAD stays responsive. The design (`design.step`) is imported into the document. The new `points` group selector picks, for each point, the boundary entity within `tol` (default 1e-4 × model size) of it, preferring the trimmed face that contains it when the untrimmed surfaces of several faces pass through the point; a point near no face is an error. Tested: the project builder and selector with pytest; a complete study inside `freecadcmd`; the GUI commands (new study, support, load, check, run in the background, import) in FreeCAD 26.3 under Xvfb, including saving and reopening the document.
 
 **Adaptive mesh by default.** Since 0.10.0 topology optimization (SIMP, frequency, MMA / GCMMA / IPOPT / SLSQP) runs on an adaptive mesh unless the project sets `"adaptive": false` or `osop run --no-adaptive` is used; `mesh.h` is then the design resolution (start 2h, refined to h/2 along the design boundary, coarsened to 4h in the void). BESO, quadrilateral/hexahedral and quadratic meshes run on a uniform mesh, and the log, `results.json` and `osop validate` report the choice and the reason.
 

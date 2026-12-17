@@ -2,19 +2,19 @@
   "metrics": {
     "2d": {
       "n_elements": 3200,
-      "compliance_design": 100.67800698386912,
-      "grayness": 0.0042698152111227804,
-      "design_volume_fraction": 0.3000000143236057,
-      "export_volume_fraction": 0.300001393123841,
+      "compliance_design": 100.67800698390451,
+      "grayness": 0.0042698152111276975,
+      "design_volume_fraction": 0.3000000143235765,
+      "export_volume_fraction": 0.3000013931238854,
       "threshold": 0.5085839843750002,
-      "remesh_volume_fraction": 0.30038903325542887,
+      "remesh_volume_fraction": 0.3003890332554013,
       "remesh_elements": 9677,
       "remesh_type": "tri6",
-      "compliance_reanalysis": 98.87848625771585,
-      "compliance_ratio": 0.982125979843427,
+      "compliance_reanalysis": 98.87848625006248,
+      "compliance_ratio": 0.9821259797670635,
       "n_parts": 1,
       "n_holes": 3,
-      "n_triangles": 57778,
+      "n_triangles": 57688,
       "curves": "splines",
       "files": {
         "step_2d": "cantilever_2d_2d.step",
@@ -23,7 +23,7 @@
       },
       "stl_closed": true,
       "stl_oriented": true,
-      "stl_volume_error": 0.0028213680808987897
+      "stl_volume_error": 0.002828827085580552
     },
     "3d": {
       "n_elements": 2048,
@@ -50,33 +50,34 @@
       "stl_closed": true,
       "stl_oriented": true,
       "stl_volume_error": 5.234920851511378e-09,
-      "step_volume_error": 0.004485523057329266,
+      "step_volume_error": 0.004942760257588686,
       "step_info": {
-        "n_faces": 156,
+        "n_faces": 127,
         "n_planar": 31,
-        "n_curves": 443,
-        "n_corners": 285,
-        "volume": 1.1934915044422143,
-        "volume_error": 0.004873015815065839,
-        "deviation_max": 0.631569800060834,
-        "deviation_mean": 0.09857144057777796,
-        "n_patches": 156,
+        "n_curves": 366,
+        "n_corners": 237,
+        "n_merged": 1,
+        "volume": 1.2050046184841539,
+        "volume_error": 0.004726558553489915,
+        "deviation_max": 0.5712496681640767,
+        "deviation_mean": 0.09205282308821408,
+        "n_patches": 127,
         "n_parts": 1,
         "attempts": 1
       }
     }
   },
   "figures": [
-    "/tmp/claude-0/s/210172170804/scratchpad/bench/export_reanalysis.png"
+    "/tmp/claude-0/s/210172170804/scratchpad/bench2/export_reanalysis.png"
   ],
   "passed": true,
   "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) within 1% of the exported area / volume, 3D STEP solid volume within 2% (smooth B-spline faces; faceted fallback: < 1e-6) (full run); re-analysed compliance within 5% of the design in 2D (quick 10%) and within 10% in 3D (full run; the quick 3D mesh is too coarse, see the documentation)",
   "name": "cad_export_reanalysis",
   "group": "CAD",
   "description": "Export of topology designs to STEP and STL: SIMP cantilevers in 2D (quad4) and 3D (hex8) are exported (iso-contour / iso-surface at the volume-preserving threshold), the exported geometry is meshed again from the file (2D STEP face with tri6, STL with tet10) and re-analysed with the same supports and load; the STEP solids are read back with OpenCASCADE.",
-  "runtime_s": 45.894,
+  "runtime_s": 126.881,
   "provenance": {
-    "osop_version": "0.15.0",
+    "osop_version": "0.17.0",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -85,11 +86,11 @@
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
     "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-17T10:16:54",
+    "timestamp": "2026-12-17T11:32:59",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "52cf52a"
+    "git_commit": "9a9375f"
   }
 }

@@ -21,7 +21,7 @@ OSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gmsh. E
 
 The quarter `plate_with_hole` puts the hole centre at the origin, so `left` and `bottom` are symmetry edges.
 
-## Named groups with bounding boxes
+## Named groups (bounding boxes and points)
 
 Any geometry, not only `cad_file`, can take extra groups:
 
@@ -30,6 +30,14 @@ Any geometry, not only `cad_file`, can take extra groups:
 ```
 
 An entity of the boundary dimension (edges in 2D, faces in 3D) joins the group when its bounding box lies inside `[xmin, ymin, zmin, xmax, ymax, zmax]`, enlarged by `tol`.
+
+A group can also name **points on its faces** (or edges in 2D): for each point, the face that contains it is selected. The FreeCAD workbench uses this; it does not depend on the face numbering of the CAD file:
+
+```json
+"groups": {"bolts": {"points": [[15, 0, 15], [15, 0, 45]]}}
+```
+
+A point farther than `tol` (default 1e-4 × the model size) from every face is an error, so a selection that no longer matches the geometry is not silently ignored. `bbox` and `points` can be combined in one group.
 
 ## Element types
 

@@ -73,6 +73,7 @@ nav:
       - Linear solvers and large models: user-guide/solvers.md
       - Reliability (checks and retries): user-guide/reliability.md
       - Exporting designs (STEP, STL): user-guide/export.md
+      - FreeCAD workbench: user-guide/freecad.md
       - Command-line interface: user-guide/cli.md
       - Python API: user-guide/python-api.md
   - AI agents (MCP): ai-agents-mcp.md
@@ -87,6 +88,7 @@ nav:
       - Adaptive refinement: reference/amr.md
       - Workflow and I/O: reference/workflow.md
   - Release notes:
+      - 0.17.0: release-notes/v0.17.0.md
       - 0.16.0: release-notes/v0.16.0.md
       - 0.15.0: release-notes/v0.15.0.md
       - 0.14.0: release-notes/v0.14.0.md

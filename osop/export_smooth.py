@@ -44,6 +44,8 @@ class SmoothOptions:
     stride: int | None = None           # boundary vertices skipped between spline points (default: auto)
     interior_points: int = 40           # interior constraint points per filling surface
     max_patches: int = 4000
+    min_patch: float = 0.1              # patches smaller than this x patch_size^2 are merged into a neighbour
+    max_merges: int = 10                # patches merged after a failed face
     tol_volume: float = 0.03            # accepted relative volume difference to the triangle surface
     tol_deviation: float = 1.5          # accepted largest vertex-to-face distance / mean edge length
     degree: int = 2                     # filling surfaces: initial degree,
@@ -203,9 +205,37 @@ class _Segmenter:
                         labels[rest[sub[rest] == q]] = labels.max() + 1
         else:
             raise RuntimeError("patch segmentation did not converge")
+        labels = np.unique(labels, return_inverse=True)[1].ravel()
+        # small patches (left over by the splitting) have many corners for their size and are
+        # the ones OpenCASCADE's filling fails on: merge each into a neighbour when the result
+        # is still a valid patch
+        small = self.o.min_patch * self.size ** 2
+        area = np.bincount(labels, self.a)
+        for p in np.argsort(area):
+            if area[p] >= small or not np.any(labels == p):
+                continue
+            merged = self.merge(labels, p)
+            if merged is not None:
+                labels = merged
         return np.unique(labels, return_inverse=True)[1].ravel()
 
-    def _ok(self, labels, p) -> bool:
+    def merge(self, labels, p, turn: bool = True):
+        """Labels with patch ``p`` merged into the neighbour (across a non-feature edge) with the
+        longest common boundary for which the merged patch is valid; None if there is none."""
+        la, lb = labels[self.et[:, 0]], labels[self.et[:, 1]]
+        on = ((la == p) != (lb == p)) & ~self.feature
+        if not on.any():
+            return None
+        nb = np.where(la[on] == p, lb[on], la[on])
+        cand, cnt = np.unique(nb, return_counts=True)
+        for q in cand[np.argsort(-cnt)]:
+            new = labels.copy()
+            new[labels == p] = q
+            if self._ok(new, q, turn):
+                return new
+        return None
+
+    def _ok(self, labels, p, turn: bool = True) -> bool:
         idx = np.flatnonzero(labels == p)
         if len(idx) == 0:
             return True
@@ -213,7 +243,7 @@ class _Segmenter:
             return True
         nm = (self.n[idx] * self.a[idx, None]).sum(axis=0)
         nm /= max(np.linalg.norm(nm), 1e-300)
-        if np.min(self.n[idx] @ nm) < np.cos(np.radians(self.o.max_turn)):
+        if turn and np.min(self.n[idx] @ nm) < np.cos(np.radians(self.o.max_turn)):
             return False
         # connected through non-feature edges?
         e = self.te[idx].ravel()
@@ -252,6 +282,14 @@ def _count_loops(edges) -> int:
             seen.add(u)
             stack.extend(w for w in adj[u] if w not in seen)
     return loops
+
+
+class FillError(RuntimeError):
+    """OpenCASCADE could not build the face of patch ``patch``."""
+
+    def __init__(self, patch, msg):
+        super().__init__(msg)
+        self.patch = patch
 
 
 def segment(V, F, opts: SmoothOptions | None = None, boundary=None) -> np.ndarray:
@@ -419,9 +457,12 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
         if len(inner) > opts.interior_points:
             inner = rng.choice(inner, opts.interior_points, replace=False)
         pts = [occ.addPoint(*V[v]) for v in inner]
-        faces.append(occ.addSurfaceFilling(loop, pointTags=pts, degree=opts.degree, numPointsOnCurves=opts.curve_points,
-                                           maxDegree=opts.max_degree, maxSegments=opts.max_segments,
-                                           tol3d=opts.tol3d_rel * h))
+        try:
+            faces.append(occ.addSurfaceFilling(loop, pointTags=pts, degree=opts.degree,
+                                               numPointsOnCurves=opts.curve_points, maxDegree=opts.max_degree,
+                                               maxSegments=opts.max_segments, tol3d=opts.tol3d_rel * h))
+        except Exception as e:                       # noqa: BLE001 - the caller merges the patch
+            raise FillError(p, f"could not build the face of patch {p} ({e})") from e
     occ.synchronize()
     if not assemble:
         return {"volume_tag": [], "faces": faces, "n_faces": len(faces), "n_planar": nplane,
@@ -500,11 +541,26 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
     from .mesh import gmsh_session
     opts = opts or SmoothOptions()
     V, F = np.asarray(V, float), np.asarray(F, int)
-    labels = segment(V, F, opts, boundary)
+    seg = _Segmenter(V, F, opts, boundary)
+    labels = seg.run()
     ref = abs(mesh_volume(V, F))
     n_parts = len(solid_parts(V, F, _components(F, len(V))[F[:, 0]]))
+    merged = 0
     with gmsh_session(), _quiet():
-        info = build_solid(V, F, labels, opts)
+        while True:            # a face OpenCASCADE cannot fill: merge its patch into a neighbour
+            try:
+                info = build_solid(V, F, labels, opts)
+                break
+            except FillError as e:
+                new = seg.merge(labels, e.patch) if merged < opts.max_merges else None
+                if new is None and merged < opts.max_merges:
+                    new = seg.merge(labels, e.patch, turn=False)
+                if new is None:
+                    raise
+                labels = np.unique(new, return_inverse=True)[1].ravel()
+                merged += 1
+                gmsh.clear()
+        info["n_merged"] = merged
         vols = gmsh.model.getEntities(3)
         if len(vols) != n_parts:
             raise RuntimeError(f"the smooth faces do not form closed solids ({len(vols)} volumes for "

@@ -6,6 +6,7 @@
   osop cad SPEC.json -o part.step          export a parametric geometry to STEP
   osop bench list                          list benchmarks of the Benchmark Hub
   osop bench run [NAMES...] [--quick] [-o DIR]   run benchmarks, write JSON + figures + report
+  osop freecad install [--mod-dir DIR] [--copy]  install the FreeCAD workbench
   osop validate PROJECT.json               check a project without solving it
   osop mcp                                 start the MCP server (stdio) for AI agents
   osop about                               author and copyright notice
@@ -127,6 +128,18 @@ def cmd_export(a):
         print(r.step_info["fallback"])
 
 
+def cmd_freecad(a):
+    """Install the OSOP workbench into FreeCAD's user Mod folder."""
+    from .freecad_workbench import WORKBENCH, install
+    if a.action == "path":
+        print(WORKBENCH)
+        return
+    for p in install(a.mod_dir, copy=a.copy or None):
+        print(f"installed {p}")
+    print("Restart FreeCAD and choose the OSOP workbench. If FreeCAD does not find the 'osop' command, set it "
+          f"in OSOP > Settings, e.g. {sys.executable} -m osop")
+
+
 def cmd_bench(a):
     from .benchmarks import load_all
     reg = load_all()
@@ -223,6 +236,11 @@ def main(argv=None):
     mc.set_defaults(fn=cmd_mcp)
     ab = sub.add_parser("about", help="author and copyright notice")
     ab.set_defaults(fn=lambda _a: print(about()))
+    fc = sub.add_parser("freecad", help="install the OSOP workbench for FreeCAD")
+    fc.add_argument("action", choices=["install", "path"])
+    fc.add_argument("--mod-dir", help="FreeCAD Mod folder (default: the user Mod folders of FreeCAD)")
+    fc.add_argument("--copy", action="store_true", help="copy the files instead of a symbolic link")
+    fc.set_defaults(fn=cmd_freecad)
     a = ap.parse_args(argv)
     a.fn(a)
 

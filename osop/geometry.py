@@ -373,9 +373,44 @@ def build(spec) -> dict:
     groups = BUILDERS[spec["type"]](spec)
     dim = model_dim()
     for name, sel in spec.get("groups", {}).items():
-        bb = sel["bbox"]
-        groups["boundaries"][name] = _bbox_entities(dim - 1, *bb, tol=sel.get("tol", 1e-6))
+        ents = []
+        if "bbox" in sel:
+            ents += _bbox_entities(dim - 1, *sel["bbox"], tol=sel.get("tol", 1e-6))
+        if "points" in sel:
+            ents += _point_entities(dim - 1, sel["points"], sel.get("tol"))
+        if "bbox" not in sel and "points" not in sel:
+            raise ValueError(f"group {name!r} needs 'bbox' or 'points'")
+        groups["boundaries"][name] = sorted(set(ents))
     return groups
+
+
+def _point_entities(dim, points, tol=None):
+    """For each point, the boundary entity (face in 3D, edge in 2D) closest to it. A point
+    farther than ``tol`` (default 1e-4 x the model size) from every entity is an error: the
+    selection no longer matches the geometry."""
+    ents = [t for _, t in gmsh.model.getEntities(dim)]
+    lo = gmsh.model.getBoundingBox(-1, -1)
+    size = math.dist(lo[:3], lo[3:]) or 1.0
+    tol = tol if tol is not None else 1e-4 * size
+    boxes = {t: gmsh.model.getBoundingBox(dim, t) for t in ents}
+    out = []
+    for p in points:
+        p = [float(v) for v in p] + [0.0] * (3 - len(p))
+        cand = []
+        for t in ents:
+            b = boxes[t]
+            if math.dist(p, [min(max(p[i], b[i]), b[i + 3]) for i in range(3)]) > tol:
+                continue
+            d = math.dist(p, gmsh.model.getClosestPoint(dim, t, p)[0])
+            if d <= tol:
+                cand.append((d, t))
+        if not cand:
+            raise ValueError(f"no boundary entity within {tol:.3g} of the point {p}")
+        if len(cand) > 1:     # the closest point is on the untrimmed surface: prefer the trimmed face
+            inside = [c for c in cand if gmsh.model.isInside(dim, c[1], p)]
+            cand = inside or cand
+        out.append(min(cand)[1])
+    return out
 
 
 def model_dim() -> int:

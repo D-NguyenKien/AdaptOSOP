@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "osop"
-version = "0.16.0"
+version = "0.17.0"
 description = "OSOP - Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,6 +40,10 @@ osop-mcp = "osop.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["osop*"]
+
+[tool.setuptools.package-data]
+"osop.freecad_workbench" = ["OSOP/*.py", "OSOP/*.xml", "OSOP/LICENSE", "OSOP/osop_fc/*.py",
+                            "OSOP/Resources/icons/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

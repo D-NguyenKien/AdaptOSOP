@@ -14,7 +14,7 @@ A topology optimization result is a density per element. OSOP turns it into geom
 
 ![Exported STEP files read back](../figures/step_files.png)
 
-| | 2D design (left: `bracket_topology_adaptive`) | 3D design, faceted (middle) | 3D design, smooth (right, default) |
+| | 2D design (left: `bracket_topology_adaptive`) | 3D design, faceted (middle) | 3D design, smooth (right, default; figure made with 0.16.0) |
 |---|---|---|---|
 | Shape | the design extruded to the thickness | the iso-surface of the density design | the same surface, fitted |
 | Edges and faces | B-spline curves along the optimized boundary, straight lines on the domain boundary; planar and ruled faces | planar triangles (`FACETED_BREP`), the same surface as `design.stl`; 14 942 faces | B-spline faces on the iso-surface, planar faces on the design-domain boundary; 161 faces |
@@ -87,9 +87,9 @@ print(r.files, r.volume_fraction, r.watertight)
 
 The triangle surface is turned into a solid with a few hundred smooth faces (`osop.export_smooth`):
 
-1. **Patches.** The surface is cut into disk-shaped patches of about 8 mesh edge lengths across. Sharp edges (dihedral angle above 40°, such as where the iso-surface meets a face of the design domain) always separate patches. Seeds are spread by farthest-point sampling and triangles go to the nearest seed along the surface; a patch that is not a disk, or whose normals turn by more than 70°, is split.
+1. **Patches.** The surface is cut into disk-shaped patches of about 8 mesh edge lengths across. Sharp edges (dihedral angle above 40°, such as where the iso-surface meets a face of the design domain) always separate patches. Seeds are spread by farthest-point sampling and triangles go to the nearest seed along the surface; a patch that is not a disk, or whose normals turn by more than 70°, is split. Patches smaller than a tenth of the target area are then merged into a neighbour where the result is still a valid patch.
 2. **Curves.** The boundary between two patches is cut at the vertices shared by three or more patches, and each piece becomes an interpolating B-spline through every third boundary vertex.
-3. **Faces.** A planar patch (on a face of the design domain) becomes a plane face. Every other patch becomes an OpenCASCADE filling surface (`BRepFill_Filling`, through Gmsh): bounded by its curves and passing near up to 40 interior points of the patch.
+3. **Faces.** A planar patch (on a face of the design domain) becomes a plane face. Every other patch becomes an OpenCASCADE filling surface (`BRepFill_Filling`, through Gmsh): bounded by its curves and passing near up to 40 interior points of the patch. If OpenCASCADE cannot fill a patch, the patch is merged into a neighbour and the faces are built again (up to 10 times).
 4. **Solid.** The faces of each closed surface are sewn (tolerance 5% of the mean edge length) into a shell; an inner closed surface becomes a cavity of the solid around it, and separate parts become separate solids.
 5. **Checks.** The solid volume must agree with the triangle surface within 3%, the triangle vertices must lie within 1.5 edge lengths of their face, and the written file must read back as the same number of closed solids with the same volume. Otherwise the construction is repeated with other patch sizes (6 and 11 edge lengths), and if all fail, the faceted STEP is written.
 
@@ -97,9 +97,9 @@ OpenCASCADE's filling algorithm can fail, crash or stall on an unlucky patch, so
 
 | Design | Triangles | Faces (B-spline + planar) | Volume difference | Distance to the surface, max / mean | Time |
 |---|---|---|---|---|---|
-| `lbracket3d_adaptive` (adaptive tet4) | 14 942 | 107 + 54 | 0.2% | 0.62 / 0.04 edge lengths | 5 s |
+| `lbracket3d_adaptive` (adaptive tet4) | 14 942 | 86 + 54 | 0.3% | 0.62 / 0.05 edge lengths | 4 s |
 | hollow sphere in a box (14³ hex8) | 13 440 | 67 + 0 | 0.1% | 0.61 / 0.12 | 2 s |
-| SIMP cantilever with two separate parts (hex8) | 7 920 | 129 + 21 | 0.7% | 1.05 / 0.07 | 4 s |
+| SIMP cantilever with two separate parts (hex8) | 7 920 | 92 + 21 | 1.1% | 1.05 / 0.07 | 4 s |
 
 !!! note "Meshing the smooth STEP"
     The smooth faces are a fit of the exported triangle surface, not a new shape: they are as smooth as the iso-surface allows and follow it within about one mesh edge length. Where the iso-surface meets a face of the design domain at a grazing angle, two face boundaries meet at a sharp cusp. CAD systems accept this, but Gmsh can stall when it meshes such a face finer than about the design's mesh edge length (on `lbracket3d_adaptive`: meshing at element size 3 takes 1 s, at size 2 it did not finish). To mesh an exported design for analysis, use `design.stl` (`stl_file` geometry) or the faceted STEP.
@@ -125,7 +125,7 @@ The `cad_export_reanalysis` benchmark exports SIMP cantilevers and analyses the 
 | 2D, 80 × 40 quad4 → STEP face meshed with tri6 | 1.000 | **0.98** |
 | 3D, 32 × 8 × 8 hex8 → STL filled with tet10 | 0.999 | **0.95** (0.96 against the thresholded design on hex20) |
 
-The exported design is slightly stiffer than the density design, because the density design still contains some intermediate densities, which SIMP penalizes. The files read back with the exported geometry: the re-meshed 2D STEP face within 0.1% of the exported area, the STL of the extruded 2D solid within 0.3% of its volume, the 3D faceted STEP solid exactly and the smooth 3D STEP solid (156 faces) within 0.5%.
+The exported design is slightly stiffer than the density design, because the density design still contains some intermediate densities, which SIMP penalizes. The files read back with the exported geometry: the re-meshed 2D STEP face within 0.1% of the exported area, the STL of the extruded 2D solid within 0.3% of its volume, the 3D faceted STEP solid exactly and the smooth 3D STEP solid (127 faces) within 0.5%.
 
 !!! warning "Resolution"
     The exported shape is only as good as the density field. Members must be **about three elements thick or more**. In a coarse 3D study, 24 × 6 × 6 elements with members one or two elements thick, the exported design was 54% more compliant than the density design, because the averaging to nodes thins these members; on 32 × 8 × 8 elements the difference was within 5%. Check the exported design: re-analyse it (below), and inspect thin members.
