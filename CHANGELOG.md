@@ -2,6 +2,24 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.15.0 – 2026-12-17
+
+### Added
+- **Advice for infeasible runs** (`optimization.on_infeasible`, `osop/remedy.py`). When a gradient-based run with a volume limit and a stress or compliance limit ends infeasible, OSOP solves the companion problem *minimum volume subject to the same limits* (uniform mesh, MMA; 17–25 s on the robustness parts) and reports the volume the limits need, with concrete advice: raise the volume limit to about 1.05 × that volume, or keep the volume and raise the violated limit to about the value the best design reached. `results.json`: `remedy` (`volume_needed`, `suggested_volume_limit`, `infeasible_by_construction`, `companion`, `options`); the advice also replaces the general text of `diagnosis.advice`.
+  - `"suggest"` (default): advice only; when the companion needs more than 1.1 × the volume limit, the retries with other optimizers or meshes are skipped, because they cannot help.
+  - `"relax_volume"`: also reruns with the raised volume limit and returns that design (`relaxed_volume_limit`). When the pre-flight check already shows a stress reduction of more than 50% against the minimum-compliance design, the doomed attempt is skipped.
+  - `"none"`: no companion solve.
+- Robustness matrix: configuration `mma_compliance_stress_tight` (infeasible on purpose, outcome `expected` when OSOP recognises it and suggests a volume) and the reference `stress_compliance_design` (peak stress of the quick minimum-compliance design at V = 0.3).
+- 5 tests in `tests/test_remedy.py`; documentation section *When the limits need more material*.
+
+### Changed
+- **Robustness matrix: attainable stress limits** for the compliance + stress problems: 0.9 × the peak stress of the minimum-compliance design at V = 0.3, instead of 2.5 × the 99th-percentile stress of the solid part, which needed V = 0.47–0.63. Result: 12/12 ok (before 3/12 ok, 9 infeasible); the three `_tight` cases that are infeasible by design are recognised, with suggested volume limits 0.454–0.471, and run 53–75 s faster because the retries are skipped.
+- The log line about protected regions gives the number of protected elements, or says that there is no point-like load or support.
+
+### Known limits
+- The suggested volume is a lower bound: the companion runs on a uniform mesh, and minimum-volume runs on the adaptive mesh needed 2–20% more material.
+- A stress limit derived on the uniform mesh is often missed by the adaptive attempt (5–75%), because the refined mesh finds higher peak stresses; the retry on the uniform mesh then meets it.
+
 ## 0.14.0 – 2026-12-15
 
 ### Added

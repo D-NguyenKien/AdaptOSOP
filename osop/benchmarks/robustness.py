@@ -10,9 +10,19 @@ Every run ends in one of four outcomes:
 - ``error``: stopped with an error (the message is recorded);
 - ``timeout``: did not finish within the time limit.
 
-Limits are set relative to the solid part, so that every problem is meaningful for every
-shape: stress limit 2.5 x the 99th-percentile von Mises stress of the solid part, frequency
-limit 0.8 x its first frequency, buckling limit 0.3 x its first load factor.
+Limits are set relative to the part, so that every problem is meaningful for every shape:
+
+- minimum volume with a stress limit: 2.5 x the 99th-percentile von Mises stress of the solid part;
+- minimum compliance with a volume limit V = 0.3 and a stress limit: 0.9 x the peak stress of a
+  quick minimum-compliance design at V (the design of the pre-flight check), so that the stress
+  limit is active (a 10% reduction) and attainable with that volume;
+- frequency limit 0.8 x the first frequency of the solid part, buckling limit 0.3 x its first
+  load factor.
+
+``*_tight`` configurations are infeasible on purpose: minimum compliance at V = 0.3 with the
+stress limit of the minimum-volume problems, which needs about half of the volume. They check
+that OSOP recognises such a problem and suggests the volume it needs (``optimization.on_infeasible``,
+default ``"suggest"``); their outcome is ``expected`` when the run ends infeasible with that advice.
 
 Run: ``python -m osop.benchmarks.robustness OUTDIR [--jobs 2] [--timeout 900] [--only shape,...]
 [--configs name,...] [--coarse 2]``.
@@ -68,18 +78,22 @@ V = 0.3
 
 
 def configs(ref: dict) -> dict:
-    """The optimization section of every configuration, with limits from the solid part."""
+    """The optimization section of every configuration, with limits from the part (see the module
+    docstring)."""
     s, f, lam = 2.5 * ref["stress_p99"], 0.8 * ref["f1"], 0.3 * ref["lambda1"]
+    sc = 0.9 * ref["stress_compliance_design"] if "stress_compliance_design" in ref else s
     vol = {"type": "volume", "limit": V}
     stress = {"type": "stress", "limit": round(s, 4)}
+    cstress = {"type": "stress", "limit": round(sc, 4)}
     return {
         "simp_compliance": {"volfrac": V},
         "beso_compliance": {"method": "beso", "volfrac": V},
         "beso_stress_objective": {"objective": "stress", "volfrac": V},
         "oc_frequency": {"objective": "frequency", "volfrac": V},
-        "mma_compliance_stress": {"constraints": [vol, stress]},
-        "ipopt_compliance_stress": {"method": "ipopt", "constraints": [vol, stress]},
-        "gcmma_compliance_stress": {"method": "gcmma", "constraints": [vol, stress]},
+        "mma_compliance_stress": {"constraints": [vol, cstress]},
+        "ipopt_compliance_stress": {"method": "ipopt", "constraints": [vol, cstress]},
+        "gcmma_compliance_stress": {"method": "gcmma", "constraints": [vol, cstress]},
+        "mma_compliance_stress_tight": {"constraints": [vol, stress]},
         "mma_volume_stress": {"objective": "volume", "constraints": [stress]},
         "ipopt_volume_stress": {"method": "ipopt", "objective": "volume", "constraints": [stress]},
         "mma_frequency": {"objective": "frequency", "constraints": [vol]},
@@ -127,7 +141,24 @@ def reference(shape: str) -> dict:
         r = run_project({**base, "analysis": {"type": "buckling", "n_modes": 2}}, os.path.join(d, "b"),
                         verbose=False)
         out["lambda1"] = float(r["results"]["load_factors"][0])
+    out["stress_compliance_design"] = compliance_design_stress(shape)
     return out
+
+
+def compliance_design_stress(shape: str, volfrac: float = V) -> float:
+    """Peak (relaxed) von Mises stress of a quick minimum-compliance design at ``volfrac``: SIMP,
+    30 iterations, uniform mesh, filter radius 2h, as in the pre-flight check."""
+    from ..opt.stress import StressModel
+    from ..opt.topology import SIMPOptions, TopologyProblem, run_simp
+    from ..workflow import _passive_fn, build_loadcase_fn, build_material, build_mesh
+    sh = SHAPES[shape]
+    p = project(shape, "reference", {"volfrac": volfrac})
+    mesh = build_mesh(p)
+    s, v, _ = _passive_fn(p["optimization"])(mesh)
+    prob = TopologyProblem(mesh, build_material(p), build_loadcase_fn(p)(mesh), s, v)
+    r = run_simp(prob, SIMPOptions(volfrac=volfrac, rmin=2.0 * sh["mesh"]["h"], max_iter=30))
+    sig = StressModel(prob, 3.0, 0.5, 8.0, Emin=1e-9).evaluate(r.xphys, gradient=False)["sigma"]
+    return float(max(np.max(x) for x in sig))
 
 
 def _outcome(res_path: str, proc: subprocess.CompletedProcess | None, timed_out: bool) -> dict:
@@ -147,7 +178,8 @@ def _outcome(res_path: str, proc: subprocess.CompletedProcess | None, timed_out:
             "constraints": cons, "messages": (r.get("solver_messages") or [])[-2:],
             "attempts": r.get("attempts"), "warnings": r.get("preflight", {}).get("warnings"),
             "estimate": r.get("preflight", {}).get("estimate"),
-            "q_min": min((c["q_min"] for c in r.get("cycles") or [] if "q_min" in c), default=None)}
+            "q_min": min((c["q_min"] for c in r.get("cycles") or [] if "q_min" in c), default=None),
+            "remedy": r.get("remedy")}
 
 
 def run_case(case: dict, outdir: str, timeout: float, threads: int = 2) -> dict:
@@ -168,6 +200,9 @@ def run_case(case: dict, outdir: str, timeout: float, threads: int = 2) -> dict:
         out = _outcome("", None, True)
     out.update({"case": case["name"], "shape": case["shape"], "config": case["config"],
                 "time_s": round(time.perf_counter() - t0, 1)})
+    if case["config"].endswith("_tight") and out["outcome"] == "infeasible" and \
+            (out.get("remedy") or {}).get("suggested_volume_limit"):
+        out["outcome"] = "expected"           # infeasible on purpose, recognised, volume suggested
     return out
 
 
@@ -175,7 +210,8 @@ def table(results: list) -> str:
     shapes = list(dict.fromkeys(r["shape"] for r in results))
     cfgs = list(dict.fromkeys(r["config"] for r in results))
     idx = {(r["shape"], r["config"]): r for r in results}
-    sym = {"ok": "ok", "infeasible": "INFEASIBLE", "error": "ERROR", "timeout": "TIMEOUT"}
+    sym = {"ok": "ok", "expected": "infeasible as designed", "infeasible": "INFEASIBLE", "error": "ERROR",
+           "timeout": "TIMEOUT"}
     lines = ["| configuration | " + " | ".join(shapes) + " |", "|---|" + "---|" * len(shapes)]
     for c in cfgs:
         cells = []
@@ -185,8 +221,16 @@ def table(results: list) -> str:
         lines.append(f"| {c} | " + " | ".join(cells) + " |")
     n = len(results)
     counts = {k: sum(r["outcome"] == k for r in results) for k in sym}
-    lines += ["", f"{counts['ok']}/{n} ok, {counts['infeasible']} infeasible, {counts['error']} errors, "
+    lines += ["", f"{counts['ok']}/{n} ok, {counts['expected']} infeasible as designed (recognised, volume "
+              f"suggested), {counts['infeasible']} infeasible, {counts['error']} errors, "
               f"{counts['timeout']} timeouts; total run time {sum(r['time_s'] for r in results) / 60:.0f} min"]
+    tight = [r for r in results if r["config"].endswith("_tight") and r.get("remedy")]
+    if tight:
+        lines += ["", "| case | outcome | volume needed (companion run) | suggested volume limit |", "|---|---|---|---|"]
+        for r in tight:
+            rm = r["remedy"]
+            lines.append(f"| {r['case']} | {r['outcome']} | {rm.get('volume_needed', float('nan')):.3f} | "
+                         f"{rm.get('suggested_volume_limit', '–')} |")
     errs = [r for r in results if r["outcome"] in ("error", "infeasible")]
     if errs:
         lines += ["", "| case | outcome | detail |", "|---|---|---|"]
@@ -214,6 +258,9 @@ def main(argv=None):
     for s in shapes:
         if s not in refs:
             refs[s] = reference(s)
+            json.dump(refs, open(refs_path, "w"), indent=1)
+        elif "stress_compliance_design" not in refs[s]:      # references of an earlier version
+            refs[s]["stress_compliance_design"] = compliance_design_stress(s)
             json.dump(refs, open(refs_path, "w"), indent=1)
     cases = []
     for s in shapes:

@@ -31,7 +31,33 @@ When an attempt fails with an error, or ends with a violated constraint, OSOP tr
 3. a uniform mesh, if the adaptive mesh was used;
 4. method `gcmma` (globally convergent MMA), if the result is infeasible.
 
-The number of retries is set by `"retry"` in `optimization` (default 2; `0` disables them). Retries are skipped when the pre-flight checks show that the stress limit is below the stress of the solid part. The first attempt writes to the output directory, later attempts to `attempts/2`, `attempts/3`, …; the best attempt (feasible, or with the smallest constraint violation) is copied to the output directory. `results.json` lists every attempt (`attempts`) and the one returned (`returned_attempt`).
+The number of retries is set by `"retry"` in `optimization` (default 2; `0` disables them). Retries are skipped when the pre-flight checks show that the stress limit is below the stress of the solid part, and when the limits need clearly more material than allowed (see the next section). The first attempt writes to the output directory, later attempts to `attempts/2`, `attempts/3`, …; the best attempt (feasible, or with the smallest constraint violation) is copied to the output directory. `results.json` lists every attempt (`attempts`) and the one returned (`returned_attempt`).
+
+## When the limits need more material
+
+A problem can be infeasible by construction: with a volume limit of 0.3, no design meets a stress limit that needs half of the material. Other optimizers or meshes cannot help, and "the design does not meet every constraint" is not enough to act on. When an attempt of a gradient-based run (`mma`, `gcmma`, `ipopt`, `slsqp`) with a volume limit and a stress or compliance limit ends infeasible, OSOP solves the companion problem
+
+> minimise the volume, subject to the same stress / compliance limits
+
+on a uniform mesh with MMA (a fraction of the time of the main run). Its volume is the material the limits need. What happens next is set by `"on_infeasible"` in `optimization`:
+
+| Value | Effect |
+|---|---|
+| `"suggest"` (default) | the advice is reported (log, `results.json` → `remedy` and `diagnosis.advice`); if the companion volume is more than 1.1× the volume limit, the retries with other optimizers or meshes are skipped |
+| `"relax_volume"` | as `"suggest"`, then the problem is solved again with the volume limit raised to 1.05× the companion volume, and that design is returned (`relaxed_volume_limit` in `results.json`). If the pre-flight check already shows a stress reduction of more than 50% against the minimum-compliance design, the companion problem is solved first and the doomed attempt is skipped |
+| `"none"` | no companion solve; only the general diagnosis |
+
+Example (3D box, compliance at V = 0.3 with a stress limit of 32.2):
+
+```text
+attempt 1 (as specified): infeasible (largest violation 146.6%)
+infeasible: solving the minimum-volume problem with the same limits to find the material needed
+the limits need more material than allowed: other optimizers or meshes cannot help, no further retries
+advice: Raise the volume limit from 0.3 to about 0.466: the lightest design that meets the stress limit(s) uses 0.444 of the volume (...). Set "on_infeasible": "relax_volume" to let OSOP do this.
+advice: Or keep the volume limit 0.3 and raise the stress limit from 32.15 to about 83.26 (the best design found for this volume reaches 79.29).
+```
+
+With `"relax_volume"` the same project ends feasible at V = 0.466 (stress 33.0, within the 5% tolerance of the p-norm), and the attempt that could not succeed is not run. `remedy` in `results.json` holds `volume_needed`, `suggested_volume_limit`, `infeasible_by_construction`, the companion run (`companion`) and the advice (`options`). If even the minimum-volume design misses the limit, the advice says that the limit is below what the geometry, load and mesh allow (often a singular stress at a sharp corner or a point load).
 
 ## Plain-language diagnosis
 

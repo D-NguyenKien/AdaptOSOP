@@ -471,7 +471,8 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 if "adaptive" in opt:
                     _check_adaptive_topology(opt, errors)
                 unknown = set(opt) - set(NLP_KEYS) - {"type", "method", "volfrac", "passive_solid", "passive_void", "adaptive",
-                                                       "point_masses", "export", "retry", "preflight", "protect"}
+                                                       "point_masses", "export", "retry", "preflight", "protect",
+                                                       "on_infeasible"}
                 for k in sorted(unknown):
                     warnings.append(f"option '{k}' is not used by method '{method}'")
             elif objective not in TOPOLOGY_OBJECTIVES:
@@ -515,6 +516,9 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 errors.append(f"optimization.method must be one of {TOPOLOGY_METHODS}")
             if opt.get("export"):
                 _export_options(opt["export"])
+            if "on_infeasible" in opt:
+                from .remedy import mode as _remedy_mode
+                _remedy_mode(opt)
             if "protect" in opt and opt["protect"] != "auto":
                 po = _protect_options(opt)
                 if po is not None and not _stress_involved(opt) and po.exclude_stress:
@@ -686,20 +690,18 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         h_design = project.get("mesh", {}).get("h")      # the design resolution (adaptive: also h)
         pf = _passive_fn(opt, lcf, float(h_design) if h_design else None)
         if pf.protect is not None:
-            m0 = mesh if "adaptive" not in opt else None
-            if m0 is not None:
-                pe = pf.protect(m0)
-                vv = m0.measures()
-                results["protected_regions"] = {"radius": float(pf.protect.radius), "n_elements": int(len(pe)),
-                                                "volume_fraction": float(vv[pe].sum() / vv.sum()),
-                                                "exclude_stress": bool(_protect_options(opt).exclude_stress)}
+            po = _protect_options(opt)
+            pe = pf.protect(mesh)
+            vv = mesh.measures()
+            results["protected_regions"] = {"radius": float(pf.protect.radius), "n_elements": int(len(pe)),
+                                            "volume_fraction": float(vv[pe].sum() / vv.sum()),
+                                            "exclude_stress": bool(po.exclude_stress)}
+            if len(pe):
+                step(f"protected regions at point-like loads and supports: {len(pe)} elements (radius "
+                     f"{pf.protect.radius:.3g}) kept solid" + (" and left out of the stress measure"
+                                                               if po.exclude_stress else ""))
             else:
-                po = _protect_options(opt)
-                results["protected_regions"] = {"radius": float(po.radius if po.radius is not None
-                                                                else po.factor * float(h_design or _h0(opt))),
-                                                "exclude_stress": bool(po.exclude_stress)}
-            step("protected regions at loads and supports: kept solid"
-                 + (" and left out of the stress measure" if _protect_options(opt).exclude_stress else ""))
+                step("protected regions: no point-like load or support, nothing to protect")
         objective, method = _topology_kind(opt)
         weights = load_case_weights(project)
         if method in NLP_METHODS:
@@ -886,11 +888,41 @@ def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
                                   "in all directions (in 3D: three translations and three rotations).",
                         "detail": msg}, [])
     max_retry = int(opt.get("retry", 2))
-    if pre is not None and (pre.get("stress") or {}).get("unattainable"):
+    unattainable = bool(pre is not None and (pre.get("stress") or {}).get("unattainable"))
+    if unattainable:
         max_retry = 0             # the limit is exceeded even by the solid part: retries cannot help
+    from . import remedy
+    rmode = remedy.mode(opt)
+    use_remedy = rmode != "none" and not unattainable and remedy.applicable(project)
+    need, relaxed_to, orig_best = None, None, None      # orig_best: best results for the original limits
     attempts, best, used = [], None, []
     current, label = project, "as specified"
-    for k in range(max_retry + 1):
+
+    def solve_companion():
+        if verbose:
+            print("infeasible: solving the minimum-volume problem with the same limits to find the material needed")
+        try:
+            return remedy.volume_needed(project, remedy.companion_dir(outdir), verbose=False)
+        except Exception as exc:                          # noqa: BLE001 - advice is optional
+            if verbose:
+                print(f"minimum-volume run failed: {exc}")
+            return None
+
+    def relax(need, why):
+        vs = min(1.0, round(remedy.MARGIN * need["volume"], 3))
+        return f"volume limit raised to {vs:g} ({why})", remedy.relaxed_project(project, vs), vs
+
+    if use_remedy and rmode == "relax_volume" and pre is not None:
+        st = pre.get("stress") or {}
+        if st.get("limit") and st.get("compliance_design_max") and st["limit"] / st["compliance_design_max"] < 0.5:
+            need = solve_companion()
+            if need and need["feasible"] and need["volume"] > remedy.HOPELESS * remedy._volume_limit(opt):
+                label, current, relaxed_to = relax(need, "pre-flight: the stress limit needs more material")
+                attempts.append({"label": "as specified", "outcome": "skipped: the pre-flight check and the "
+                                 "minimum-volume run show that the limits need more material", "time_s": 0.0})
+                used.append("as specified")
+    k, n_runs = 0, max_retry + 1
+    while k < n_runs:
         d = outdir if k == 0 else os.path.join(outdir, "attempts", str(k + 1))
         t = time.perf_counter()
         try:
@@ -903,19 +935,37 @@ def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
             else:
                 diag, outcome = None, "ok"
             att = {"label": label, "outcome": outcome, "time_s": round(time.perf_counter() - t, 1), "dir": d}
-            if best is None or viol < best[0]:
-                best = (viol, s, d, k)
+            if relaxed_to is None and viol > 0 and (orig_best is None or viol < diagnose.violation(orig_best)):
+                orig_best = r
+            if best is None or viol < best[0] or (viol == 0 and relaxed_to is not None):
+                best = (viol, s, d, len(attempts), relaxed_to)
         except Exception as exc:                          # noqa: BLE001 - reported to the user
             diag = diagnose.explain_error(exc)
             att = {"label": label, "outcome": f"error: {diag['message']}", "time_s": round(time.perf_counter() - t, 1),
                    "dir": d, "detail": diag["detail"]}
         attempts.append(att)
         used.append(label)
+        k += 1
         if diag is None:
             break
         if verbose:
-            print(f"attempt {k + 1} ({label}): {att['outcome']}")
-        nxt = diagnose.fallbacks(current, diag, used) if k < max_retry else []
+            print(f"attempt {k} ({label}): {att['outcome']}")
+        if diag.get("code") == "infeasible" and use_remedy and need is None and relaxed_to is None:
+            need = solve_companion()
+            hopeless = need is not None and (not need["feasible"] or
+                                             need["volume"] > remedy.HOPELESS * remedy._volume_limit(opt))
+            if hopeless:
+                if rmode == "relax_volume" and need["feasible"]:
+                    label, current, relaxed_to = relax(need, "the limits need more material")
+                    n_runs = k + 1
+                    if verbose:
+                        print(f"retrying with {label}")
+                    continue
+                if verbose:
+                    print("the limits need more material than allowed: other optimizers or meshes cannot help, "
+                          "no further retries")
+                break
+        nxt = diagnose.fallbacks(current, diag, used) if k < n_runs and relaxed_to is None else []
         if not nxt:
             break
         label, current = nxt[0]
@@ -923,7 +973,7 @@ def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
             print(f"retrying with {label}: {diag['advice']}")
     if best is None:
         raise RunError(diag, attempts)
-    viol, s, d, k = best
+    viol, s, d, k, relaxed_used = best
     if d != outdir:                                       # the best design came from a retry: copy it
         import shutil
         for name in os.listdir(d):
@@ -935,7 +985,17 @@ def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
     r["returned_attempt"] = k + 1
     if pre is not None:
         r["preflight"] = pre
+    if relaxed_used is not None:
+        r["relaxed_volume_limit"] = {"from": remedy._volume_limit(opt), "to": relaxed_used}
     if viol > 0:
         r["diagnosis"] = diagnose.explain_infeasible(r)
+    if need is not None and (viol > 0 or relaxed_used is not None):
+        r["remedy"] = remedy.remedies(project, orig_best if orig_best is not None else r, need,
+                                      relaxed=relaxed_used)
+        if viol > 0:
+            r["diagnosis"]["advice"] = " ".join(r["remedy"]["options"]) or r["diagnosis"]["advice"]
+        if verbose:
+            for line in r["remedy"]["options"]:
+                print(f"advice: {line}")
     io.write_json(os.path.join(outdir, "results.json"), s)
     return s

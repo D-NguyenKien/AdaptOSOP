@@ -1,11 +1,11 @@
 # OSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.14.0 – Open Structural Optimization Platform
+**Software:** OSOP 0.15.0 – Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
-**Date:** 15 December 2026
+**Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.14.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what OSOP 0.15.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -20,7 +20,7 @@ This report describes what OSOP 0.14.0 implements and how it was verified. All f
 | Design export | STEP (2D extruded solid with B-spline edges, 3D faceted solid) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 12 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 32 example projects; workflow and MCP tests |
 
-**Test suite:** 252 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 257 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -547,6 +547,23 @@ These results say that 0.12.0 reports unreachable limits earlier and returns bet
 The BESO stress-objective cases were fixed in 0.12.0 (loaded elements kept solid). The other gains come from the speed of 0.13.0: SIMP is 2–3 times faster, and 23 of the 30 timeouts now finish. With the default mesh the compliance + stress problems are still infeasible on three parts, with the maximum stress 1.8–2.0 times the limit (2.3–3.0 times on the coarse mesh above), and feasible on the angle bracket. The remaining timeouts are the frequency objective (bound formulation, 20 outer loops) and the buckling constraint.
 
 **Buckling and mesh refinement.** The buckling limit of the matrix is 0.3 times the first load factor of the solid part on the uniform mesh. With linear tetrahedra this load factor falls as the mesh is refined: 1082 at h = 4, 762 at h = 2 and 708 at h = 1.5 for the L-bracket. A design that meets the limit on the uniform mesh (it does after the retry, in 38 s) therefore does not meet it on the refined adaptive mesh, where the same load factor is computed more accurately: the adaptive attempt ends with volume 0.38 instead of 0.30. The coarse-mesh result is not the better design, only the less accurate one. Pre-flight now says this for buckling problems with linear elements and suggests checking the design on a finer mesh or with quadratic elements.
+
+**Feasible stress limits and infeasible-by-design cases, 0.15.0.** The compliance + stress limits above (2.5 × the 99th-percentile stress of the solid part) were chosen independently of the volume limit, so three of the four parts could not meet them with V = 0.3: the minimum-volume runs with the same limits need V = 0.47–0.63. Since 0.15.0 the matrix sets the stress limit of the compliance + stress problems to 0.9 × the peak stress of the quick minimum-compliance design at V = 0.3 (the design of the pre-flight check): the limit is active (a 10% stress reduction) and attainable. The old limit is kept in one configuration per part, `mma_compliance_stress_tight`, which is infeasible on purpose and checks the advice of `on_infeasible` (default `"suggest"`, [Reliability](user-guide/reliability.md#when-the-limits-need-more-material)). Default mesh, two jobs with two threads each, 600 s per case:
+
+| Configuration (4 parts each) | 0.13.0 (old limit) | 0.15.0 |
+|---|---|---|
+| compliance + stress (MMA, IPOPT, GCMMA), limit 0.9 × compliance-design stress | – | **12/12 ok**, 119–449 s |
+| compliance + stress (MMA), old limit (`_tight`) | 0/3 ok, 3 infeasible, 236–305 s (angle bracket ok) | 3/3 recognised with the volume needed, 151–230 s (angle bracket ok, 193 s) |
+
+| Part | Volume needed (companion run, uniform mesh) | Suggested volume limit | Minimum-volume run with the same limit (adaptive, section above) |
+|---|---|---|---|
+| box | 0.444 | 0.466 | 0.483 |
+| L-bracket | 0.432 | 0.454 | 0.521 |
+| bracket plate | 0.449 | 0.471 | 0.478 |
+
+- **The new limits are met by every optimizer on every part, but on three parts only on the uniform mesh.** In 9 of the 12 cases the adaptive attempt ended above the limit (box 5–8%, L-bracket 5–29%, angle bracket 58–75%), and the automatic retry on a uniform mesh met it. The limit was derived on the uniform mesh; the refined adaptive mesh resolves the stress peaks at corners and edges better and finds higher stresses there (the same effect as for buckling below). The uniform-mesh design is therefore not safer, only less accurately analysed: a stress limit should be checked on the mesh it was set on. The bracket plate met the limit at the first, adaptive attempt.
+- **Infeasible by design.** After the first attempt OSOP solved the minimum-volume companion problem (17–25 s), found that the limit needs about 0.44 of the volume instead of 0.3, skipped the retries and reported the volume needed. The `_tight` cases are now 53–75 s faster than in 0.13.0, where two retries ran in vain. On the angle bracket the old limit is attainable (the compliance-design stress there is only 1.15 times the limit) and the case ends ok.
+- **The suggestion is a lower bound.** The companion runs on a uniform mesh; the minimum-volume runs on the adaptive mesh needed 2–20% more material (0.478–0.521). With `"on_infeasible": "relax_volume"` the box ended feasible at the suggested 0.466 (stress 33.0 for a limit of 32.2, within the 5% tolerance of the p-norm).
 
 ### 6.2 Linear solvers and parallel runs
 
