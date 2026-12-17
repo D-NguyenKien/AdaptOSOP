@@ -287,11 +287,36 @@ FREQUENCY_KEYS = ("volfrac", "penal", "rmin", "move", "eta_oc", "max_iter", "tol
 TOPOLOGY_METHODS = ("simp", "beso", "ipopt", "mma", "gcmma", "slsqp")
 NLP_METHODS = ("ipopt", "mma", "gcmma", "slsqp")
 TOPOLOGY_OBJECTIVES = ("compliance", "stress", "frequency")
-NLP_OBJECTIVES = ("compliance", "volume", "stress", "frequency", "buckling")
+NLP_OBJECTIVES = ("compliance", "volume", "stress", "frequency", "buckling", "thermal_compliance")
 NLP_KEYS = ("objective", "constraints", "penal", "rmin", "projection", "beta", "beta_max", "eta", "pnorm", "q",
-            "n_modes", "outer", "inner_iter", "tol", "outer_tol", "scale", "x0", "move", "hessian", "fallback")
+            "n_modes", "outer", "inner_iter", "tol", "outer_tol", "scale", "x0", "move", "hessian", "fallback",
+            "kmin", "penal_th")
 ANALYSIS_TYPES = ("static", "modal", "heat", "transient_heat", "thermal_stress", "dynamic", "harmonic",
                   "nonlinear", "buckling")
+
+
+COUPLED_ANALYSES = ("heat", "thermal_stress", "nonlinear")
+
+
+def coupled_analysis(project: dict) -> str | None:
+    """The analysis type when a topology optimization runs on heat conduction, thermal stress
+    or a nonlinear (hyperelastic) analysis instead of linear statics; otherwise None."""
+    an = (project.get("analysis") or {}).get("type", "static")
+    opt = project.get("optimization") or {}
+    return an if opt.get("type") == "topology" and an in COUPLED_ANALYSES else None
+
+
+def with_coupled_defaults(project: dict) -> dict:
+    """A coupled topology optimization runs with MMA by default (the optimality criteria and
+    BESO update the linear compliance only); heat conduction minimizes the thermal compliance."""
+    kind = coupled_analysis(project)
+    if kind is None:
+        return project
+    o = dict(project["optimization"])
+    o.setdefault("method", "mma")
+    if kind == "heat":
+        o.setdefault("objective", "thermal_compliance")
+    return {**project, "optimization": o}
 
 
 def _nlp_options(opt: dict, method: str):
@@ -376,7 +401,7 @@ def _topology_kind(opt: dict) -> tuple[str, str]:
     has a list of constraints or the objective is volume or buckling (these need a general
     nonlinear programming method); otherwise SIMP-OC, and BESO for the stress objective."""
     obj = opt.get("objective", "compliance")
-    if opt.get("constraints") or obj in ("volume", "buckling"):
+    if opt.get("constraints") or obj in ("volume", "buckling", "thermal_compliance"):
         default = "mma"
     else:
         default = {"stress": "beso"}.get(obj, "simp")
@@ -391,6 +416,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     Returns ``{"valid": bool, "errors": [...], "warnings": [...], "mesh": summary | None}``.
     """
     errors, warnings = [], []
+    project = with_coupled_defaults(project)
     for key in ("geometry", "material"):
         if key not in project:
             errors.append(f"missing required section '{key}'")
@@ -454,6 +480,10 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
         errors.append("frame_sizing requires a frame geometry (type 'frame')")
     if opt is not None and opt.get("type") == "topology":
         objective, method = _topology_kind(opt)
+        coupled = coupled_analysis(project)
+        if coupled is not None and method not in NLP_METHODS:
+            errors.append(f"a topology optimization with {coupled} analysis needs a gradient-based method: "
+                          "use method 'mma', 'gcmma' or 'ipopt'")
         try:
             if method in NLP_METHODS:
                 from .opt.gradient import ipopt_available
@@ -466,7 +496,16 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                     errors.append("frequency responses need a positive material density rho")
                 if "frequency" in kinds and project.get("load_cases"):
                     errors.append("frequency responses use the boundary conditions only: remove 'load_cases'")
-                if kinds & {"compliance", "stress", "buckling"} and not _all_loads(project):
+                avail = {"heat": {"thermal_compliance"}, "nonlinear": {"compliance"},
+                         "thermal_stress": {"compliance"} if "temperature" in project.get("analysis", {})
+                         else {"compliance", "thermal_compliance"}}.get(coupled)
+                if avail is not None and not kinds <= avail | {"volume"}:
+                    errors.append(f"with {coupled} analysis the optimization responses are "
+                                  f"{sorted(avail | {'volume'})}; not available: {sorted(kinds - avail - {'volume'})}")
+                elif avail is None and "thermal_compliance" in kinds:
+                    errors.append("thermal_compliance needs analysis.type 'heat' or 'thermal_stress'")
+                if kinds & {"compliance", "stress", "buckling"} and not _all_loads(project) \
+                        and coupled != "thermal_stress":
                     errors.append("compliance, stress and buckling responses need loads")
                 if "buckling" in kinds and project.get("load_cases"):
                     warnings.append("buckling responses use the first load case")
@@ -606,6 +645,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
     os.makedirs(outdir, exist_ok=True)
     t0 = time.perf_counter()
     log = []
+    project = with_coupled_defaults(project)
 
     def step(msg):
         log.append({"t": round(time.perf_counter() - t0, 3), "step": msg})
@@ -711,20 +751,24 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             no = _nlp_options(opt, method)
             cons = ", ".join(f"{c['type']} <= {c['limit']}" if c["type"] not in ("frequency", "buckling") else
                              f"{c['type']} >= {c['limit']}" for c in no.constraints)
-            step(f"gradient-based topology optimisation ({method.upper()}): {no.objective} subject to {cons}")
+            from .physics_workflow import build_physics
+            coupled = coupled_analysis(project)
+            step(f"gradient-based topology optimisation ({method.upper()}): {no.objective} subject to {cons}"
+                 + (f"; {coupled} analysis" if coupled else ""))
             if "adaptive" in opt:
                 a = opt["adaptive"]
                 step(f"adaptive remeshing ({a.get('cycles', 3)} cycles)")
                 ao = AdaptiveTopologyOptions(method="nlp", nlp=no, **{**{"iters_per_cycle": 3}, **_adaptive_kw(a)})
                 out = adaptive_topology(project["geometry"], _h0(opt), mat, lcf, pf,
                                         ao, verbose=verbose, weights=weights,
-                                        point_masses_fn=lambda m: _point_masses(opt.get("point_masses"), m))
+                                        point_masses_fn=lambda m: _point_masses(opt.get("point_masses"), m),
+                                        physics_fn=lambda m: build_physics(project, m))
                 r = out["result"]
                 results["cycles"] = out["cycles"]
             else:
                 s, v, ex = pf(mesh)
                 prob = TopologyProblem(mesh, mat, lcf(mesh), s, v, None if no.objective == "frequency" else weights,
-                                       stress_exclude=ex)
+                                       stress_exclude=ex, physics=build_physics(project, mesh))
                 r = run_nlp_topology(prob, no, point_masses=_point_masses(opt.get("point_masses"), mesh))
             results.update({"objective": no.objective, "objective_value": r.objective_value,
                             "constraints": r.constraints, "feasible": r.feasible, **r.responses,
@@ -734,8 +778,24 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             fm = r.mesh
             summary["final_mesh"] = fm.summary()
             title = f"{no.objective} {r.objective_value:.4g}, V = {r.responses['volume_fraction']:.3f}"
-            io.write_vtu(os.path.join(outdir, "results.vtu"), fm, cell_data={"density": r.xphys,
-                                                                             "design_variable": r.x})
+            pdata = {}
+            if coupled is not None:            # temperature / displacement of the final design
+                from .opt.coupled import make_model
+                try:
+                    lcs = lcf(fm)
+                    fprob = TopologyProblem(fm, mat, lcs, physics=build_physics(project, fm),
+                                            weights=weights if isinstance(lcs, list) else None)
+                    ev = make_model(fprob, no).evaluate(r.xphys)
+                    if "T" in ev:
+                        pdata["temperature"] = ev["T"]
+                        results["max_temperature"] = float(ev["T"].max())
+                    if "u" in ev:
+                        pdata["displacement"] = ev["u"][0].reshape(-1, fm.dim)
+                        results["max_displacement"] = float(np.abs(ev["u"][0]).max())
+                except Exception as exc:       # noqa: BLE001 - the design is written anyway
+                    step(f"final {coupled} analysis of the design failed: {exc}")
+            io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata,
+                         cell_data={"density": r.xphys, "design_variable": r.x})
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             _export(opt, fm, r.xphys, outdir, mat, results, step)
@@ -862,6 +922,7 @@ class RunError(RuntimeError):
 
 def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
     """Run a project end-to-end and write all outputs to `outdir`."""
+    project = with_coupled_defaults(project)
     opt = project.get("optimization") or {}
     if opt.get("type") != "topology":
         return _run_once(project, outdir, verbose)

@@ -306,6 +306,10 @@ All designs are feasible. On the three static problems MMA was the fastest (1.1 
     - Buckling responses use the first load case only, need homogeneous supports, and cost one eigen-solution plus one adjoint per load factor; the full column benchmark (2824 elements, two runs) takes about 6 minutes.
     - With `adaptive`, the intermediate cycles use few outer loops, and the design on the final mesh restarts from the interpolated densities.
 
+### Heat conduction, thermal stress and large deformation
+
+With `analysis.type` `"heat"`, `"thermal_stress"` or hyperelastic `"nonlinear"`, the gradient-based topology optimization designs for that analysis instead of linear statics: heat sinks (objective `thermal_compliance`), parts under mechanical and thermal loads, and structures with large deformations. See [Coupled optimization](coupled-optimization.md).
+
 ## Shape optimization (RBF morphing)
 
 The moving boundary (the node set `hole`) is described in polar form, \(r(\theta) = r_0(\theta) + \delta(\theta)\). \(\delta\) interpolates `n_ctrl` control values with a smooth spline.

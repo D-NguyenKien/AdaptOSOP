@@ -25,6 +25,11 @@ _PATTERNS = [
     ("memory", ("memoryerror", "unable to allocate", "out of memory", "cannot allocate"),
      "The computer ran out of memory.",
      "Use a larger mesh size (mesh.h), fewer adaptive cycles, or the iterative solver (solver.method 'amg')."),
+    ("nonlinear", ("nonlinear analysis did not converge", "non-positive jacobian", "newton iterations"),
+     "The nonlinear (large-deformation) analysis did not converge: the load is too large for the part, or "
+     "for a design on the way.",
+     "Reduce the load or raise the volume limit; more load steps (analysis.n_steps) or a larger density "
+     "threshold of the interpolation (analysis.x0, default 0.1) can help."),
     ("eigen", ("arpack", "eigenvalue", "eigs", "lanczos"),
      "The eigenvalue solver did not converge (frequency or buckling response).",
      "Check the supports and the material density; a coarser mesh or fewer modes (n_modes) can help."),

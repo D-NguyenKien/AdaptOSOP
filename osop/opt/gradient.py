@@ -68,8 +68,8 @@ from .frequency import FrequencyModel
 from .stress import StressModel
 from .topology import DensityMap, LoadStates, SIMPOptions, TopologyProblem
 
-OBJECTIVES = ("compliance", "volume", "stress", "frequency", "buckling")
-CONSTRAINTS = ("volume", "compliance", "stress", "frequency", "buckling")
+OBJECTIVES = ("compliance", "volume", "stress", "frequency", "buckling", "thermal_compliance")
+CONSTRAINTS = ("volume", "compliance", "stress", "frequency", "buckling", "thermal_compliance")
 BOUND_OBJECTIVES = ("frequency", "buckling")      # max-min eigenvalue problems (bound formulation)
 SOLVERS = ("ipopt", "mma", "gcmma", "slsqp")
 
@@ -109,6 +109,9 @@ class NLPOptions:
     x0: float | None = None          # initial uniform density (default: volume limit or 0.5)
     fallback: str | None = "mma"     # IPOPT only: solver that repeats and continues an outer loop
                                      # in which IPOPT fails (restoration failure, error, exception)
+    kmin: float = 1e-3               # coupled heat conduction: conductivity ratio of void
+    penal_th: float | None = None    # coupled thermal stress: penalty of the thermal stress
+                                     # coefficient E alpha (default: penal)
     verbose: bool = False
 
     def __post_init__(self):
@@ -142,7 +145,8 @@ class NLPOptions:
             types.append(c["type"])
         if self.objective in types:
             raise ValueError(f"'{self.objective}' cannot be both objective and constraint")
-        if self.objective in ("compliance", "stress", "frequency", "buckling") and "volume" not in types:
+        if self.objective in ("compliance", "stress", "frequency", "buckling", "thermal_compliance") \
+                and "volume" not in types:
             raise ValueError(f"objective '{self.objective}' needs a volume constraint")
         if self.objective == "volume" and not types:
             raise ValueError("objective 'volume' needs at least one constraint (e.g. stress)")
@@ -197,6 +201,19 @@ class _Responses:
         self.need_static = bool(kinds & {"compliance", "stress"})
         self.need_eigen = "frequency" in kinds
         self.need_buckling = "buckling" in kinds
+        self.cmodel = None
+        if problem.physics is not None:
+            from .coupled import make_model
+            avail = problem.physics.responses | {"volume"}
+            if not kinds <= avail:
+                raise ValueError(f"with {problem.physics.kind} analysis the optimization responses are "
+                                 f"{sorted(avail)}; not available: {sorted(kinds - avail)}")
+            if opts.hessian == "exact":
+                raise ValueError("the exact Hessian is not available with coupled physics; use hessian='lbfgs'")
+            self.cmodel = make_model(problem, opts)
+            self.need_static = self.need_stress = False
+        elif "thermal_compliance" in kinds:
+            raise ValueError("thermal_compliance needs a heat or thermal-stress analysis (problem.physics)")
         if self.need_stress:
             self.smodel = StressModel(problem, opts.penal, opts.q, opts.pnorm, Emin=opts.Emin)
             self.asm, self.loads = self.smodel.asm, self.smodel.loads
@@ -220,6 +237,8 @@ class _Responses:
         o = self.opts
         xp, dp = self.dmap.physical(x)
         out = {"xp": xp, "dp": dp, "volume": float(self.v @ xp / self.Vtot), "dvolume": self.v / self.Vtot}
+        if self.cmodel is not None:
+            out.update({k: v for k, v in self.cmodel.evaluate(xp).items() if not k.startswith("_")})
         if self.need_stress:
             r = self.smodel.evaluate(xp, mask=self.problem.stress_mask)
             ce = self.loads.energy(self.asm.Ke0, self.asm.edofs, r["u"])
@@ -258,6 +277,8 @@ class _Responses:
         ref = self.ref
         if "c0" not in ref and "compliance" in a:
             ref["c0"] = a["compliance"]
+        if "tc0" not in ref and "thermal_compliance" in a:
+            ref["tc0"] = a["thermal_compliance"]
         if "pn0" not in ref and "pn" in a:
             ref["pn0"] = float(max(a["pn"]))
         if "lam0" not in ref and "eigenvalues" in a:
@@ -271,6 +292,8 @@ class _Responses:
             f, df[:ne] = a["compliance"] / ref["c0"], bp(a["dcompliance"]) / ref["c0"]
         elif o.objective == "volume":
             f, df[:ne] = a["volume"], bp(a["dvolume"])
+        elif o.objective == "thermal_compliance":
+            f, df[:ne] = a["thermal_compliance"] / ref["tc0"], bp(a["dthermal_compliance"]) / ref["tc0"]
         elif o.objective == "stress":
             w = [wk for wk, *_ in self.loads.cases]
             f = sum(wk * cn * pn for wk, cn, pn in zip(w, self.cnorm, a["pn"])) / ref["pn0"]
@@ -296,9 +319,10 @@ class _Responses:
             if c["type"] == "volume":
                 g.append(a["volume"] / lim - 1.0)
                 dg.append(np.r_[bp(a["dvolume"]) / lim, np.zeros(self.n - ne)])
-            elif c["type"] == "compliance":
-                g.append(a["compliance"] / lim - 1.0)
-                dg.append(np.r_[bp(a["dcompliance"]) / lim, np.zeros(self.n - ne)])
+            elif c["type"] in ("compliance", "thermal_compliance"):
+                key = c["type"]
+                g.append(a[key] / lim - 1.0)
+                dg.append(np.r_[bp(a["d" + key]) / lim, np.zeros(self.n - ne)])
             elif c["type"] == "stress":
                 for cn, pn, gr in zip(self.cnorm, a["pn"], a["dpn"]):
                     g.append(cn * pn / lim - 1.0)
@@ -555,7 +579,7 @@ def _report(resp, z, opts):
     e = resp._scaled(z)
     a = e["a"]
     rsp = {"volume_fraction": a["volume"]}
-    for key in ("compliance", "max_von_mises", "max_von_mises_all"):
+    for key in ("compliance", "thermal_compliance", "max_von_mises", "max_von_mises_all"):
         if key in a:
             rsp[key] = float(a[key])
     if "pn" in a:
@@ -564,8 +588,10 @@ def _report(resp, z, opts):
         rsp["frequencies"] = a["frequencies"].tolist()
     if "load_factors" in a:
         rsp["load_factors"] = a["load_factors"].tolist()
-    if opts.objective == "compliance":
-        val = rsp["compliance"]
+    if "load_factor" in a:
+        rsp["load_factor"] = float(a["load_factor"])
+    if opts.objective in ("compliance", "thermal_compliance"):
+        val = rsp[opts.objective]
     elif opts.objective == "volume":
         val = rsp["volume_fraction"]
     elif opts.objective == "stress":
@@ -580,8 +606,8 @@ def _report(resp, z, opts):
         if c["type"] == "volume":
             value = rsp["volume_fraction"]
             sat = value <= lim * (1 + 1e-3) and (not resp._is_equality(c) or value >= lim * (1 - 1e-3))
-        elif c["type"] == "compliance":
-            value = rsp["compliance"]
+        elif c["type"] in ("compliance", "thermal_compliance"):
+            value = rsp[c["type"]]
             sat = value <= lim * (1 + 1e-3)
         elif c["type"] == "stress":
             value = rsp["max_von_mises"]
@@ -627,7 +653,15 @@ def run_nlp_topology(problem: TopologyProblem, opts: NLPOptions, point_masses=No
     best = None                                                              # (score, z, outer)
     solve = {"ipopt": _solve_ipopt, "slsqp": _solve_slsqp, "mma": _solve_mma, "gcmma": _solve_mma}[opts.solver]
     warm = None
-    for k in range(opts.outer):
+    cm = getattr(resp.cmodel, "continuation", None)
+    if cm is not None:                       # load continuation of the nonlinear analysis
+        cm(resp.dmap.physical(z[:ne])[0])
+        if resp.cmodel.scale < 1.0:
+            messages.append(f"load continuation: the initial design carries a load factor "
+                            f"{resp.cmodel.scale / 0.8:.3g}; starting at {resp.cmodel.scale:.3g}")
+    n_outer, k = opts.outer, -1
+    while k + 1 < n_outer:
+        k += 1
         z_old = z.copy()
         resp._key = None                                                     # options changed: re-evaluate
         lo, hi = lb.copy(), ub.copy()
@@ -677,6 +711,18 @@ def run_nlp_topology(problem: TopologyProblem, opts: NLPOptions, point_masses=No
             resp.cnorm = new if k == 0 else 0.5 * (resp.cnorm + new)
         else:
             cn_change = 0.0
+        ramping = False
+        if cm is not None:
+            info["load_factor"] = resp.cmodel.scale
+            reduced, resp.cmodel.reduced = resp.cmodel.reduced, False
+            if resp.cmodel.scale < 1.0:
+                ramping = True
+                if cm(resp.dmap.physical(z[:ne])[0]) or reduced:   # the load changed: rescale the functions
+                    resp.ref.pop("c0", None)
+                    resp.fscale = resp.gscale = None
+                    resp._key, warm = None, None
+                    best = None
+                n_outer = min(max(n_outer, k + 3), opts.outer + 15)   # loops at the full load
         if opts.verbose:
             print(f"outer {k}: {msg}; change {change:.4f}")
         history.append({"outer_summary": info})
@@ -686,7 +732,7 @@ def run_nlp_topology(problem: TopologyProblem, opts: NLPOptions, point_masses=No
             score = val_k if opts.objective == "frequency" else -val_k
             if all(c["satisfied"] for c in cons_k) and (best is None or score > best[0]):
                 best = (score, z.copy(), k)
-        if ok and final_beta and change < opts.outer_tol and cn_change < 1e-2 and k >= 1:
+        if ok and final_beta and not ramping and change < opts.outer_tol and cn_change < 1e-2 and k >= 1:
             converged = True
             break
         if resp.dmap.beta is not None and not final_beta:

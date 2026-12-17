@@ -38,6 +38,7 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
   - topology optimization (SIMP + density filter, optional Heaviside projection with β-continuation) with the Optimality Criteria, and bi-directional evolutionary structural optimization (BESO, soft-kill), on any mesh, 2D or 3D, for one or **several load cases**;
   - **stress-based** topology optimization (BESO, p-norm von Mises stress with adjoint sensitivities) and **frequency** topology optimization (maximum fundamental eigenfrequency, SIMP), in 2D and 3D;
   - **gradient-based topology optimization with several constraints** with OSOP's own **MMA / GCMMA** (Method of Moving Asymptotes, written from Svanberg's papers; the default for constrained problems) or the open-source **IPOPT** optimizer (optional, with MMA as fallback): any of compliance, volume, stress, frequency or **buckling** load factor as objective, with hard volume, compliance, stress, frequency and buckling constraints, a limited-memory or exact Hessian, in 2D and 3D;
+  - **coupled topology optimization**: heat-sink design (steady heat conduction), parts under mechanical and **thermal loads** (uniform or conduction-coupled temperature), and **large-deformation** design (hyperelastic end compliance with load continuation), all with exact adjoint sensitivities;
   - sizing optimization of trusses and **plane frames** (SLSQP with analytic sensitivities);
   - shape optimization by radial-basis-function (RBF) mesh morphing with **adjoint** gradients.
 - **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `osop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
@@ -90,6 +91,9 @@ osop run examples/lbracket3d_stress.json           # 3D stress-based topology op
 osop run examples/lbracket3d_adaptive.json         # 3D topology optimization on the default adaptive mesh + STEP/STL (~4 min)
 osop run examples/bracket_topology_uniform.json --no-adaptive  # switch the adaptive mesh off
 osop run examples/beam_frequency_adaptive.json     # adaptive frequency topology optimization
+osop run examples/heat_sink_topology.json          # heat-sink design: topology optimization on heat conduction (~2 min)
+osop run examples/beam_thermoelastic_topology.json # topology optimization under a mechanical and a thermal load
+osop run examples/beam_nonlinear_topology.json     # large-deformation (hyperelastic) topology optimization (~3 min)
 osop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
 osop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
 osop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
@@ -164,7 +168,7 @@ Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, 
 
 ## Verification (Benchmark Hub)
 
-All 39 benchmarks pass. Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
+All 42 benchmarks pass. Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
 
 | Benchmark | Reference | OSOP result |
 |---|---|---|

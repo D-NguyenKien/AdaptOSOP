@@ -238,7 +238,17 @@ def _optimise(prob: TopologyProblem, opts: AdaptiveTopologyOptions, x0, last: bo
     res = run_nlp_topology(prob, o, point_masses=point_masses, x0=x0)
     rec = {"iterations": sum(1 for h in res.history if "iter" in h), "objective_value": res.objective_value,
            "feasible": res.feasible, **{k: v for k, v in res.responses.items() if not isinstance(v, list)}}
-    if no.objective == "frequency" or not prob.loadcases[0].loads:
+    if prob.physics is not None:
+        # coupled analysis: the estimator uses the displacement of the coupled model (none for
+        # heat conduction: the mesh then follows the design boundary only)
+        from ..opt.coupled import make_model
+        field_, energy = None, float(res.responses.get("compliance", res.responses.get("thermal_compliance", 0.0)))
+        if prob.physics.kind != "heat":
+            try:
+                field_ = make_model(prob, no).evaluate(res.xphys)["u"][0]
+            except (RuntimeError, FloatingPointError, np.linalg.LinAlgError):
+                field_ = None
+    elif no.objective == "frequency" or not prob.loadcases[0].loads:
         from ..opt.frequency import FrequencyModel
         r, _, _ = FrequencyModel(prob, no.penal, no.Emin, point_masses).eigen(res.xphys, 1)
         field_, energy = r.modes[:, 0], float(r.eigenvalues[0])
@@ -253,13 +263,14 @@ def _optimise(prob: TopologyProblem, opts: AdaptiveTopologyOptions, x0, last: bo
 
 def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, passive_fn,
                       opts: AdaptiveTopologyOptions, verbose: bool = False, weights=None,
-                      point_masses_fn=None) -> dict:
+                      point_masses_fn=None, physics_fn=None) -> dict:
     """Adaptive Structural Optimisation loop.
 
     loadcase_fn(mesh) -> LoadCase or list of LoadCase (weights: one per load case; the error
     estimator uses the first load case, or the first mode shape for frequency problems);
     passive_fn(mesh) -> (solid_idx, void_idx) or (solid_idx, void_idx, stress_exclude_idx); point_masses_fn(mesh) -> point masses
-    (frequency responses). ``opts.method`` selects the optimizer of every stage: SIMP-OC for
+    (frequency responses); physics_fn(mesh) -> CoupledPhysics or None (heat conduction, thermal
+    stress or hyperelastic analysis; method 'nlp'). ``opts.method`` selects the optimizer of every stage: SIMP-OC for
     compliance, the frequency OC of osop.opt.frequency, or the general NLP of
     osop.opt.gradient (stress, frequency, compliance and volume objectives and constraints).
     Returns dict with the final result, per-cycle records and timings.
@@ -274,11 +285,12 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
         lw = None if opts.method == "frequency" or (opts.method == "nlp" and opts.nlp.objective == "frequency") \
             else weights
         prob = TopologyProblem(mesh, material, loadcase_fn(mesh), solid, void, lw,
-                               stress_exclude=rest[0] if rest else np.zeros(0, int))
+                               stress_exclude=rest[0] if rest else np.zeros(0, int),
+                               physics=physics_fn(mesh) if physics_fn else None)
         pm = point_masses_fn(mesh) if point_masses_fn else None
         res, x, xphys, fld, energy, info, volfrac, mo = _optimise(prob, opts, x0, last, pm)
         scale = mo.Emin + xphys ** mo.penal * (1 - mo.Emin)
-        eta, _ = zz_estimator(mesh, material, fld, scale)
+        eta = zz_estimator(mesh, material, fld, scale)[0] if fld is not None else np.zeros(mesh.n_elements)
         est = float(np.sqrt((eta**2).sum()))
         rec = {"cycle": cyc, "n_elements": int(mesh.n_elements), "n_dofs": int(mesh.n_dofs), **info,
                "volume_fraction": float(mesh.measures() @ xphys / mesh.measures().sum()),
@@ -291,7 +303,7 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
             cycles.append(rec)
             break
         # --- combined refinement indicator
-        mark_err = dorfler_mark(eta, opts.theta_error)
+        mark_err = dorfler_mark(eta, opts.theta_error) if eta.any() else np.zeros(mesh.n_elements, bool)
         g = density_gradient_indicator(mesh, xphys)
         mark_des = g > opts.grad_threshold
         h = mesh.element_size()

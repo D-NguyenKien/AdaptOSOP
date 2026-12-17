@@ -190,7 +190,8 @@ def list_capabilities() -> dict:
                      "transient_heat": "theta-method; analysis {dt, n_steps, theta (1), T0, save_every}; "
                                        "material.rho and cp",
                      "thermal_stress": "steady conduction then static analysis with alpha (T - T_ref); "
-                                       "material.alpha, analysis.T_ref",
+                                       "material.alpha, analysis.T_ref; analysis.temperature: a uniform "
+                                       "temperature instead of conduction (no 'thermal' section)",
                      "dynamic": "Newmark (average acceleration); analysis {dt, n_steps, amplitude {type: step|"
                                 "ramp (t_ramp)|sine (frequency)|pulse (duration)}, rayleigh [a0, a1] or "
                                 "damping_ratio + damping_frequencies [f1, f2], save_every}; needs rho",
@@ -228,7 +229,15 @@ def list_capabilities() -> dict:
                         "minimum compliance with a hard von Mises limit, or buckling load factors >= limit for "
                         "the first load case); keys rmin, projection, beta_max, outer, inner_iter, move, n_modes, "
                         "hessian ('lbfgs' default | 'exact': ipopt, compliance/volume only, slow on large meshes), "
-                        "adaptive. Any topology method: 'export': true or {formats [step, stl], iso (number or "
+                        "adaptive. COUPLED ANALYSIS: with analysis type 'heat' (objective 'thermal_compliance', "
+                        "the default: heat-sink design, conductivity k(x), key kmin 0.001), 'thermal_stress' "
+                        "(compliance under the mechanical load plus the design-dependent thermal load; uniform "
+                        "analysis.temperature or conduction; key penal_th; constraint 'thermal_compliance' with "
+                        "conduction) or 'nonlinear' with model 'hyperelastic' (end compliance of the large-"
+                        "deformation analysis; automatic load continuation; analysis.x0 (0.1) density threshold "
+                        "of the energy interpolation) the topology optimization uses that analysis; method 'mma' "
+                        "by default (mma, gcmma, ipopt); stress responses are not available there. Any topology "
+                        "method: 'export': true or {formats [step, stl], iso (number or "
                         "'volume'), smooth, min_part, thickness} writes design.step / design.stl (and "
                         "design_2d.step in 2D) to the run folder; results.export lists them",
             "shape_rbf": "RBF morphing of a hole boundary at constant area; keys hole, n_ctrl, max_iter, "

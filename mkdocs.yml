@@ -69,6 +69,7 @@ nav:
       - Finite element analysis: user-guide/analysis.md
       - Heat, dynamics and nonlinear analysis: user-guide/physics.md
       - Optimization: user-guide/optimization.md
+      - Coupled optimization (heat, thermal, nonlinear): user-guide/coupled-optimization.md
       - Adaptive mesh refinement: user-guide/adaptive.md
       - Linear solvers and large models: user-guide/solvers.md
       - Reliability (checks and retries): user-guide/reliability.md
@@ -88,6 +89,7 @@ nav:
       - Adaptive refinement: reference/amr.md
       - Workflow and I/O: reference/workflow.md
   - Release notes:
+      - 0.18.0: release-notes/v0.18.0.md
       - 0.17.0: release-notes/v0.17.0.md
       - 0.16.0: release-notes/v0.16.0.md
       - 0.15.0: release-notes/v0.15.0.md

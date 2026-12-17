@@ -1,0 +1,12 @@
+{
+  "name": "beam_nonlinear_topology",
+  "description": "Soft beam clamped at both ends with a large load at mid-span (deflection about a quarter of the height): end compliance of the geometrically nonlinear (neo-Hookean) analysis. The linear design is an arch that snaps through at 74% of this load; the nonlinear design hangs from the supports and carries it (N, mm; plane strain, per mm of thickness)",
+  "geometry": {"type": "rectangle", "L": 400.0, "H": 100.0, "split": [[195, 100, 205, 100]],
+               "groups": {"load": {"bbox": [195, 100, 0, 205, 100, 0]}}},
+  "mesh": {"h": 5.0, "quad": true},
+  "material": {"E": 10.0, "nu": 0.3, "plane": "strain", "name": "soft elastomer"},
+  "boundary_conditions": [{"set": ["left", "right"], "components": [0, 1]}],
+  "loads": [{"type": "force", "set": "load", "vector": [0, -10.0]}],
+  "analysis": {"type": "nonlinear", "model": "hyperelastic"},
+  "optimization": {"type": "topology", "volfrac": 0.3, "rmin": 8.0, "adaptive": false}
+}

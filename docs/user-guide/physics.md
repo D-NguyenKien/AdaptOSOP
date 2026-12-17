@@ -46,7 +46,7 @@ res = solve_heat(mesh, material, case)            # res.T, res.flux(material), r
 
 ## Thermal stress
 
-`"type": "thermal_stress"` first solves steady conduction, then a static analysis with the thermal strain \(\alpha (T - T_\text{ref})\), with the project's boundary conditions and loads. `analysis.T_ref` (default 0) is the stress-free temperature. Plane strain includes the out-of-plane constraint, so the in-plane thermal strain is \((1+\nu)\alpha\Delta T\).
+`"type": "thermal_stress"` first solves steady conduction, then a static analysis with the thermal strain \(\alpha (T - T_\text{ref})\), with the project's boundary conditions and loads. `analysis.T_ref` (default 0) is the stress-free temperature. Plane strain includes the out-of-plane constraint, so the in-plane thermal strain is \((1+\nu)\alpha\Delta T\). With `analysis.temperature` the whole part is at that uniform temperature and no conduction analysis (and no `thermal` section) is needed.
 
 ```python
 from osop.fem.thermal import solve_thermal_stress, thermal_element_stress
@@ -92,6 +92,10 @@ r.load_factors, r.u[-1], r.state["alpha"], r.converged
 ```
 
 A load above the collapse load of a perfectly plastic structure has no equilibrium: the solver stops with `converged = false` and keeps the last converged state.
+
+## Optimization with these analyses
+
+A topology optimization can run on steady heat conduction, thermal stress and the hyperelastic analysis instead of linear statics: see [Coupled optimization](coupled-optimization.md). The transient, dynamic and plastic analyses are not coupled with the optimization.
 
 ## Pressure loads
 

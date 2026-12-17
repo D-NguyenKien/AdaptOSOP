@@ -73,6 +73,9 @@ class TopologyProblem:
     stress_exclude: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
     # elements left out of the stress measure (protected regions at loads and supports,
     # osop.opt.protect); they should also be passive solid
+    physics: object = None
+    # osop.opt.coupled.CoupledPhysics: heat conduction, thermal stress or hyperelastic analysis
+    # in place of linear statics (gradient-based optimizers only)
 
     @property
     def stress_mask(self) -> np.ndarray | None:

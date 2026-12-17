@@ -85,9 +85,17 @@ def validate_physics(project: dict, an: dict, errors: list, warnings: list):
     """Checks of the analysis-specific keys (no mesh needed)."""
     kind = an.get("type")
     mat = project.get("material", {})
-    if project.get("optimization") is not None:
-        errors.append(f"analysis '{kind}' cannot be combined with an optimization")
-    if kind in ("heat", "transient_heat", "thermal_stress"):
+    opt = project.get("optimization")
+    if opt is not None:
+        coupled = kind in ("heat", "thermal_stress") or (kind == "nonlinear" and an.get("model", "hyperelastic")
+                                                         == "hyperelastic")
+        if not coupled:
+            errors.append(f"analysis '{kind}' cannot be combined with an optimization (topology optimization "
+                          "works with 'static', 'heat', 'thermal_stress' and hyperelastic 'nonlinear' analyses)")
+        elif opt.get("type") != "topology":
+            errors.append(f"analysis '{kind}' can be combined with a topology optimization only")
+    uniform = kind == "thermal_stress" and "temperature" in an
+    if kind in ("heat", "transient_heat", "thermal_stress") and not uniform:
         th = project.get("thermal")
         if not th:
             errors.append(f"analysis '{kind}' needs a 'thermal' section")
@@ -100,6 +108,8 @@ def validate_physics(project: dict, an: dict, errors: list, warnings: list):
                 errors.append("steady heat conduction needs fixed temperatures or a convection boundary")
         if float(mat.get("k", 0.0)) <= 0:
             errors.append("heat conduction needs a positive conductivity material.k")
+    if uniform and project.get("thermal"):
+        warnings.append("analysis.temperature (uniform temperature) is given: the 'thermal' section is ignored")
     if kind == "transient_heat":
         if float(mat.get("rho", 0)) * float(mat.get("cp", 0)) <= 0:
             errors.append("transient heat conduction needs positive material.rho and material.cp")
@@ -160,8 +170,11 @@ def run_physics(project: dict, mesh: Mesh, mat: Material, lcf, outdir: str, step
         return res
     if kind in ("heat", "thermal_stress", "transient_heat"):
         from .fem.thermal import solve_heat, solve_heat_transient
-        case = build_thermal_case(project, mesh)
-        if kind == "transient_heat":
+        if kind == "thermal_stress" and "temperature" in an:
+            T = np.full(mesh.n_nodes, float(an["temperature"]))
+            step(f"uniform temperature {float(an['temperature']):g}")
+        elif kind == "transient_heat":
+            case = build_thermal_case(project, mesh)
             step(f"transient heat conduction ({an['n_steps']} steps of {an['dt']})")
             tr = solve_heat_transient(mesh, mat, case, an.get("T0", 0.0), float(an["dt"]), int(an["n_steps"]),
                                       theta=float(an.get("theta", 1.0)), save_every=int(an.get("save_every", 1)))
@@ -172,12 +185,12 @@ def run_physics(project: dict, mesh: Mesh, mat: Material, lcf, outdir: str, step
                          point_data={f"T_{k:04d}": tr.T[k] for k in range(len(tr.times))})
         else:
             step("steady heat conduction")
-            r = solve_heat(mesh, mat, case)
+            r = solve_heat(mesh, mat, build_thermal_case(project, mesh))
             T = r.T
             q = r.flux(mat)
             res.update({"max_temperature": float(T.max()), "min_temperature": float(T.min()),
                         "max_heat_flux": float(np.linalg.norm(q, axis=1).max())})
-        if mesh.dim == 2:
+        if mesh.dim == 2 and np.ptp(T) > 0:
             viz.save(viz.plot_field(mesh, T, title="temperature", cmap="inferno"),
                      os.path.join(outdir, "temperature.png"))
         if kind != "thermal_stress":
@@ -250,3 +263,26 @@ def run_physics(project: dict, mesh: Mesh, mat: Material, lcf, outdir: str, step
                      os.path.join(outdir, "displacement.png"))
         return res
     raise ValueError(kind)
+
+
+def build_physics(project: dict, mesh: Mesh):
+    """CoupledPhysics of a topology optimization on a heat, thermal-stress or hyperelastic
+    analysis (None for linear statics)."""
+    from .workflow import coupled_analysis
+    kind = coupled_analysis(project)
+    if kind is None:
+        return None
+    from .opt.coupled import CoupledPhysics
+    an = project["analysis"]
+    if kind == "heat":
+        return CoupledPhysics("heat", thermal=build_thermal_case(project, mesh))
+    if kind == "thermal_stress":
+        if "temperature" in an:
+            return CoupledPhysics("thermal_stress", temperature=float(an["temperature"]),
+                                  T_ref=float(an.get("T_ref", 0.0)))
+        return CoupledPhysics("thermal_stress", thermal=build_thermal_case(project, mesh),
+                              T_ref=float(an.get("T_ref", 0.0)))
+    from .fem.nonlinear import NonlinearOptions
+    no = NonlinearOptions(**{k: an[k] for k in ("n_steps", "max_iter", "tol") if k in an})
+    kw = {k: float(an[k]) for k in ("x0", "beta0") if k in an}
+    return CoupledPhysics("hyperelastic", nonlinear=no, **kw)

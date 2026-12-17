@@ -1,0 +1,38 @@
+{
+  "metrics": {
+    "gradient_error": 1.6172160777205846e-07,
+    "thermal_compliance": 2.2402239683955725,
+    "uniform_thermal_compliance": 32.270736606849184,
+    "ratio_to_uniform": 0.06941967255622249,
+    "volume_fraction": 0.2999999997653704,
+    "max_temperature": 4.3903398378711875,
+    "grayness": 0.29886189573225147,
+    "outer_loops": 3
+  },
+  "figures": [
+    "/tmp/claude-0/s/210172170804/scratchpad/c7/bench/opt_heat_conduction.png"
+  ],
+  "passed": true,
+  "criterion": "adjoint gradient within 1e-6 of central differences; volume constraint met; thermal compliance below 0.1 x that of the uniform 30% material",
+  "name": "opt_heat_conduction",
+  "group": "OPT",
+  "description": "Volume-to-point heat conduction (Gersborg-Hansen et al. 2006): a square with uniform heat generation and a sink in the middle of one edge; 30% of a conductor (void conductivity 0.001) minimizes the thermal compliance. Adjoint sensitivities checked by finite differences; the design is compared with the uniform distribution of the same material.",
+  "runtime_s": 4.589,
+  "provenance": {
+    "osop_version": "0.17.0",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-17T12:57:10",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "91f38a8"
+  }
+}

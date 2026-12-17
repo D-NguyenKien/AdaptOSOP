@@ -1,0 +1,11 @@
+{
+  "name": "heat_sink_topology",
+  "description": "Volume-to-point heat conduction: a square plate with uniform heat generation is cooled through a small sink in the middle of its left edge; distribute 30% of a conductive material to minimize the mean temperature (thermal compliance)",
+  "geometry": {"type": "rectangle", "L": 1.0, "H": 1.0, "split": [[0, 0.45, 0, 0.55]],
+               "groups": {"sink": {"bbox": [0, 0.45, 0, 0, 0.55, 0]}}},
+  "mesh": {"h": 0.01},
+  "material": {"E": 1.0, "nu": 0.3, "k": 1.0, "name": "nondimensional: conductivity 1, void 0.001"},
+  "thermal": {"temperatures": [{"set": "sink", "value": 0.0}], "loads": [{"type": "source", "Q": 1.0}]},
+  "analysis": {"type": "heat"},
+  "optimization": {"type": "topology", "volfrac": 0.3, "rmin": 0.03, "projection": true}
+}

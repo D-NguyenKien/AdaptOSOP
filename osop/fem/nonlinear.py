@@ -113,8 +113,14 @@ class _Hyperelastic:
         self.edofs = element_dofs(mesh)
 
     def evaluate(self, u: np.ndarray, state=None):
+        fe, Ke = self.element_terms(u[self.edofs])
+        return fe, Ke, None
+
+    def element_terms(self, ue: np.ndarray):
+        """Internal forces (ne, nedof) and tangent matrices (ne, nedof, nedof) of the elements
+        for the element displacements ue (ne, nedof)."""
         d = self.mesh.dim
-        ue = u[self.edofs].reshape(self.mesh.n_elements, -1, d)            # (ne, nen, d)
+        ue = ue.reshape(self.mesh.n_elements, -1, d)                       # (ne, nen, d)
         Fm = np.eye(d) + np.einsum("ena,egnb->egab", ue, self.dN)          # F_ab = delta + du_a/dX_b
         Sv, S, Dm = _neo_hooke(Fm, self.lam, self.mu)
         B0 = _B0(self.dN, Fm)
@@ -123,7 +129,7 @@ class _Hyperelastic:
         Km = np.einsum("eg,egsi,egst,egtj->eij", tw, B0, Dm, B0, optimize=True)
         G = np.einsum("eg,egma,egab,egnb->emn", tw, self.dN, S, self.dN, optimize=True)
         Kg = np.einsum("emn,ij->eminj", G, np.eye(d)).reshape(Km.shape)
-        return fe, Km + Kg, None
+        return fe, Km + Kg
 
 
 # ----------------------------------------------------------------------------- J2 plasticity

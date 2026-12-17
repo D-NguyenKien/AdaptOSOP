@@ -15,13 +15,13 @@ This report describes what OSOP 0.17.0 implements and how it was verified. All f
 |---|---|---|
 | CAD and meshing | Parametric OpenCASCADE geometry, STEP/IGES/BREP import, STEP export, 2D/3D Gmsh meshing | 7 tests; figures `docs/figures/cad_mesh_*.png` |
 | Finite element analysis | Linear static elasticity: bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8, hex20, plane frames (beam2); modal and linear buckling analysis; heat conduction, thermal stress, dynamics, hyperelasticity, J2 plasticity; SuperLU, PARDISO, pyamg and PETSc solvers, parallel PETSc/MPI assembly and solve | 15 benchmarks against analytical solutions and CalculiX |
-| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of OSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients | 15 benchmarks with literature, closed-form or comparative references |
+| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of OSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients; topology optimization coupled with heat conduction, thermal stress and hyperelasticity | 18 benchmarks with literature, closed-form or comparative references |
 | Adaptive mesh refinement | ZZ error estimator (SPR for quadratic elements), adaptive FEM with linear or quadratic elements, adaptive topology optimization in 2D and 3D (compliance, frequency, MMA or IPOPT with stress constraints) | 6 benchmarks against uniform refinement |
 | Design export | STEP (2D extruded solid with B-spline edges, 3D solid with smooth B-spline faces or faceted) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 14 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 32 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; OSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 265 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 272 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; tests that need a missing optional package are skipped). **Benchmark Hub:** 42/42 benchmarks pass (about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -375,6 +375,30 @@ The automatic region gives nearly the design of a hand-made pad; the protected v
 
 **Large faces.** Protection was also tried on the four 3D parts of the robustness matrix (section 6.1), whose supports are clamped faces or bolt holes. On the compliance + stress problems with V = 0.3 the stress limit is exceeded over hundreds of elements, most of them more than 3 h from any load or support. Protecting the supports used about 10% of the volume, and the peak moved to the edge of the band and rose (box: 65 to 97; bracket plate: 37, unchanged). These problems are infeasible by construction: the minimum-volume runs with the same stress limits need V = 0.47–0.63. Large faces are therefore not protected by default (`"anchors": "all"` does it on request).
 
+### 3.16 Coupled optimization: heat, thermal stress, large deformation (`opt_heat_conduction`, `opt_thermoelastic`, `opt_hyperelastic_snap`)
+
+Since 0.18.0 the gradient-based topology optimization runs on three analyses besides linear statics (`osop/opt/coupled.py`, [Coupled optimization](user-guide/coupled-optimization.md)):
+
+- **Steady heat conduction.** Conductivity \(k(x) = k(k_\text{min} + (1-k_\text{min})x^p)\), objective or constraint thermal compliance \(\mathbf{q}^T\mathbf{T}\).
+- **Thermal stress.** Compliance under the mechanical load plus the design-dependent thermal load. The temperature is uniform, or solved by conduction on the same design; the conduction coupling is included in the adjoint.
+- **Hyperelasticity.** End compliance of the neo-Hookean large-deformation analysis, with the energy interpolation of Wang et al. (2014) and load continuation.
+
+All sensitivities are adjoint derivatives. Central finite differences agree to 1e-7 or better: 2D and 3D, zero and non-zero fixed temperatures, convection, the conduction-coupled thermal load, and hyperelastic designs with void regions (tests in `tests/test_coupled_opt.py`). For the solid design each model reproduces the plain analysis (`solve_heat`, `solve_thermal_stress`, `solve_hyperelastic`) to round-off.
+
+| Benchmark | Problem | Result |
+|---|---|---|
+| `opt_heat_conduction` | volume-to-point heat conduction, 60 × 60, 30% conductor | tree-like design; thermal compliance 2.24 = 0.069 × the uniform material |
+| `opt_thermoelastic` | clamped beam, 80 × 40, mid-span load + uniform heating, 40% | thermoelastic design 22.6% stiffer when heated than the design optimized for the mechanical load alone |
+| `opt_hyperelastic_snap` | clamped beam, 80 × 20, mid-span load deflecting it by 0.23 H, 30% | the linear design (an arch) snaps through at 0.86 of the load; the nonlinear design hangs from the supports and carries it (Buhl et al. 2000) |
+
+Three findings shaped the nonlinear implementation:
+
+- **Interpolation threshold.** With Wang et al.'s threshold \(x_0 = 0.01\), filtered designs kept many elements just above it (densities 0.015–0.12, stiffness below \(10^{-3}E\)). These elements were fully nonlinear and distorted until Newton's method failed, so the default is \(x_0 = 0.1\).
+- **Load continuation.** The uniform initial design (V = 0.3) carried only about 20% of the benchmark load. The load factor starts at 80% of what the initial design carries and is raised after every outer loop.
+- **Tangent solver.** The tangent matrix of a design with void regions is indefinite and very ill-conditioned. PARDISO's symmetric indefinite mode (mtype −2) returned Newton corrections with 35–94% error (residual 2e-7), so Newton's method stalled. The general LU (mtype 11) is exact to 1e-13 at the same speed; without PARDISO, SuperLU is used.
+
+The thermoelastic compliance is a weak objective when the thermal load dominates (Gao & Zhang 2010): with a three times larger temperature rise the design kept many intermediate densities, and with Heaviside projection it used only 0.33 of the allowed 0.4 of the volume.
+
 ## 4. Adaptive mesh refinement
 
 ### 4.1 Adaptive FEM (`amr_kirsch`)
@@ -586,24 +610,24 @@ All solvers agree on the compliance to 8–10 digits, and a full SIMP run on two
 
 | Item | Status |
 |---|---|
-| FreeCAD workbench | Not available yet. OSOP shares the OpenCASCADE kernel and imports STEP files exported from FreeCAD. |
+| FreeCAD workbench | One solid and one load case per study; no keep-in / keep-out regions in the workbench yet. |
 | FEM core language | Python + NumPy/SciPy (vectorised). Large models use PARDISO, PETSc GAMG (also in parallel under MPI) or pyamg (section 6.2); assembly on rank 0 is vectorised but single-threaded, and the element arrays need memory proportional to elements × (element DOF)². |
 | Elements | Linear and quadratic triangles, quadrilaterals, tetrahedra and hexahedra (no 27-node hexahedra, no reduced integration or incompatible modes, so hex8/quad4 are stiff in bending). Hexahedral meshes of general geometry come from tetrahedron subdivision and are irregular. |
 | AMR | Remeshing with triangles (2D) and tetrahedra (3D) of order 1 or 2; quadrilateral and hexahedral meshes are not adapted. In 3D the size field is interpolated by inverse-distance weighting. Adaptive topology optimization is the default, but BESO cannot use it. Stress-constrained IPOPT on strongly graded 3D meshes can fail (restoration phase); it then falls back to MMA, which ends feasible but slowly, with no gain over a uniform mesh in the L-bracket study. |
-| Nonlinear and multiphysics | Hyperelasticity: dead loads, 2D plane strain only, no follower pressure, no arc-length control (snap-through and buckling paths are not followed). Plasticity: small strain, isotropic hardening, plane strain and 3D (no plane stress). Thermal coupling is one-way (temperature → stress). Dynamics: linear, homogeneous supports. None of these analyses is coupled with optimization yet. |
+| Nonlinear and multiphysics | Hyperelasticity: dead loads, 2D plane strain only, no follower pressure, no arc-length control (snap-through and buckling paths are not followed). Plasticity: small strain, isotropic hardening, plane strain and 3D (no plane stress). Thermal coupling is one-way (temperature → stress). Dynamics: linear, homogeneous supports. Topology optimization is coupled with steady conduction, thermal stress and hyperelasticity (section 3.16), with compliance-type responses only (no stress responses); plasticity, transient and dynamic analyses are not coupled. |
 | Topology | OC and BESO: compliance (one or several load cases), stress (BESO, weighted with compliance) and fundamental frequency objectives with one volume constraint. MMA / GCMMA (built in) and IPOPT / SLSQP (optional): any objective with several volume, compliance, stress, frequency and buckling constraints (sections 3.10–3.11, 3.14), at a higher computational cost than OC. Buckling responses use the first load case only. The exact Hessian is limited to compliance and volume and is much slower than L-BFGS beyond a few hundred elements (section 3.13). BESO is not combined with adaptive refinement. |
 | Buckling | Linear (bifurcation) buckling only; no imperfections or post-buckling path. Frame sizing does not check member buckling. |
 | Frequency | OC heuristic with a step safeguard: ω1 oscillates at high projection sharpness (section 3.7). |
 | RBF shape | Adjoint gradients with semi-analytic element derivatives; the hole parametrization is polar (star-shaped holes). |
 | Sizing | Trusses and plane frames (rectangular or circular solid sections; Euler–Bernoulli, no buckling or second-order effects). |
-| Design export | The 3D STEP is faceted (no smooth surfaces or features); quality depends on the mesh resolution of the density design (members of about three elements or more); 2D export is a straight extrusion. |
+| Design export | The smooth 3D STEP fits B-spline faces to the triangle surface (within about one edge length); it has no CAD features; quality depends on the mesh resolution of the density design (members of about three elements or more); 2D export is a straight extrusion. |
 | AI-agent interface | MCP server with workspace, CAD-path and problem-size controls. |
 
 ## 8. Reproduction
 
 ```bash
 pip install -e ".[dev,mcp,ipopt,amg]" && pytest -q   # all tests
-osop bench run -o docs/benchmarks             # 39 benchmarks + figures
+osop bench run -o docs/benchmarks             # 42 benchmarks + figures
 python examples/make_figures.py               # CAD/mesh and FEM figures
 ```
 

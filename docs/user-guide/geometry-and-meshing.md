@@ -21,6 +21,13 @@ OSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gmsh. E
 
 The quarter `plate_with_hole` puts the hole centre at the origin, so `left` and `bottom` are symmetry edges.
 
+A `rectangle` can split its edges with `"split": [[x0, y0, x1, y1], ...]`: each segment on an edge becomes a separate boundary piece, which a bounding-box group then names. This puts a support, a load patch or a heat sink in the middle of an edge:
+
+```json
+"geometry": {"type": "rectangle", "L": 200, "H": 100, "split": [[95, 0, 105, 0]],
+             "groups": {"load": {"bbox": [95, 0, 0, 105, 0, 0]}}}
+```
+
 ## Named groups (bounding boxes and points)
 
 Any geometry, not only `cad_file`, can take extra groups:

@@ -56,8 +56,11 @@ def plot_field(mesh: Mesh, values, ax=None, title="", cmap="viridis", deformed=N
     return ax
 
 
-def plot_density(mesh: Mesh, xphys, ax=None, title="", threshold=None):
+def plot_density(mesh: Mesh, xphys, ax=None, title="", threshold=None, deformed=None, scale=1.0):
+    """Density plot (black = solid); ``deformed`` (n_nodes, dim) draws the displaced mesh."""
     ax = ax or plt.subplots(figsize=(8, 4))[1]
+    if deformed is not None:
+        mesh = Mesh(mesh.nodes + scale * np.asarray(deformed), mesh.elements, mesh.etype)
     vals = np.asarray(xphys) if threshold is None else (np.asarray(xphys) > threshold).astype(float)
     pc = PolyCollection(_polys(mesh), array=1 - vals, cmap="gray", edgecolors="face", linewidths=0.2)
     pc.set_clim(0, 1)

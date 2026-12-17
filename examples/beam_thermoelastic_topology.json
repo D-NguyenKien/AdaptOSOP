@@ -1,0 +1,12 @@
+{
+  "name": "beam_thermoelastic_topology",
+  "description": "Steel beam clamped at both ends, loaded at mid-span and heated uniformly by 30 K: minimum compliance under the mechanical load and the design-dependent thermal load (N, mm)",
+  "geometry": {"type": "rectangle", "L": 200.0, "H": 100.0, "split": [[95, 0, 105, 0]],
+               "groups": {"load": {"bbox": [95, 0, 0, 105, 0, 0]}}},
+  "mesh": {"h": 2.5, "quad": true},
+  "material": {"E": 200000, "nu": 0.3, "alpha": 1.2e-5, "thickness": 10.0, "name": "steel"},
+  "boundary_conditions": [{"set": ["left", "right"], "components": [0, 1]}],
+  "loads": [{"type": "force", "set": "load", "vector": [0, -50000]}],
+  "analysis": {"type": "thermal_stress", "temperature": 30.0, "T_ref": 0.0},
+  "optimization": {"type": "topology", "volfrac": 0.4, "rmin": 5.0, "adaptive": false}
+}

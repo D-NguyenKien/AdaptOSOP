@@ -89,11 +89,13 @@ For a `frame`, `force` loads are `[Fx, Fy]` or `[Fx, Fy, Mz]` per node of the se
 
 | Key | Default | Description |
 |---|---|---|
-| `type` | `"static"` | `"static"`, `"modal"` (natural frequencies; needs `material.rho`), `"buckling"` (linear buckling load factors of the first load case), `"heat"`, `"transient_heat"`, `"thermal_stress"`, `"dynamic"`, `"harmonic"` or `"nonlinear"`. Analyses other than static are not combined with `optimization`. |
+| `type` | `"static"` | `"static"`, `"modal"` (natural frequencies; needs `material.rho`), `"buckling"` (linear buckling load factors of the first load case), `"heat"`, `"transient_heat"`, `"thermal_stress"`, `"dynamic"`, `"harmonic"` or `"nonlinear"`. A topology `optimization` runs on `"static"` (default), `"heat"`, `"thermal_stress"` and hyperelastic `"nonlinear"` analyses (see [Coupled optimization](coupled-optimization.md)); the other analyses are not combined with `optimization`. |
 | `n_modes` | 6 (buckling: 4) | modal and buckling: number of modes |
 | `dt`, `n_steps`, `save_every` | – | transient_heat, dynamic: time step, number of steps, output interval |
 | `theta`, `T0` | 1, 0 | transient_heat: θ-method parameter, initial temperature |
 | `T_ref` | 0 | thermal_stress: stress-free temperature |
+| `temperature` | none | thermal_stress: a uniform temperature instead of the conduction analysis (no `thermal` section needed) |
+| `x0`, `beta0` | 0.1, 500 | hyperelastic topology optimization: density threshold and sharpness of the energy interpolation |
 | `amplitude` | step | dynamic: `{"type": "step" \| "ramp" \| "sine" \| "pulse", ...}` |
 | `rayleigh` or `damping_ratio` + `damping_frequencies` | none | dynamic, harmonic: Rayleigh damping |
 | `frequencies`, `loss_factor` | –, 0 | harmonic: list or `{"min", "max", "n"}` (Hz); structural loss factor |
@@ -117,7 +119,7 @@ The `thermal` section and each analysis are described in [Heat, dynamics and non
 | `tol` | 0.01 | convergence tolerance (maximum density change) |
 | `filter` | `"density"` | `"density"` or `"sensitivity"` |
 | `objective` | `"compliance"` | `"compliance"`, `"stress"` (BESO, keys below) or `"frequency"` (SIMP, keys below) |
-| `method` | `"simp"`; `"mma"` with `constraints` or a volume / buckling objective | `"simp"` (SIMP with Optimality Criteria), `"beso"` (soft-kill BESO, keys below; `"beso"` for the stress objective), or `"mma"` / `"gcmma"` / `"ipopt"` / `"slsqp"` (gradient-based with several constraints, keys below) |
+| `method` | `"simp"`; `"mma"` with `constraints`, a volume / buckling / thermal compliance objective, or a heat, thermal-stress or nonlinear `analysis` | `"simp"` (SIMP with Optimality Criteria), `"beso"` (soft-kill BESO, keys below; `"beso"` for the stress objective), or `"mma"` / `"gcmma"` / `"ipopt"` / `"slsqp"` (gradient-based with several constraints, keys below) |
 | `projection` | false | Heaviside projection of the filtered densities, for crisp 0/1 designs (needs `filter: "density"`) |
 | `beta`, `beta_max` | 1, 32 | initial and final projection sharpness |
 | `beta_interval` | 40 | iterations between doublings of `beta` (continuation) |
@@ -174,8 +176,8 @@ With `"method": "mma"`, `"gcmma"`, `"ipopt"` or `"slsqp"`:
 
 | Key | Default | Description |
 |---|---|---|
-| `objective` | `"compliance"` | `"compliance"`, `"volume"`, `"stress"`, `"frequency"` or `"buckling"` |
-| `constraints` | – | list of `{"type": "volume" \| "compliance" \| "stress" \| "frequency" \| "buckling", "limit": L}`; add `"equality": true` for an equality (default for the volume constraint of the frequency objective) |
+| `objective` | `"compliance"` (heat analysis: `"thermal_compliance"`) | `"compliance"`, `"volume"`, `"stress"`, `"frequency"`, `"buckling"` or `"thermal_compliance"` (heat and thermal-stress analyses, see [Coupled optimization](coupled-optimization.md)) |
+| `constraints` | – | list of `{"type": "volume" \| "compliance" \| "stress" \| "frequency" \| "buckling" \| "thermal_compliance", "limit": L}`; add `"equality": true` for an equality (default for the volume constraint of the frequency objective) |
 | `volfrac` | – | shortcut for `{"type": "volume", "limit": volfrac}` |
 | `penal`, `rmin` | 3, 1.5 | SIMP penalty and density filter radius |
 | `projection`, `beta`, `beta_max`, `eta` | false, 1, 8, 0.5 | Heaviside projection; `beta` doubles every outer loop up to `beta_max` |
@@ -187,6 +189,7 @@ With `"method": "mma"`, `"gcmma"`, `"ipopt"` or `"slsqp"`:
 | `scale` | 1 | extra factor on the automatically scaled functions |
 | `x0` | volume limit, else 0.5 | initial uniform density |
 | `hessian` | `"lbfgs"` | `"lbfgs"` (limited-memory quasi-Newton) or `"exact"` (IPOPT only; compliance and volume responses only; dense, slow on large meshes) |
+| `kmin`, `penal_th` | 0.001, `penal` | coupled heat conduction: conductivity ratio of void; coupled thermal stress: penalty of the thermal stress coefficient \(E\alpha\) |
 | `fallback` | `"mma"` | IPOPT only: `"mma"`, `"gcmma"` or `null`. If IPOPT fails in an outer loop (restoration failure, error), the loop is repeated with this method, which also runs the remaining loops; `null` stops with the error instead |
 | `adaptive` | on | adaptive remeshing between optimizer runs, as for SIMP (`false` for a uniform mesh) |
 | `passive_solid` / `passive_void`, `point_masses` | | as above |

@@ -2,6 +2,23 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.18.0 – 2026-12-17
+
+### Added
+- **Topology optimization coupled with heat conduction, thermal stress and large deformation** (`osop/opt/coupled.py`, ROADMAP item 7). With `analysis.type` `"heat"`, `"thermal_stress"` or `"nonlinear"` (`"model": "hyperelastic"`), the gradient-based topology optimization (MMA by default; GCMMA, IPOPT) designs for that analysis:
+  - `heat`: conductivity k (kmin + (1 - kmin) x^p) (`kmin`, default 0.001), new response `thermal_compliance` (objective by default, or a constraint);
+  - `thermal_stress`: compliance under the mechanical load plus the design-dependent thermal load; uniform temperature (`analysis.temperature`) or conduction on the same design (coupling included in the adjoint, `thermal_compliance` available as a constraint); `penal_th` for the thermal stress coefficient;
+  - `nonlinear` hyperelastic: end compliance of the neo-Hookean analysis with the energy interpolation of Wang et al. (2014) (`analysis.x0` 0.1, `beta0` 500) and automatic load continuation (`load_factor` in the results).
+  Adjoint sensitivities in 2D and 3D, checked against finite differences; adaptive mesh supported; the final temperature / displacement is written to `results.vtu` (`max_temperature`, `max_displacement`).
+- `analysis.temperature` (uniform temperature) for thermal-stress analyses, with or without optimization.
+- `rectangle` geometry: `split` segments on its edges become separate boundary pieces (heat sinks, load patches in the middle of an edge).
+- Benchmarks `opt_heat_conduction`, `opt_thermoelastic`, `opt_hyperelastic_snap` (the linear design of a clamped beam snaps through at 0.86 of the load, the nonlinear design carries it); examples `heat_sink_topology.json`, `beam_thermoelastic_topology.json`, `beam_nonlinear_topology.json`; 7 tests in `tests/test_coupled_opt.py`; documentation page *Coupled optimization*.
+- Plain-language diagnosis of a nonlinear analysis that does not converge.
+
+### Changed
+- The optimizer's outer loop continues until the load continuation of a nonlinear analysis reaches the full load (at most 15 extra loops).
+- `viz.plot_density` can draw the deformed mesh (`deformed`, `scale`).
+
 ## 0.17.0 – 2026-12-17
 
 ### Added

@@ -59,9 +59,18 @@ def _param_samples(c, n=5):
 
 @builder("rectangle")
 def rectangle(spec):
+    """L x H rectangle. ``split``: segments [x0, y0, x1, y1] on its edges that become separate
+    boundary pieces (e.g. a heat sink or a load patch in the middle of an edge), to be named with
+    a bbox group."""
     L, H = spec["L"], spec["H"]
-    gmsh.model.occ.addRectangle(0, 0, 0, L, H)
-    gmsh.model.occ.synchronize()
+    occ = gmsh.model.occ
+    r = occ.addRectangle(0, 0, 0, L, H)
+    segs = []
+    for x0, y0, x1, y1 in spec.get("split", []):
+        segs.append((1, occ.addLine(occ.addPoint(x0, y0, 0), occ.addPoint(x1, y1, 0))))
+    if segs:
+        occ.fragment([(2, r)], segs)
+    occ.synchronize()
     return {
         "boundaries": {
             "left": _bbox_entities(1, 0, 0, 0, 0, H, 0),

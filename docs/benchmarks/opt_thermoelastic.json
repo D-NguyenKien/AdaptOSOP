@@ -1,0 +1,37 @@
+{
+  "metrics": {
+    "gradient_error": 1.686561744707049e-07,
+    "compliance_hot_design": 1.0164449265908897e-05,
+    "compliance_mechanical_design_heated": 1.3137314752585081e-05,
+    "reduction": 0.22629171506233436,
+    "compliance_mechanical_design_cold": 7.271887207526045e-06,
+    "volume_fraction": 0.39999999746204107,
+    "grayness": 0.08703691173173135
+  },
+  "figures": [
+    "/tmp/claude-0/s/210172170804/scratchpad/c7/bench/opt_thermoelastic.png"
+  ],
+  "passed": true,
+  "criterion": "adjoint gradients within 1e-6 of central differences (uniform and conduction-coupled temperature); under the thermal load the thermoelastic design is at least 20% stiffer than the design optimized for the mechanical load alone",
+  "name": "opt_thermoelastic",
+  "group": "OPT",
+  "description": "Thermoelastic compliance (Gao & Zhang 2010): a beam clamped at both ends with a mid-span load and a uniform temperature rise, 40% material. The design optimized with the thermal load is compared with the design optimized for the mechanical load alone, both analysed with the thermal load; adjoint sensitivities (uniform and conduction-coupled temperature) checked by finite differences.",
+  "runtime_s": 4.334,
+  "provenance": {
+    "osop_version": "0.17.0",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-17T12:57:15",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "91f38a8"
+  }
+}

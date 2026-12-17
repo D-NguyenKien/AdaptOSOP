@@ -123,8 +123,16 @@ def _field(value, pts: np.ndarray) -> np.ndarray:
 
 def thermal_system(mesh: Mesh, material: Material, case: ThermalCase):
     """Conductivity matrix (with convection) and heat load vector."""
-    t = _thick(mesh, material)
     K = _assemble_scalar(mesh, conductivity_matrices(mesh, material))
+    H, q = thermal_boundary(mesh, material, case)
+    return (K + H).tocsr(), q
+
+
+def thermal_boundary(mesh: Mesh, material: Material, case: ThermalCase):
+    """Convection matrix (sparse, n_nodes x n_nodes; zero without convection) and heat load
+    vector of the case: the parts of the conduction system that do not depend on k."""
+    t = _thick(mesh, material)
+    K = sp.csr_matrix((mesh.n_nodes, mesh.n_nodes))
     q = np.zeros(mesh.n_nodes)
     extra = []
     for ld in case.loads:

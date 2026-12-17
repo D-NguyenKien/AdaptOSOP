@@ -249,6 +249,12 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
     objective, method = _topology_kind(opt)
     cons = opt.get("constraints", [])
     kinds = {c["type"] for c in cons}
+    from .workflow import coupled_analysis
+    coupled = coupled_analysis(project)
+    if coupled == "heat":
+        notes.append("heat conduction optimization: the structural pre-flight checks do not apply")
+        return {"warnings": warnings, "notes": notes, "estimate": {}, "stress": {},
+                "time_s": time.perf_counter() - t0}
 
     # -- one analysis of the solid part: time, memory, stresses
     K = Assembler(mesh, mat).K()
@@ -263,6 +269,11 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
                         + "). The stiffness matrix is singular; add supports (boundary_conditions) so that every "
                         "piece is held in all directions.")
         return {"warnings": warnings, "notes": notes, "estimate": {}, "stress": {}, "singular": True,
+                "time_s": time.perf_counter() - t0}
+    if coupled is not None:
+        notes.append(f"{coupled} analysis: the stress and run-time pre-flight checks use linear statics and "
+                     "are skipped")
+        return {"warnings": warnings, "notes": notes, "estimate": {}, "stress": {},
                 "time_s": time.perf_counter() - t0}
     ts = time.perf_counter()
     # solve with the solver the run will use (a direct factorization is out of reach for the

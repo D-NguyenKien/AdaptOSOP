@@ -1,0 +1,49 @@
+{
+  "metrics": {
+    "gradient_error": 1.419120386758621e-07,
+    "linear_design_load_factor": 0.8625,
+    "nonlinear_end_compliance": 0.0023186446127243937,
+    "nonlinear_load_factor": 1.0,
+    "max_displacement_over_height": 0.2326125882360732,
+    "volume_fraction": 0.29999999969629854,
+    "grayness": 0.04623253886574999,
+    "continuation": [
+      0.15500000000000003,
+      0.47000000000000014,
+      0.5750000000000001,
+      0.2,
+      0.005000000000000001,
+      0.3400000000000001,
+      0.6800000000000002,
+      0.275,
+      1.0,
+      1.0
+    ]
+  },
+  "figures": [
+    "/tmp/claude-0/s/210172170804/scratchpad/c7/bench/opt_hyperelastic_snap.png"
+  ],
+  "passed": true,
+  "criterion": "adjoint gradient within 1e-6 of central differences; the nonlinear design carries the full load (load continuation ends at 1) and meets the volume limit; the linear design cannot (limit load below 0.95)",
+  "name": "opt_hyperelastic_snap",
+  "group": "OPT",
+  "description": "Geometrically nonlinear topology optimization (Buhl, Pedersen & Sigmund 2000): a beam clamped at both ends with a large mid-span load (deflection about a quarter of the height), 30% material, neo-Hookean, end compliance with the energy interpolation of Wang et al. (2014) and load continuation. The linear design is an arch that snaps through before the full load; the nonlinear design hangs from the supports and carries it.",
+  "runtime_s": 91.322,
+  "provenance": {
+    "osop_version": "0.17.0",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-17T12:56:56",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "91f38a8"
+  }
+}

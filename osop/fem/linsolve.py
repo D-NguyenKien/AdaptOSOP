@@ -185,10 +185,10 @@ class _Pardiso:
     (PARDISO phase 22). In an optimization loop this makes a factorization 10-30 times faster
     than SuperLU's full factorization."""
 
-    def __init__(self, A=None, upper=None):
+    def __init__(self, A=None, upper=None, mtype: int = 2):
         import pypardiso
         _limit_openblas()
-        self.ps = pypardiso.PyPardisoSolver(mtype=2)
+        self.ps = pypardiso.PyPardisoSolver(mtype=mtype)   # 2: SPD (upper triangle); 11: general LU (full matrix)
         self._pattern = None
         self._raw = hasattr(self.ps, "_call_pardiso") and hasattr(self.ps, "set_phase")
         if upper is None and A is not None:
@@ -198,7 +198,8 @@ class _Pardiso:
             self.factor(upper)
 
     def factor(self, upper):
-        """Numerical factorization of the upper triangle `upper` (canonical CSR)."""
+        """Numerical factorization of the upper triangle `upper` (canonical CSR; the full matrix
+        for mtype 11)."""
         self.A = upper
         if not self._raw:                                  # public interface only
             self.ps.factorize(upper)
