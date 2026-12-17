@@ -147,7 +147,8 @@ def ipopt_buckling_column(level: str = "full", outdir=None):
                                                          {"type": "buckling", "limit": lim}], outer=8, **common)
     rb = run_nlp_topology(prob, ob)
     x = np.random.default_rng(0).uniform(0.3, 0.9, prob.mesh.n_elements)
-    err = nlp_gradient_check(prob, ob, x)
+    # step 1e-5: with 1e-6 the round-off of the eigenvalue problem reaches 1e-4 of the gradient
+    err = nlp_gradient_check(prob, ob, x, h=1e-5)
     path = _out(outdir, "buckling_column.png")
     if path:
         fig, axs = plt.subplots(1, 2, figsize=(6.4, 6.4))

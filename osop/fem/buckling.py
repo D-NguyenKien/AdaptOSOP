@@ -108,14 +108,23 @@ class BucklingResult:
 
 
 def buckling_eigen(K: sp.spmatrix, Kg: sp.spmatrix, fixed: np.ndarray, n_modes: int = 4, solver=None,
-                   v0: np.ndarray | None = None):
+                   v0: np.ndarray | None = None, shift: float | None = None, cache: dict | None = None,
+                   tol: float = 1e-10):
     """Smallest positive load factors of (K + lambda Kg) phi = 0 with the DOFs ``fixed`` clamped.
     Returns (load factors, modes normalised to phi^T K phi = 1).
 
     ``solver`` (an osop.fem.linsolve.LinearSolver that has just solved with this ``K``) lends
     its direct factorization of K, so K is not factorized again. ``v0`` (full-length vector,
     e.g. the sum of the previous modes) starts the Lanczos iteration close to the wanted
-    eigenvectors, which saves iterations in an optimization loop."""
+    eigenvectors, which saves iterations in an optimization loop.
+
+    ``shift`` (a positive load factor a little below the lowest one, e.g. 0.8 times the lowest
+    load factor of the previous design) switches to ARPACK's shift-invert buckling mode with
+    (K + shift Kg)^-1: one more factorization, but about 4 times fewer solves, because the wanted
+    load factors are then the dominant eigenvalues. ``cache`` (a dict kept by the caller) keeps
+    the PARDISO analysis of the shifted matrix between calls. When the shifted solve fails or
+    finds no positive load factor, the unshifted iteration is used. ``tol``: ARPACK tolerance
+    (0 = machine precision, for finite-difference checks of the gradients)."""
     n = K.shape[0]
     free = np.setdiff1d(np.arange(n), fixed)
     be = None
@@ -129,13 +138,21 @@ def buckling_eigen(K: sp.spmatrix, Kg: sp.spmatrix, fixed: np.ndarray, n_modes: 
     Af = -(Kg[free][:, free]).tocsr()
     if be is None:                                   # no direct factor at hand (or an iterative one)
         be = spla.splu(Kf.tocsc())
-    Minv = spla.LinearOperator(Kf.shape, matvec=be.solve, dtype=float)
     k = min(n_modes, len(free) - 2)
     v0 = (np.cos(np.arange(len(free)) * 0.7071) + 1.0) if v0 is None or not np.any(v0[free]) else v0[free]
+    if shift is not None and shift > 0:
+        res = _shifted(Kf, Af, k, float(shift), v0, be, cache, tol)
+        if res is not None:
+            lam, V = res
+            V = V / np.sqrt(np.einsum("ik,ik->k", V, Kf @ V))
+            modes = np.zeros((n, V.shape[1]))
+            modes[free] = V
+            return lam, modes
+    Minv = spla.LinearOperator(Kf.shape, matvec=be.solve, dtype=float)
     try:
         # tol 1e-10 instead of machine precision: 30 % fewer Lanczos steps, eigenvalues equal to
         # 1e-13 relative (box of the robustness matrix)
-        mu, V = spla.eigsh(Af, k=k, M=Kf, Minv=Minv, which="LA", v0=v0, tol=1e-10)
+        mu, V = spla.eigsh(Af, k=k, M=Kf, Minv=Minv, which="LA", v0=v0, tol=tol)
     except spla.ArpackNoConvergence as exc:
         mu, V = exc.eigenvalues, exc.eigenvectors
         if not np.any(mu > 0):
@@ -146,11 +163,48 @@ def buckling_eigen(K: sp.spmatrix, Kg: sp.spmatrix, fixed: np.ndarray, n_modes: 
     pos = mu > 0
     if not pos.any():
         raise ValueError("the load produces no compressive prestress: no positive buckling load factor")
-    mu, V = mu[pos], V[:, pos]
+    V = V[:, pos]
     V = V / np.sqrt(np.einsum("ik,ik->k", V, Kf @ V))
+    mu = np.einsum("ik,ik->k", V, Af @ V)                   # Rayleigh quotients (phi^T K phi = 1)
     modes = np.zeros((n, V.shape[1]))
     modes[free] = V
     return 1.0 / mu, modes
+
+
+NCV_SHIFTED = 16
+TOL_SHIFTED = 1e-10     # ARPACK tolerance of the shift-invert mode (the modes enter the gradients)
+
+
+def _shifted(Kf, Af, k, shift, v0, be, cache, tol=TOL_SHIFTED):
+    """Load factors and modes from the shift-invert buckling mode, or None."""
+    from .linsolve import _Pardiso
+    S = (Kf - shift * Af).tocsr()
+    S.sort_indices()
+    try:
+        if isinstance(be, _Pardiso):                     # symmetric indefinite: general LU (mtype 11)
+            ps = cache.get("pardiso") if cache is not None else None
+            if ps is None:
+                ps = _Pardiso(mtype=11)
+                if cache is not None:
+                    cache["pardiso"] = ps
+            ps.factor(S)
+            solve = ps.solve
+        else:
+            solve = spla.splu(S.tocsc()).solve
+        OP = spla.LinearOperator(Kf.shape, matvec=solve, dtype=float)
+        lam, V = spla.eigsh(Kf, k=k, M=Af, sigma=shift, which="LM", mode="buckling", OPinv=OP, v0=v0, tol=tol,
+                           ncv=min(len(v0), max(2 * k + 1, NCV_SHIFTED)))
+    except (spla.ArpackNoConvergence, RuntimeError, ValueError):
+        return None
+    pos = lam > 0
+    if pos.sum() < k or not np.all(np.isfinite(lam)):      # a tension mode came nearer: the plain iteration
+        return None
+    V = V[:, pos]
+    # Rayleigh quotients: the eigenvalue error is the square of the mode error (finite
+    # differences of the load factors need about 1e-13)
+    lam = np.einsum("ik,ik->k", V, Kf @ V) / np.einsum("ik,ik->k", V, Af @ V)
+    order = np.argsort(lam)
+    return lam[order], V[:, order]
 
 
 def linear_buckling(mesh: Mesh, material: Material, loadcase: LoadCase, n_modes: int = 4) -> BucklingResult:

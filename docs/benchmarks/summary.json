@@ -206,7 +206,7 @@
     "name": "opt_ipopt_buckling_column",
     "group": "OPT",
     "status": "PASS",
-    "runtime_s": 368.351,
+    "runtime_s": 95.355,
     "criterion": "design (b) feasible: volume <= 0.25 and lowest load factor >= 2 lambda_1(a); NLP gradient (with buckling constraints) within 1e-4 of finite differences"
   },
   {

@@ -231,6 +231,7 @@ class _Responses:
         self.ref = {}                    # c0, PN0, lambda0 for scaling
         self._key, self._val = None, None
         self.n_evals = 0
+        self.stalled = False             # set by the MMA loop when a buckling run makes no progress
 
     # ------------------------------------------------------------------ raw responses
     def analyse(self, x: np.ndarray) -> dict:
@@ -249,7 +250,10 @@ class _Responses:
             if self.problem.stress_mask is not None:       # including the protected regions
                 out["max_von_mises_all"] = max(float((xp ** o.q * vm).max()) for vm in r["vm"])
         elif self.need_static:
-            c, us = self.loads.solve(self.asm.K(o.Emin + (1 - o.Emin) * xp ** o.penal))
+            K = self.asm.K(o.Emin + (1 - o.Emin) * xp ** o.penal)
+            c, us = self.loads.solve(K)
+            if self.need_buckling:
+                out["_K"] = K
             ce = self.loads.energy(self.asm.Ke0, self.asm.edofs, us)
             out.update(compliance=c, u=us, dcompliance=-o.penal * (1 - o.Emin) * xp ** (o.penal - 1) * ce)
         if self.need_eigen:
@@ -257,7 +261,9 @@ class _Responses:
             out.update(eigenvalues=r.eigenvalues, frequencies=r.frequencies,
                        deig=[self.fmodel.sensitivity(r, k, dE, drho) for k in range(len(r.eigenvalues))])
         if self.need_buckling:
-            rb = self.bmodel.evaluate(xp, o.n_modes)
+            K = out.pop("_K", None)                       # share the factorization of the compliance solve
+            rb = self.bmodel.evaluate(xp, o.n_modes, K=K, u=out["u"][0] if K is not None else None,
+                                      solver=self.loads.solver if K is not None else None)
             out.update(load_factors=rb["load_factors"], dload=rb["grads"])
         self.n_evals += 1
         return out
@@ -571,7 +577,36 @@ def _solve_mma(resp, z0, lb, ub, opts, history, outer, warm=None):
         if step < MMA_KKT_STEP and infeas < 1e-4:
             ok, msg = True, f"{opts.solver.upper()} converged: largest change {step:.1e} after {it + 1} iterations"
             break
+        if resp.need_buckling and (resp.dmap.beta is None or resp.dmap.beta >= opts.beta_max) \
+                and _stalled(history):
+            resp.stalled = True
+            msg = (f"{opts.solver.upper()} stopped after {it + 1} iterations: no progress towards feasibility "
+                   f"in the last {STALL_WINDOW} iterations")
+            break
     return z, msg, ok
+
+
+STALL_WINDOW = 60       # buckling: stop a loop that made no progress in this many iterations
+
+
+def _stalled(history) -> bool:
+    """Whether the last STALL_WINDOW iterations of the run stayed infeasible without reducing
+    the infeasibility by 2 % or the objective by 0.5 % below the best values before them. Buckling
+    constraints on a refined mesh are often unattainable at the given volume (the load factors
+    of linear tetrahedra fall with refinement), and MMA then oscillates until the iteration
+    limit; stopping early leaves the time for the retries (osop.remedy)."""
+    h = [e for e in history if "infeasibility" in e]
+    if len(h) < 2 * STALL_WINDOW:
+        return False
+    old, new = h[:-STALL_WINDOW], h[-STALL_WINDOW:]
+    best_inf = min(e["infeasibility"] for e in old)
+    if min(e["infeasibility"] for e in new) < 1e-3:
+        return False
+    best_obj = min(e["objective"] for e in old if e["infeasibility"] <= 1.02 * best_inf + 1e-12)
+    progress_inf = min(e["infeasibility"] for e in new) < 0.98 * best_inf
+    progress_obj = any(e["objective"] < best_obj - 0.005 * abs(best_obj)
+                       and e["infeasibility"] <= 1.02 * best_inf for e in new)
+    return not (progress_inf or progress_obj)
 
 
 def _report(resp, z, opts):
@@ -699,6 +734,11 @@ def run_nlp_topology(problem: TopologyProblem, opts: NLPOptions, point_masses=No
         else:
             z, msg, ok = solve(resp, z, lo, hi, opts, history, k, warm)
         messages.append(msg)
+        if resp.stalled:                                                     # buckling: no progress
+            history.append({"outer_summary": {"outer": k, "message": msg, "stalled": True}})
+            if opts.verbose:
+                print(f"outer {k}: {msg}; stopping")
+            break
         change = float(np.abs(resp.dmap.physical(z[:ne])[0] - resp.dmap.physical(z_old[:ne])[0]).mean())
         info = {"outer": k, "message": msg, "change": change}
         if resp.dmap.beta is not None:
@@ -754,6 +794,8 @@ def nlp_gradient_check(problem: TopologyProblem, opts: NLPOptions, x: np.ndarray
     """Largest relative error of the scaled objective and constraint gradients against central
     finite differences at the design x (verification)."""
     resp = _Responses(problem, opts, point_masses)
+    if getattr(resp, "bmodel", None) is not None:   # eigenvalues to machine precision: no solver noise in the differences
+        resp.bmodel.tol = 0.0
     z = np.r_[x, 0.5] if resp.bound else np.asarray(x, float)
     if resp.bound:
         resp.ref[resp.bound_key] = float(resp.bound_values(resp.analyse(x))[0])

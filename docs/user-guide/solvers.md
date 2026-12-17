@@ -13,7 +13,7 @@ Set the solver in the project file:
 | `method` | Solver | When |
 |---|---|---|
 | `auto` (default for optimization) | `direct` up to a size limit, `petsc` (or `amg`) above | most projects |
-| `direct` | PARDISO if installed (in the optimization loops above 4 000 free DOF, for a single analysis above 20 000), otherwise SuperLU | small and medium models |
+| `direct` | PARDISO if installed (in the optimization loops above 4 000 free DOF in 2D and 1 500 in 3D, for a single analysis above 20 000), otherwise SuperLU | small and medium models |
 | `superlu` | SciPy SuperLU, sparse LU factorization (one thread) | small models, reference |
 | `pardiso` | Intel MKL PARDISO through pypardiso: multithreaded sparse Cholesky factorization; the symbolic analysis is kept across iterations | small to large models (4·10³–3·10⁵ DOF in 3D) |
 | `petsc` | PETSc conjugate gradients (CG) with GAMG algebraic multigrid; with `mpiexec`, the distributed solver below | large models |

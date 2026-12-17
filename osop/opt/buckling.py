@@ -17,6 +17,9 @@ from ..fem.solver import Assembler, assemble_loads, dirichlet_dofs
 from .topology import TopologyProblem
 
 
+SHIFT = 0.8         # shift of the eigensolver: this factor times the lowest load factor of the last design
+
+
 class BucklingModel:
     """Buckling load factors of the first load case of ``problem`` for physical densities xp."""
 
@@ -32,22 +35,36 @@ class BucklingModel:
             raise ValueError("buckling responses need homogeneous supports")
         self.nodes = mesh.nodes
         self.solver = LinearSolver(nodes=mesh.nodes)
-        self._modes = None
+        self._modes, self._lam1, self._cache = None, None, {}
+        self.shift = True
+        self.tol = 1e-10    # ARPACK tolerance (0: machine precision, for finite-difference checks)
 
-    def evaluate(self, xp: np.ndarray, n_modes: int = 4, gradient: bool = True) -> dict:
+    def evaluate(self, xp: np.ndarray, n_modes: int = 4, gradient: bool = True, K=None, u=None,
+                 solver=None) -> dict:
+        """Load factors (and gradients) at the physical densities xp. ``K``, ``u`` and ``solver``:
+        the stiffness matrix of xp, the displacements of the first load case and the
+        LinearSolver that has just factorized K (from the compliance analysis), so that K is
+        not assembled and factorized a second time."""
         p, Emin = self.penal, self.Emin
         EK = Emin + (1 - Emin) * xp ** p
         dEK = p * (1 - Emin) * xp ** (p - 1)
         EG, dEG = xp ** p, p * xp ** (p - 1)
         a = self.asm
-        K = a.K(EK)
-        u = self.solver.solve(K, self.F, self.fixed, self.values, slot=0)
+        if K is None or u is None:
+            K = a.K(EK)
+            solver = self.solver
+            u = solver.solve(K, self.F, self.fixed, self.values, slot=0)
+        solver = solver or self.solver
         Ks0 = self.geo.element_matrices(u)                          # unit-scale prestress of u
         Kg = self._assemble(Ks0 * EG[:, None, None])
-        lam, modes = buckling_eigen(K, Kg, self.fixed, n_modes, solver=self.solver,
-                                    v0=None if self._modes is None or len(self._modes) != len(u)
-                                    else self._modes.sum(axis=1))
+        warm = self._modes is not None and len(self._modes) == len(u)
+        # shift-invert from the second design on: the load factors change little per iteration
+        shift = SHIFT * self._lam1 if (warm and self.shift and self._lam1) else None
+        lam, modes = buckling_eigen(K, Kg, self.fixed, n_modes, solver=solver,
+                                    v0=self._modes.sum(axis=1) if warm else None, shift=shift, cache=self._cache,
+                                    tol=self.tol)
         self._modes = modes                                         # warm start of the next design
+        self._lam1 = float(lam[0])
         out = {"load_factors": lam, "modes": modes, "u": u}
         if not gradient:
             return out
@@ -59,7 +76,7 @@ class BucklingModel:
             mu = 1.0 / lam[k]
             b = self.geo.mode_work(phi) * EG[:, None]               # d(phi^T Kg phi)/du_e
             rhs = np.bincount(a.edofs.ravel(), weights=b.ravel(), minlength=len(u))
-            w = self.solver.solve(K, rhs, self.fixed)
+            w = solver.solve(K, rhs, self.fixed)
             we = w[a.edofs]
             dmu = (-dEG * element_quad(pe, Ks0, pe)
                    + dEK * element_quad(we, a.Ke0, ue)

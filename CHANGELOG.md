@@ -2,6 +2,20 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.21.0 – 2026-12-17
+
+### Changed
+- **Faster buckling constraint** (ROADMAP item 2). In gradient-based topology optimization with buckling responses:
+  - from the second design on, the load factors come from ARPACK's shift-invert buckling mode with the shift 0.8 λ1 of the previous design (PARDISO general LU or SuperLU of the shifted matrix, analysis kept), warm-started from the previous modes: 36–55 solves per eigenvalue problem instead of 105–155. The unshifted iteration remains the fallback;
+  - the load factors are the Rayleigh quotients of the converged modes, consistent with the modes used in the gradients;
+  - the compliance analysis shares its factorization of K with the eigenvalue and adjoint solves;
+  - in 3D optimization loops the direct solver uses PARDISO from 1 500 free DOF (was 4 000).
+
+  A 40-iteration MMA run on the 3D box (3 087 DOF) takes 93 s instead of 206 s; one buckling evaluation with 10 000 DOF 0.82 s instead of 1.41 s. Robustness matrix, compliance + buckling: 2 of 4 parts ok within 600 s (L-bracket 288 s, bracket plate 319 s), 0 of 4 in 0.13.0.
+- An MMA run with buckling responses stops when its last 60 iterations (of at least 120) stay infeasible without progress, and reports the stall.
+- `nlp_gradient_check` computes the eigenvalues to machine precision, so that solver noise does not enter the finite differences.
+- Benchmark `opt_ipopt_buckling_column` checks the NLP gradients with the step 1e-5 (was 1e-6, where round-off reached 1e-4 of the gradient): 9e-6.
+
 ## 0.20.0 – 2026-12-17
 
 ### Added

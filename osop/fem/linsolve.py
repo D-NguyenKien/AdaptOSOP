@@ -40,6 +40,8 @@ AUTO_DIRECT_LIMIT = {2: 400_000, 3: 60_000}
 AUTO_DIRECT_LIMIT_PARDISO = {2: 2_000_000, 3: 300_000}
 PARDISO_MIN = 20_000
 PARDISO_MIN_LOOP = 4_000
+PARDISO_MIN_LOOP_3D = 1_500     # 3D fills more: PARDISO's numerical refactorization is 10-15 times
+                                # faster than SuperLU's from about 1 000 free DOF (0.21.0)
 
 _DEFAULT = {"method": "auto", "rtol": 1e-8, "pc": "gamg"}
 
@@ -145,7 +147,8 @@ def resolve(method: str, n_free: int, dim: int, loop: bool = False) -> str:
         else:
             method = "direct"
     if method == "direct":
-        method = "pardiso" if (pardiso_available() and n_free >= (PARDISO_MIN_LOOP if loop else PARDISO_MIN)) \
+        lim = (PARDISO_MIN_LOOP_3D if dim == 3 else PARDISO_MIN_LOOP) if loop else PARDISO_MIN
+        method = "pardiso" if (pardiso_available() and n_free >= lim) \
             else "superlu"
     return method
 

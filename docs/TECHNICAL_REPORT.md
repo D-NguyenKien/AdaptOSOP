@@ -1,11 +1,11 @@
 # OSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.19.0 – Open Structural Optimization Platform
+**Software:** OSOP 0.21.0 – Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.19.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what OSOP 0.21.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -21,7 +21,7 @@ This report describes what OSOP 0.19.0 implements and how it was verified. All f
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; OSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 288 tests (`pytest -q`): 282 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 289 tests (`pytest -q`): 283 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -268,6 +268,8 @@ SLSQP with direct-differentiation sensitivities of the member-end stresses \(N/A
 ### 3.11 Buckling (`fem_buckling_euler`, `opt_ipopt_buckling_column`)
 **Linear buckling.** The prebuckling state \(Ku = F\) defines the geometric stiffness \(K_\sigma(u)\), and the load factors solve \((K + \lambda K_\sigma)\phi = 0\), computed as the largest \(\mu = 1/\lambda\) of \(-K_\sigma\phi = \mu K\phi\) (Lanczos with a sparse LU of \(K\)).
 
+**In optimization loops (0.21.0).** From the second design on, the load factors are computed with ARPACK's shift-invert buckling mode, \((K - \sigma A)^{-1}K\) with \(A = -K_\sigma\) and the shift \(\sigma = 0.8\,\lambda_1\) of the previous design: the wanted load factors are then the dominant eigenvalues, and the Lanczos iteration needs 36–55 solves instead of 105–155. The shifted matrix is indefinite; it is factorized with PARDISO (general LU, symbolic analysis kept across iterations) or SuperLU. The iteration starts from the sum of the previous modes; when it fails or finds fewer positive load factors than wanted, the unshifted iteration is used. The load factors are the Rayleigh quotients of the converged modes, so that eigenvalues and modes are consistent to the eigensolver tolerance (the gradients use the modes). The factorization of \(K\) from the compliance analysis is shared with the eigenvalue solve, and the adjoint solves use it too.
+
 | `fem_buckling_euler` (cantilever column 0.5 × 10, Euler \(P_{cr} = \pi^2EI/4L^2\)) | Error of λ1 |
 |---|---|
 | quad4, 2D | +0.6% |
@@ -281,7 +283,7 @@ $$
 \frac{\partial\mu}{\partial x_e} = -E_G'\,\phi_e^\mathsf{T}K^0_{\sigma,e}\phi_e + E_K'\,w_e^\mathsf{T}K^0_e u_e - \mu E_K'\,\phi_e^\mathsf{T}K^0_e\phi_e, \qquad K w = \partial(\phi^\mathsf{T}K_\sigma\phi)/\partial u,
 $$
 
-agrees with finite differences to 1e-7–2e-6 on quad4, tri6 and hex8 meshes (NLP gradients with buckling constraints: 2e-5 in the benchmark, criterion 1e-4). The constraint is \(\lambda_i \ge L\) for the four lowest load factors; the objective uses the bound formulation.
+agrees with finite differences to 1e-7–2e-6 on quad4, tri6 and hex8 meshes (NLP gradients with buckling constraints: 9e-6 in the benchmark with the step 1e-5, criterion 1e-4; with the step 1e-6 round-off raises the difference to 6e-5–1e-4). The constraint is \(\lambda_i \ge L\) for the four lowest load factors; the objective uses the bound formulation.
 
 | `opt_ipopt_buckling_column` (column 1 × 3, central top load, V ≤ 0.25) | λ1 | Compliance |
 |---|---|---|
@@ -618,6 +620,23 @@ These results say that 0.12.0 reports unreachable limits earlier and returns bet
 The BESO stress-objective cases were fixed in 0.12.0 (loaded elements kept solid). The other gains come from the speed of 0.13.0: SIMP is 2–3 times faster, and 23 of the 30 timeouts now finish. With the default mesh the compliance + stress problems are still infeasible on three parts, with the maximum stress 1.8–2.0 times the limit (2.3–3.0 times on the coarse mesh above), and feasible on the angle bracket. The remaining timeouts are the frequency objective (bound formulation, 20 outer loops) and the buckling constraint.
 
 **Buckling and mesh refinement.** The buckling limit of the matrix is 0.3 times the first load factor of the solid part on the uniform mesh. With linear tetrahedra this load factor falls as the mesh is refined: 1082 at h = 4, 762 at h = 2 and 708 at h = 1.5 for the L-bracket. A design that meets the limit on the uniform mesh (it does after the retry, in 38 s) therefore does not meet it on the refined adaptive mesh, where the same load factor is computed more accurately: the adaptive attempt ends with volume 0.38 instead of 0.30. The coarse-mesh result is not the better design, only the less accurate one. Pre-flight now says this for buckling problems with linear elements and suggests checking the design on a finer mesh or with quadratic elements.
+
+**Faster buckling constraint, 0.21.0.** The compliance + buckling configuration was the slowest of the matrix: 4 timeouts in 0.13.0. Three changes, measured on the box (3 087 DOF, 40 MMA iterations, profile): 206 s → 93 s; for a 3D model with 10 000 DOF one buckling evaluation takes 0.82 s instead of 1.41 s (52 PARDISO solves instead of 113).
+
+- Shift-invert Lanczos from the second design on (section 3.11): about 3 times fewer solves per eigenvalue problem.
+- The compliance analysis lends its factorization of \(K\) to the eigenvalue and adjoint solves, so \(K\) is assembled and factorized once per design.
+- In 3D optimization loops PARDISO is used from 1 500 free DOF (4 000 in 2D): 3D stiffness matrices fill more, and PARDISO's numerical refactorization with the analysis kept is 10–15 times faster than SuperLU there.
+
+A buckling run whose last 60 MMA iterations (of at least 120) stay infeasible without improving the violation by 2 % or the objective by 0.5 % now stops and reports the stall instead of running to the iteration limit.
+
+| Part | 0.13.0 | 0.21.0 |
+|---|---|---|
+| box | timeout | timeout (infeasible: 46 % above the limit on the uniform mesh) |
+| L-bracket | timeout | **ok, 288 s** |
+| bracket plate | timeout | **ok, 319 s** |
+| angle bracket | timeout | timeout (ok in 712 s without the time limit) |
+
+The L-bracket run with output takes 230 s instead of 794 s. The remaining timeouts are a design that cannot meet the limit and a part that needs 12 minutes.
 
 **Feasible stress limits and infeasible-by-design cases, 0.15.0.** The compliance + stress limits above (2.5 × the 99th-percentile stress of the solid part) were chosen independently of the volume limit, so three of the four parts could not meet them with V = 0.3: the minimum-volume runs with the same limits need V = 0.47–0.63. Since 0.15.0 the matrix sets the stress limit of the compliance + stress problems to 0.9 × the peak stress of the quick minimum-compliance design at V = 0.3 (the design of the pre-flight check): the limit is active (a 10% stress reduction) and attainable. The old limit is kept in one configuration per part, `mma_compliance_stress_tight`, which is infeasible on purpose and checks the advice of `on_infeasible` (default `"suggest"`, [Reliability](user-guide/reliability.md#when-the-limits-need-more-material)). Default mesh, two jobs with two threads each, 600 s per case:
 
