@@ -1,0 +1,12 @@
+{
+  "name": "mbb_distributed",
+  "description": "Half MBB beam with the fully distributed optimizer on a structured grid. Run with: mpiexec -n 2 osop run examples/mbb_distributed.json (or without mpiexec on one process).",
+  "geometry": {"type": "rectangle", "L": 120, "H": 40,
+               "groups": {"roller": {"bbox": [120, 0, 120, 0]}, "load": {"bbox": [0, 40, 0, 40]}}},
+  "mesh": {"h": 0.5},
+  "material": {"E": 1.0, "nu": 0.3},
+  "boundary_conditions": [{"set": "left", "components": [0]}, {"set": "roller", "components": [1]}],
+  "loads": [{"type": "force", "set": "load", "vector": [0, -1]}],
+  "optimization": {"type": "topology", "distributed": true, "volfrac": 0.5, "rmin": 2.0, "max_iter": 100,
+                   "export": true}
+}

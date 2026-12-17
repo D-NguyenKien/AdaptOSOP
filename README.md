@@ -34,6 +34,7 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 - **Verified FEM.** Linear elastostatics with bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8 and hex20 elements (isoparametric), plane Euler–Bernoulli frames, and vectorised sparse assembly; modal analysis (consistent mass, shift-invert Lanczos) and linear buckling (geometric stiffness). Verified against analytical solutions (including higher-order patch tests and beam theory) and the CalculiX solver.
 - **Multiphysics and nonlinear analysis.** Steady and transient heat conduction (flux, convection, sources), thermal stress, structural dynamics (Newmark time integration, harmonic response with Rayleigh or structural damping), geometrically nonlinear hyperelasticity (total Lagrangian, neo-Hookean) and J2 plasticity (return mapping, consistent tangent), each verified against analytical solutions.
 - **Large models.** The optimization loops keep one linear solver for the whole run: factorizations are reused for adjoint solves and multigrid hierarchies across iterations. Solvers: SuperLU, Intel MKL PARDISO (multithreaded, optional), CG with algebraic multigrid (PETSc GAMG or pyamg, optional), chosen automatically by model size. With `mpiexec`, PETSc assembles and solves the stiffness matrix in parallel over MPI ranks. See [Linear solvers and large models](docs/user-guide/solvers.md).
+- **Fully distributed optimization.** With `"distributed": true`, every MPI rank holds only its block of a structured grid: densities, filter, part of the stiffness matrix (multigrid CG) and its share of the MMA update, as in TopOpt_in_PETSc. A 1.6 million DOF cantilever runs 3 times faster on 4 ranks than on one, and each rank needs less than half the memory. See [Distributed optimization](docs/user-guide/distributed-optimization.md).
 - **Optimization methods:**
   - topology optimization (SIMP + density filter, optional Heaviside projection with β-continuation) with the Optimality Criteria, and bi-directional evolutionary structural optimization (BESO, soft-kill), on any mesh, 2D or 3D, for one or **several load cases**;
   - **stress-based** topology optimization (BESO, p-norm von Mises stress with adjoint sensitivities) and **frequency** topology optimization (maximum fundamental eigenfrequency, SIMP), in 2D and 3D;
@@ -94,6 +95,8 @@ osop run examples/beam_frequency_adaptive.json     # adaptive frequency topology
 osop run examples/heat_sink_topology.json          # heat-sink design: topology optimization on heat conduction (~2 min)
 osop run examples/beam_thermoelastic_topology.json # topology optimization under a mechanical and a thermal load
 osop run examples/beam_nonlinear_topology.json     # large-deformation (hyperelastic) topology optimization (~3 min)
+mpiexec -n 2 osop run examples/mbb_distributed.json            # fully distributed optimizer (MPI), 2D
+mpiexec -n 4 osop run examples/cantilever3d_distributed.json   # fully distributed optimizer, 3D (~2 min)
 osop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
 osop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
 osop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
@@ -168,7 +171,7 @@ Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, 
 
 ## Verification (Benchmark Hub)
 
-All 42 benchmarks pass. Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
+All 43 benchmarks pass. Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
 
 | Benchmark | Reference | OSOP result |
 |---|---|---|

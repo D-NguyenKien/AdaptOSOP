@@ -2,6 +2,24 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.19.0 – 2026-12-17
+
+### Added
+- **Fully distributed topology optimization** (`osop/dist`, ROADMAP item 8), following TopOpt_in_PETSc. With `"optimization": {"type": "topology", "distributed": true}` on a `box` (hex8) or `rectangle` (quad4) structured grid, `mpiexec -n N osop run project.json` runs with every rank holding only its block:
+  - grid and element ownership on a PETSc DMDA;
+  - the density filter as a distributed matrix;
+  - the stiffness matrix assembled by each rank and solved with CG and geometric multigrid (Galerkin coarse operators, symmetric SOR smoothing, direct coarse solve; GAMG when the grid cannot be coarsened; GMRES when CG meets an indefinite preconditioner);
+  - sensitivities from the local displacements;
+  - MMA on each rank's densities with global sums.
+  
+  Minimum compliance with a volume constraint, SIMP, optional Heaviside projection, passive regions; supports and loads on faces or bbox groups (a load is a total force spread like a traction). Output: `design.pvtr` (one VTK piece per rank, density and displacement), `results.json` with times per phase, CG iterations and memory per rank; `design.png` and STL/STEP export for designs up to `gather_limit` elements. Options under `"distributed"`: `grid`, `pc`, `smoother`, `smooth_its`, `rtol`, `levels`, `low_memory`, `gather_limit`.
+- Measured (3D cantilever, 8 iterations, 4 cores): 1.64M DOF in 306 s on 1 rank and 98 s on 4 ranks; the largest rank needs 1.3 GB instead of 2.9 GB.
+- Benchmark `opt_distributed` (MBB beam: the serial solver reproduces the distributed design's compliance to 3e-13, 2.2% from OSOP's serial MMA optimizer, 2 ranks equal 1 rank to 7e-10); examples `mbb_distributed.json`, `cantilever3d_distributed.json`, figure script `make_distributed_figure.py`; 9 tests in `tests/test_distributed.py`; documentation page *Distributed optimization (MPI)*.
+
+### Changed
+- `osop.opt.mma`: `MMA(..., allsum=, n_global=)` and `solve_subproblem(..., allsum=)` for variables split over processes; the sums of one dual evaluation are reduced together.
+- Under `mpiexec`, `osop run` with a distributed project runs on all ranks (other projects keep the rank-0 workflow with the parallel linear solver).
+
 ## 0.18.0 – 2026-12-17
 
 ### Added

@@ -1,0 +1,63 @@
+{
+  "name": "cantilever3d_distributed",
+  "description": "Fully distributed 3D topology optimization (structured grid, every MPI rank holds its own block). Run with: mpiexec -n 4 osop run examples/cantilever3d_distributed.json. Make mesh.h smaller for a larger model.",
+  "geometry": {
+    "type": "box",
+    "L": 96,
+    "W": 48,
+    "H": 48,
+    "groups": {
+      "tip": {
+        "bbox": [
+          96,
+          0,
+          0,
+          96,
+          48,
+          0
+        ]
+      }
+    }
+  },
+  "mesh": {
+    "h": 2.0
+  },
+  "material": {
+    "E": 1.0,
+    "nu": 0.3
+  },
+  "boundary_conditions": [
+    {
+      "set": "xmin",
+      "components": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "loads": [
+    {
+      "type": "force",
+      "set": "tip",
+      "vector": [
+        0,
+        0,
+        -1
+      ]
+    }
+  ],
+  "optimization": {
+    "type": "topology",
+    "distributed": true,
+    "volfrac": 0.12,
+    "rmin": 3.0,
+    "max_iter": 150,
+    "export": {
+      "formats": [
+        "stl"
+      ]
+    },
+    "projection": true
+  }
+}

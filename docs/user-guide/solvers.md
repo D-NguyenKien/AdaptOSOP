@@ -53,7 +53,7 @@ Rank 0 runs OSOP as usual: geometry, mesh, optimizer, filter, adaptive mesh and 
 
 The solution agrees with the direct solver to the CG tolerance. In the tests, a full SIMP run on two ranks gives the same compliance as the serial run to 2·10⁻⁹. Use `--allow-run-as-root` with Open MPI inside containers.
 
-**Limits.** Rank 0 keeps the mesh, the design variables, the density filter and all element matrices. It also assembles a serial copy of the matrix, which the response code uses. The model size is therefore bounded by the memory of the first node, in practice a few million DOF. The sensitivity analysis, filter and optimizer update run on rank 0 only, so they do not get faster with more ranks. A fully distributed code removes these limits: every rank holds only its part of the mesh, densities, filter and optimizer, as in TopOpt_in_PETSc (Aage, Andreassen and Lazarov, 2015), which has solved problems with hundreds of millions of DOF. See [Roadmap: very large models](#roadmap-very-large-models).
+**Limits.** Rank 0 keeps the mesh, the design variables, the density filter and all element matrices. It also assembles a serial copy of the matrix, which the response code uses. The model size is therefore bounded by the memory of the first node, in practice a few million DOF. The sensitivity analysis, filter and optimizer update run on rank 0 only, so they do not get faster with more ranks. For compliance problems on a box or rectangle, the [distributed optimizer](distributed-optimization.md) removes these limits: every rank holds only its part of the grid, densities, filter and optimizer, as in TopOpt_in_PETSc (Aage, Andreassen and Lazarov, 2015), which has solved problems with hundreds of millions of DOF. See also [Roadmap: very large models](#roadmap-very-large-models).
 
 ## Installation
 
@@ -98,7 +98,7 @@ Two ranks halve the run time (the solves are 2.5 times faster). Three ranks were
 
 For 10⁶–10⁷ DOF and beyond, the parallel solver above leaves rank 0 as the bottleneck. Two routes are open, and both match the planned "C++/PETSc back end":
 
-1. **Fully distributed PETSc topology optimization**, following TopOpt_in_PETSc: a structured or partitioned mesh (DMDA/DMPlex), with densities, filter (a PETSc matrix), sensitivities and the MMA update all distributed, and multigrid preconditioning (geometric on structured grids, GAMG or BoomerAMG otherwise). OSOP would keep the project file, pre-flight checks, export and reporting.
+1. **Fully distributed PETSc topology optimization**, following TopOpt_in_PETSc. *Done in 0.19.0 for structured grids:* `osop.dist` distributes the grid (DMDA), densities, filter (a PETSc matrix), sensitivities and the MMA update, with geometric multigrid; see [Distributed optimization](distributed-optimization.md). Still open: unstructured meshes (DMPlex) and more responses than compliance.
 2. **An external FEM core.** FEniCSx/dolfinx (LGPL-3.0) or MFEM (BSD-3-Clause) would assemble and solve in parallel on unstructured, adaptively refined meshes. OSOP would keep the optimization, the adaptive-mesh strategy and the workflow. Both libraries handle distributed meshes with hypre or PETSc solvers. MFEM also offers parallel conforming and non-conforming refinement, which suits OSOP's adaptive topology loop.
 
 The interface in `osop.fem.linsolve` (a solver object that receives the element scale factors and returns solutions) is the seam where such a back end would plug in.

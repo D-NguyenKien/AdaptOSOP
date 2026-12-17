@@ -28,4 +28,6 @@ osop bench run fem_patch_test opt_sizing_10bar -o bench
 osop bench run --quick          # all benchmarks, reduced sizes (as in CI)
 ```
 
+Under MPI, `mpiexec -n N osop run PROJECT.json` runs a project with `"distributed": true` on all ranks ([Distributed optimization](distributed-optimization.md)); for other projects, rank 0 runs OSOP and the other ranks join the PETSc linear solves ([Linear solvers](solvers.md#parallel-runs-with-mpi-and-petsc)).
+
 The default output directory of `osop run` is `results/<project name>`. When a topology optimization fails, `osop run` retries with fallbacks and, if every attempt fails, prints a plain-language explanation and exits with code 2 (see [Reliability](reliability.md)). The exit code is non-zero when a run fails or a benchmark does not pass, so the commands can be used in scripts and CI.

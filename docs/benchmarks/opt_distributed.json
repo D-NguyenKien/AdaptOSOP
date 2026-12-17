@@ -1,0 +1,43 @@
+{
+  "metrics": {
+    "grid": [
+      120,
+      40
+    ],
+    "compliance_distributed": 205.08263477327623,
+    "compliance_serial_mma": 200.64322381028603,
+    "difference_to_serial": 0.022125895301541743,
+    "reanalysis_difference": 3.2429614549300823e-13,
+    "volume_fraction": 0.49999383523257335,
+    "iterations": 56,
+    "serial_iterations": 305,
+    "mg_levels": 4,
+    "two_ranks_difference": 6.796065932235251e-10
+  },
+  "figures": [
+    "docs/benchmarks/opt_distributed.png"
+  ],
+  "passed": true,
+  "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of OSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)",
+  "name": "opt_distributed",
+  "group": "OPT",
+  "description": "Fully distributed topology optimization (TopOpt_in_PETSc design: structured grid, distributed filter, multigrid CG and MMA with global sums): half MBB beam, 50% material. The distributed result is compared with OSOP's serial MMA optimizer on the same grid, its design is re-analysed with the serial direct solver, and the same project on 2 MPI ranks is compared with 1 rank.",
+  "runtime_s": 14.327,
+  "provenance": {
+    "osop_version": "0.18.0",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-17T14:39:51",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "023a7c9"
+  }
+}

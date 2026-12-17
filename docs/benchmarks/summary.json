@@ -84,6 +84,13 @@
     "criterion": "two-case design symmetric (max density difference < 1e-6), volume exact, FD error < 1e-5"
   },
   {
+    "name": "opt_distributed",
+    "group": "OPT",
+    "status": "PASS",
+    "runtime_s": 14.327,
+    "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of OSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
+  },
+  {
     "name": "cad_export_reanalysis",
     "group": "CAD",
     "status": "PASS",

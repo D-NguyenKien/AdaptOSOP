@@ -19,7 +19,7 @@ Work planned after 0.12.0 (7 December 2026). Tick an item when it is done and no
 
 ## Long term: very large models (10⁶–10⁷ DOF)
 
-- [ ] **8. Fully distributed optimization:** mesh, filter, sensitivities and MMA on every rank, following TopOpt_in_PETSc. Rank 0 is the bottleneck today.
+- [x] **8. Fully distributed optimization:** mesh, filter, sensitivities and MMA on every rank, following TopOpt_in_PETSc. Rank 0 is the bottleneck today. *Done in 0.19.0 for structured grids (`"distributed": true`, box and rectangle): grid, densities, filter, stiffness matrix (geometric multigrid CG) and MMA distributed; 1.6M DOF 3.1 times faster on 4 ranks than on one, half the memory per rank. Compliance and volume only; CAD geometry and adaptive meshes need item 9.*
 - [ ] **9. FEniCSx/MFEM as FEM core**, with OSOP keeping the optimization and the workflow. Items 8 and 9 are two routes to the same goal; see [Linear solvers and large models](docs/user-guide/solvers.md#roadmap-very-large-models).
 
 ## Publication and users

@@ -4,4 +4,4 @@ __pycache__/
 results/
 benchmark_results/
 *.msh
-dist/
+/dist/

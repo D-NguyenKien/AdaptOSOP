@@ -175,6 +175,10 @@ def list_capabilities() -> dict:
         "solver": "{method: auto (default for optimization: direct for small/medium models, PETSc GAMG or "
                   "pyamg CG above) | direct (default for analysis; PARDISO if installed) | superlu | pardiso | "
                   "petsc (parallel under mpiexec) | amg | cg, rtol, pc: gamg | hypre}",
+        "distributed_optimization": ("optimization.distributed: true (or {grid, pc, rtol, low_memory}) runs the fully "
+                                     "distributed optimizer (every MPI rank holds its block; compliance + volume, MMA) "
+                                     "on a 'box' or 'rectangle' structured grid; faces xmin..zmax or bbox groups; meant "
+                                     "for 'mpiexec -n N osop run', runs on one process here"),
         "load_types": {"force": "total force vector distributed over a node set",
                        "traction": "surface traction (force per area) on a boundary",
                        "pressure": "{set, value}: normal pressure on a boundary (positive into the body)"},

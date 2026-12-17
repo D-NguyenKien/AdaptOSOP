@@ -416,6 +416,22 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     Returns ``{"valid": bool, "errors": [...], "warnings": [...], "mesh": summary | None}``.
     """
     errors, warnings = [], []
+    from .dist.project import is_distributed
+    if is_distributed(project):                       # structured grid, built rank by rank at run time
+        from .dist.project import grid_of, validate as dvalidate
+        errors = [f"missing required section '{k}'" for k in ("geometry", "material") if k not in project]
+        if not errors:
+            errors = dvalidate(project)
+        summary = None
+        if not errors:
+            try:
+                nel, _ = grid_of(project)
+                d = len(nel)
+                summary = {"type": "structured " + ("hex8" if d == 3 else "quad4"), "grid": list(nel),
+                           "n_elements": int(np.prod(nel)), "n_dofs": int(np.prod(np.array(nel) + 1)) * d}
+            except (ValueError, KeyError) as exc:
+                errors.append(str(exc))
+        return {"valid": not errors, "errors": errors, "warnings": warnings, "mesh": summary}
     project = with_coupled_defaults(project)
     for key in ("geometry", "material"):
         if key not in project:
@@ -922,6 +938,10 @@ class RunError(RuntimeError):
 
 def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
     """Run a project end-to-end and write all outputs to `outdir`."""
+    from .dist.project import is_distributed
+    if is_distributed(project):                       # every MPI rank runs this (mpiexec -n N osop run)
+        from .dist.project import run as drun
+        return drun(project, outdir, verbose)
     project = with_coupled_defaults(project)
     opt = project.get("optimization") or {}
     if opt.get("type") != "topology":

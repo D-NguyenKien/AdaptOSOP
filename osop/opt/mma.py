@@ -58,20 +58,25 @@ class MMAOptions:
     eps_rho: float = 1e-6      # GCMMA: lower bound of the initial rho
 
 
-def _approx(x, L, U, xmin, xmax, fval, dfval, rho):
-    """p, q (rows: functions) and r of the approximations at x for the given rho per row."""
+def _none(a):
+    return a
+
+
+def _approx(x, L, U, xmin, xmax, fval, dfval, rho, allsum=_none):
+    """p, q (rows: functions) and r of the approximations at x for the given rho per row.
+    ``allsum`` adds partial sums over all processes when the variables are distributed."""
     span = xmax - xmin
     dp, dn = np.maximum(dfval, 0.0), np.maximum(-dfval, 0.0)
     reg = rho[:, None] / span[None, :]
     ux, xl = U - x, x - L
     p = ux ** 2 * (1.001 * dp + 0.001 * dn + reg)
     q = xl ** 2 * (0.001 * dp + 1.001 * dn + reg)
-    r = fval - (p / ux + q / xl).sum(axis=1)
+    r = fval - allsum((p / ux + q / xl).sum(axis=1))
     return p, q, r
 
 
-def _evaluate(p, q, r, x, L, U):
-    return r + (p / (U - x) + q / (x - L)).sum(axis=1)
+def _evaluate(p, q, r, x, L, U, allsum=_none):
+    return r + allsum((p / (U - x) + q / (x - L)).sum(axis=1))
 
 
 def _x_of(P, Q, L, U, alpha, beta, mu=None):
@@ -100,11 +105,14 @@ def _x_of(P, Q, L, U, alpha, beta, mu=None):
     return np.clip(x, alpha, beta)
 
 
-def solve_subproblem(p0, q0, r0, p, q, r, L, U, alpha, beta, c, d, lam0=None, a_eq=None, r_eq=None):
+def solve_subproblem(p0, q0, r0, p, q, r, L, U, alpha, beta, c, d, lam0=None, a_eq=None, r_eq=None,
+                     allsum=_none):
     """Minimize the approximate objective subject to the approximate constraints (with elastic
     variables) and alpha <= x <= beta. Optional equality constraints are linearized,
     r_eq + a_eq x = 0 (also with elastic variables, cost c|y| + d y^2 / 2), and get multipliers
-    of either sign. Returns (x, y, multipliers): first the m inequality ones, then the equality ones."""
+    of either sign. Returns (x, y, multipliers): first the m inequality ones, then the equality ones.
+    With distributed variables, every process passes its own part of x and ``allsum``; the dual
+    problem (m multipliers) is then solved identically on every process."""
     m = p.shape[0]
     k = 0 if a_eq is None else a_eq.shape[0]
     cache = {}
@@ -122,12 +130,16 @@ def solve_subproblem(p0, q0, r0, p, q, r, L, U, alpha, beta, c, d, lam0=None, a_
         if key not in cache:
             lam, nu = v[:m], v[m:]
             x, y, ye, P, Q = primal(v)
-            g = _evaluate(p, q, r, x, L, U) - y
-            W = float((P / (U - x) + Q / (x - L)).sum() + r0 + lam @ r
-                      + (c[:m] * y + 0.5 * d[:m] * y * y).sum() - lam @ y)
+            # the sums over the variables, in one reduction when they are distributed
+            parts = np.r_[(P / (U - x) + Q / (x - L)).sum(), (p / (U - x) + q / (x - L)).sum(axis=1),
+                          a_eq @ x if k else np.zeros(0)]
+            parts = allsum(parts)
+            g = r + parts[1:m + 1] - y
+            W = float(parts[0] + r0 + lam @ r + (c[:m] * y + 0.5 * d[:m] * y * y).sum() - lam @ y)
             if k:
-                h = r_eq + a_eq @ x - ye
-                W += float(nu @ (r_eq + a_eq @ x) + (c[m:] * np.abs(ye) + 0.5 * d[m:] * ye * ye).sum() - nu @ ye)
+                ax = parts[m + 1:]
+                h = r_eq + ax - ye
+                W += float(nu @ (r_eq + ax) + (c[m:] * np.abs(ye) + 0.5 * d[m:] * ye * ye).sum() - nu @ ye)
                 g = np.r_[g, h]
             cache.clear()
             cache[key] = (-W, -g)
@@ -152,7 +164,8 @@ class MMA:
     returns the next point. GCMMA needs a callback ``evaluate(x) -> (f0, f)`` (values only) for
     its inner iterations."""
 
-    def __init__(self, xmin, xmax, m: int, gcmma: bool = False, opts: MMAOptions | None = None, meq: int = 0):
+    def __init__(self, xmin, xmax, m: int, gcmma: bool = False, opts: MMAOptions | None = None, meq: int = 0,
+                 allsum=None, n_global: int | None = None):
         self.xmin, self.xmax = np.asarray(xmin, float).copy(), np.asarray(xmax, float).copy()
         self.n, self.m, self.meq, self.gcmma = len(self.xmin), m, meq, gcmma
         self.o = opts or MMAOptions()
@@ -161,6 +174,9 @@ class MMA:
         self.L = self.U = None
         self.lam = None
         self.inner_evaluations = 0
+        # distributed variables: this process's part of x; allsum adds over the processes
+        self.allsum = allsum or _none
+        self.n_global = self.n if n_global is None else int(n_global)
 
     def _asymptotes(self, x):
         o, span = self.o, self.xmax - self.xmin
@@ -193,17 +209,17 @@ class MMA:
         a_eq = r_eq = None
         if self.meq:
             a_eq = np.asarray(dh, float).reshape(self.meq, self.n)
-            r_eq = np.atleast_1d(np.asarray(h, float)) - a_eq @ x
+            r_eq = np.atleast_1d(np.asarray(h, float)) - self.allsum(a_eq @ x)
         fv = np.r_[f0, f]
         dfv = np.vstack([np.asarray(df0, float)[None, :], df])
         if not self.gcmma:
             rho = np.full(self.m + 1, o.raa0)
         else:
-            rho = np.maximum(o.eps_rho, 0.1 / self.n * (np.abs(dfv) * span).sum(axis=1))
+            rho = np.maximum(o.eps_rho, 0.1 / self.n_global * self.allsum((np.abs(dfv) * span).sum(axis=1)))
         for _ in range(o.max_inner if self.gcmma else 1):
-            p, q, r = _approx(x, L, U, self.xmin, self.xmax, fv, dfv, rho)
+            p, q, r = _approx(x, L, U, self.xmin, self.xmax, fv, dfv, rho, self.allsum)
             xn, _, lam = solve_subproblem(p[0], q[0], r[0], p[1:], q[1:], r[1:], L, U, alpha, beta, c, d,
-                                          self.lam, a_eq, r_eq)
+                                          self.lam, a_eq, r_eq, self.allsum)
             if not self.gcmma:
                 break
             if evaluate is None:
@@ -211,12 +227,12 @@ class MMA:
             g0, g = evaluate(xn)
             self.inner_evaluations += 1
             true = np.r_[g0, np.atleast_1d(g)]
-            approx = _evaluate(p, q, r, xn, L, U)
+            approx = _evaluate(p, q, r, xn, L, U, self.allsum)
             tol = 1e-10 * (1.0 + np.abs(true))
             viol = true > approx + tol
             if not viol.any():
                 break
-            dd = ((U - L) * (xn - x) ** 2 / ((U - xn) * (xn - L) * span)).sum()
+            dd = float(self.allsum(np.atleast_1d(((U - L) * (xn - x) ** 2 / ((U - xn) * (xn - L) * span)).sum()))[0])
             if dd <= 0:
                 break
             delta = (true - approx) / dd

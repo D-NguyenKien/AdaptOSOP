@@ -49,6 +49,7 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 | OPT | `opt_heat_conduction` | volume-to-point heat conduction (Gersborg-Hansen et al. 2006); uniform material of the same volume | FD error < 1e-6; volume met; thermal compliance < 0.1 × uniform (0.069) | PASS |
 | OPT | `opt_thermoelastic` | clamped beam, mid-span load + uniform heating (Gao & Zhang 2010); design optimized without the thermal load | FD error < 1e-6 (uniform and conduction-coupled temperature); 15% stiffer when heated (22.6%) | PASS |
 | OPT | `opt_hyperelastic_snap` | clamped beam with a large load (Buhl et al. 2000); linear design | FD error < 1e-6; nonlinear design carries the full load; linear design snaps through below 0.95 of it (0.86) | PASS |
+| OPT | `opt_distributed` | half MBB beam, 120 × 40 grid; OSOP's serial MMA optimizer on the same grid; 2 MPI ranks against 1 | serial re-analysis of the distributed design within 1e-6 (3e-13); compliance within 5% of the serial optimizer (+2.2%); 2 ranks equal 1 rank within 1e-6 (7e-10) | PASS |
 | OPT | `opt_ipopt_exact_hessian` | finite differences of the gradient; L-BFGS run | Hessian error < 1e-5; exact-Hessian compliance within 5% of L-BFGS (no speed criterion) | PASS |
 | AMR | `amr_kirsch` | exact Kirsch field | uniform needs > 2× DOF; effectivity in [0.8, 1.25] | PASS |
 | AMR | `amr_kirsch_3d` | exact plane-strain Kirsch field in a thick plate (tet4) | uniform needs > 2× DOF; effectivity in [0.7, 1.3] | PASS |
@@ -86,6 +87,7 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 ![Heat conduction](benchmarks/opt_heat_conduction.png)
 ![Thermoelastic compliance](benchmarks/opt_thermoelastic.png)
 ![Geometrically nonlinear design](benchmarks/opt_hyperelastic_snap.png)
+![Distributed and serial optimizer](benchmarks/opt_distributed.png)
 
 The methods, results and discussion are in the [technical report](TECHNICAL_REPORT.md).
 

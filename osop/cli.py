@@ -173,11 +173,57 @@ def cmd_bench(a):
         sys.exit(1)
 
 
+def _distributed_run(argv) -> bool:
+    """Whether the command line runs a project with optimization.distributed (checked on every
+    rank before the usual rank-0 / worker split)."""
+    args = sys.argv[1:] if argv is None else list(argv)
+    if len(args) < 2 or args[0] != "run":
+        return False
+    try:
+        from .dist.project import is_distributed
+        from .workflow import load_project
+        return is_distributed(load_project(args[1]))
+    except Exception:  # noqa: BLE001 - let the normal path report a bad file
+        return False
+
+
+def _run_distributed(argv) -> int:
+    from .fem import mpi_solver
+    args = sys.argv[1:] if argv is None else list(argv)
+    ap = argparse.ArgumentParser(prog="osop run")
+    ap.add_argument("project")
+    ap.add_argument("-o", "--output")
+    ap.add_argument("-q", "--quiet", action="store_true")
+    ap.add_argument("--adaptive", action="store_true")
+    ap.add_argument("--no-adaptive", action="store_true")
+    a = ap.parse_args(args[1:])
+    from .workflow import load_project, run_project
+    p = load_project(a.project)
+    out = a.output or os.path.join("results", p["name"])
+    rank0 = mpi_solver.mpi_rank() == 0
+    try:
+        s = run_project(p, out, verbose=not a.quiet and rank0)
+    except Exception as exc:  # noqa: BLE001
+        if rank0:
+            print(f"\nOSOP could not complete the distributed run: {exc}", file=sys.stderr)
+        mpi_solver.comm().Abort(2)
+        return 2
+    if rank0:
+        r = s["results"]
+        short = {k: v for k, v in r.items() if not isinstance(v, (list, dict))}
+        print(json.dumps(short, indent=2))
+        print(f"results written to {out}/")
+    return 0
+
+
 def main(argv=None):
     np.set_printoptions(precision=4, suppress=True)
     from .fem import mpi_solver
     if mpi_solver.mpi_size() > 1:
         mpi_solver.init()
+        if _distributed_run(argv):
+            # a distributed project: every rank runs the optimization on its own block
+            return _run_distributed(argv)
         if mpi_solver.mpi_rank() > 0:
             # under mpiexec: ranks > 0 only take part in the distributed linear solves of rank 0
             mpi_solver.serve()
