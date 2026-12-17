@@ -2,6 +2,21 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.20.0 – 2026-12-17
+
+### Added
+- **MFEM as the FEM core** (`osop/mfem_core`, ROADMAP item 9). With `"distributed": {"backend": "mfem"}` in a topology optimization, `mpiexec -n N osop run project.json` optimizes on an **unstructured** mesh of any OSOP geometry (CAD, L-bracket, 2D shapes with holes):
+  - rank 0 meshes with Gmsh as usual; MFEM (PyMFEM, BSD-3-Clause) partitions the mesh with METIS, and `refine` uniform refinements are done in parallel;
+  - elasticity with H1 elements of order 1 or 2 (`order`), assembled by MFEM and solved with CG and hypre BoomerAMG (systems options; rigid-body modes for quadratic 2D elements), warm-started from the last displacements;
+  - PDE (Helmholtz) density filter, sensitivities from precomputed element matrices, MMA with global sums (shared with `osop.dist`).
+
+  Minimum compliance with a volume constraint, SIMP, optional Heaviside projection, passive element sets; supports and loads on boundary (facet) groups, `force` (total) or `traction` loads. Output: `design/design.pvd` (ParaView, one piece per rank), `results.json` with times per phase, mean CG iterations and memory per rank; `design.png` and STL/STEP export when the mesh was not refined in parallel. Options under `"distributed"`: `backend`, `refine`, `order`, `rtol`, `gather_limit`.
+- Measured (3D L-bracket, 200 913 DOF after two parallel refinements, 20 iterations, 4 cores): 628 s on 1 rank, 346 s on 2 and 214 s on 4; memory of the largest rank 1.65 GB → 0.63 GB.
+- Benchmark `opt_mfem` (2D bracket: the serial solver reproduces the MFEM design's compliance to 4e-13, 5.5 % above OSOP's serial MMA optimizer with its density filter, 2 ranks equal 1 rank to 5e-9); examples `lbracket3d_mfem.json`, `bracket_mfem.json`; 7 tests in `tests/test_mfem_core.py` (skipped without PyMFEM); documentation page *MFEM as the FEM core*; extra `mfem`.
+
+### Changed
+- `osop run` under `mpiexec` decides whether a project is distributed before it initialises PETSc, so the MFEM backend runs in an environment without petsc4py.
+
 ## 0.19.0 – 2026-12-17
 
 ### Added

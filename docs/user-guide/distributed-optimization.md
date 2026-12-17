@@ -115,7 +115,7 @@ The test is a 3D cantilever (clamped at x = 0, line load at the bottom edge of t
 ## Limits
 
 - **Problem.** Compliance with a volume constraint only, with one load case. Stress, frequency, buckling and coupled responses use the serial optimizers.
-- **Geometry.** Box and rectangle geometries on a structured grid only. Other shapes need passive void regions made of boxes. CAD geometry and adaptive meshes need an unstructured distributed mesh, which is the other route on the roadmap: FEniCSx or MFEM as the FEM core.
+- **Geometry.** Box and rectangle geometries on a structured grid only. Other shapes need passive void regions made of boxes. For CAD geometry and other shapes on unstructured meshes, use [MFEM as the FEM core](mfem-backend.md) (`"backend": "mfem"`).
 - **Export.** The STL/STEP export and `design.png` gather the densities on rank 0 (8 bytes per element), so they are limited by `gather_limit`. Larger designs are post-processed from `design.pvtr`, for example with a ParaView contour at density 0.5.
 - **Pre-flight.** The pre-flight checks and automatic retries of the serial workflow are not used.
 

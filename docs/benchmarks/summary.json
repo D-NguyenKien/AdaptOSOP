@@ -91,6 +91,13 @@
     "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of OSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
   },
   {
+    "name": "opt_mfem",
+    "group": "OPT",
+    "status": "PASS",
+    "runtime_s": 81.83,
+    "criterion": "OSOP's serial re-analysis of the MFEM design within 1e-6; volume 0.4; compliance within 8% of OSOP's serial MMA optimizer (PDE filter against density filter); 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
+  },
+  {
     "name": "cad_export_reanalysis",
     "group": "CAD",
     "status": "PASS",

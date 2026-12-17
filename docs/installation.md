@@ -31,6 +31,7 @@ Optional extras:
 | `ipopt` | `pip install -e ".[ipopt]"` | cyipopt, the Python interface of the IPOPT optimizer, for gradient-based topology optimization with several constraints (`method: "ipopt"`) |
 | `amg` | `pip install -e ".[amg]"` | pyamg (MIT): algebraic multigrid preconditioner for large models (`solver: {"method": "amg"}`) |
 | `petsc` | `pip install -e ".[petsc]"` | petsc4py: PETSc CG + GAMG solver (`"method": "petsc"`); builds PETSc from source when no wheel is available (about 20–30 minutes) |
+| `mfem` | `pip install -e ".[mfem]"` | PyMFEM with MPICH (BSD-3-Clause): MFEM as the FEM core of distributed topology optimization ([guide](user-guide/mfem-backend.md)). It brings its own MPI and mpi4py, so install it in a separate environment from `petsc` |
 
 Several extras can be combined, e.g. `pip install -e ".[dev,mcp]"`.
 

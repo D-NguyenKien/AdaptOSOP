@@ -1,0 +1,40 @@
+{
+  "metrics": {
+    "elements": 7375,
+    "compliance_mfem": 97.60980863533494,
+    "compliance_serial_mma": 92.56237852434971,
+    "difference_to_serial": 0.05453003900129305,
+    "reanalysis_difference": 4.162226119319712e-13,
+    "volume_fraction": 0.39999913814808324,
+    "iterations": 300,
+    "serial_iterations": 305,
+    "cg_iterations_mean": 29.1,
+    "two_ranks_difference": 4.9286690284588985e-09
+  },
+  "figures": [
+    "docs/benchmarks/opt_mfem.png"
+  ],
+  "passed": true,
+  "criterion": "OSOP's serial re-analysis of the MFEM design within 1e-6; volume 0.4; compliance within 8% of OSOP's serial MMA optimizer (PDE filter against density filter); 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)",
+  "name": "opt_mfem",
+  "group": "OPT",
+  "description": "MFEM as the FEM core (osop.mfem_core): the 2D bracket optimized on its unstructured triangle mesh (PDE filter, BoomerAMG-preconditioned CG, MMA with global sums). The MFEM design is re-analysed with OSOP's serial direct solver, compared with OSOP's serial MMA optimizer (density filter) on the same mesh, and the same project on 2 MPI ranks is compared with 1 rank.",
+  "runtime_s": 81.83,
+  "provenance": {
+    "osop_version": "0.20.0",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-17T17:27:44",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "0dc0429"
+  }
+}

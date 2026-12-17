@@ -220,10 +220,10 @@ def main(argv=None):
     np.set_printoptions(precision=4, suppress=True)
     from .fem import mpi_solver
     if mpi_solver.mpi_size() > 1:
-        mpi_solver.init()
         if _distributed_run(argv):
-            # a distributed project: every rank runs the optimization on its own block
+            # a distributed project: every rank runs the optimization on its own part
             return _run_distributed(argv)
+        mpi_solver.init()
         if mpi_solver.mpi_rank() > 0:
             # under mpiexec: ranks > 0 only take part in the distributed linear solves of rank 0
             mpi_solver.serve()

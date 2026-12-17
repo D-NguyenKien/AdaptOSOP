@@ -20,12 +20,18 @@ from ..model import Material
 OPT_KEYS = {"type", "distributed", "volfrac", "rmin", "penal", "max_iter", "tol", "ftol", "move", "projection",
             "beta_max", "eta", "passive_solid", "passive_void", "export", "method", "objective", "constraints",
             "adaptive", "preflight", "retry"}
-DIST_KEYS = {"grid", "pc", "smoother", "smooth_its", "rtol", "levels", "gather_limit", "low_memory"}
+DIST_KEYS = {"backend", "grid", "pc", "smoother", "smooth_its", "rtol", "levels", "gather_limit", "low_memory"}
 
 
 def is_distributed(project: dict) -> bool:
     opt = project.get("optimization") or {}
     return opt.get("type") == "topology" and bool(opt.get("distributed"))
+
+
+def backend(project: dict) -> str:
+    """'petsc' (structured grid, the default) or 'mfem' (unstructured mesh, osop.mfem_core)."""
+    d = (project.get("optimization") or {}).get("distributed")
+    return str(d.get("backend", "petsc")).lower() if isinstance(d, dict) else "petsc"
 
 
 def _dist_spec(opt) -> dict:
@@ -74,6 +80,12 @@ def validate(project: dict) -> list[str]:
     errs = []
     geo = project.get("geometry") or {}
     opt = project.get("optimization") or {}
+    b = backend(project)
+    if b == "mfem":
+        from ..mfem_core.project import validate as mvalidate
+        return mvalidate(project)
+    if b != "petsc":
+        return [f"optimization.distributed.backend must be 'petsc' or 'mfem', not '{b}'"]
     if geo.get("type") not in ("box", "rectangle"):
         errs.append("distributed optimization needs geometry type 'box' (3D) or 'rectangle' (2D), meshed as a "
                     "structured grid")
@@ -152,6 +164,9 @@ def _structured_mesh(nel, size):
 
 def run(project: dict, outdir: str, verbose: bool = True) -> dict:
     """Run a distributed project on all ranks of COMM_WORLD; rank 0 writes results.json."""
+    if backend(project) == "mfem":
+        from ..mfem_core.project import run as mrun
+        return mrun(project, outdir, verbose)
     from petsc4py import PETSc
 
     from .. import __version__

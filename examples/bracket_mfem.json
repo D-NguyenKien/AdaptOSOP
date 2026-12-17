@@ -1,0 +1,11 @@
+{
+  "name": "bracket_mfem",
+  "description": "2D bracket with two bolt holes, optimized on its unstructured triangle mesh with the MFEM backend (quadratic elements, design exported). Run with: mpiexec -n 2 osop run examples/bracket_mfem.json (needs PyMFEM: pip install mfem mfem-mpich).",
+  "geometry": {"type": "bracket"},
+  "mesh": {"h": 1.0},
+  "material": {"E": 70000, "nu": 0.33, "thickness": 8.0},
+  "boundary_conditions": [{"set": ["bolt1", "bolt2"], "components": [0, 1]}],
+  "loads": [{"type": "force", "set": "load", "vector": [0, -1000]}],
+  "optimization": {"type": "topology", "distributed": {"backend": "mfem", "order": 2}, "volfrac": 0.4,
+                   "rmin": 3.0, "max_iter": 150, "passive_solid": ["rings"], "export": true}
+}

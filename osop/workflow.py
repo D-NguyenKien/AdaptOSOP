@@ -418,12 +418,23 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     errors, warnings = [], []
     from .dist.project import is_distributed
     if is_distributed(project):                       # structured grid, built rank by rank at run time
-        from .dist.project import grid_of, validate as dvalidate
+        from .dist.project import backend, grid_of, validate as dvalidate
         errors = [f"missing required section '{k}'" for k in ("geometry", "material") if k not in project]
         if not errors:
             errors = dvalidate(project)
         summary = None
-        if not errors:
+        if not errors and backend(project) == "mfem":    # unstructured: mesh it here to check the set names
+            from .mfem_core.project import mesh_summary, validate as mvalidate
+            try:
+                mesh = mesh if mesh is not None else build_mesh(project)
+                errors = mvalidate(project, mesh)
+                summary = mesh_summary(project, mesh)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"meshing failed: {exc}")
+            from .mfem_core import available
+            if not available():
+                warnings.append("PyMFEM is not installed here (pip install mfem mfem-mpich); the run needs it")
+        elif not errors:
             try:
                 nel, _ = grid_of(project)
                 d = len(nel)
