@@ -2,6 +2,21 @@
 
 All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
 
+## 0.16.0 – 2026-12-17
+
+### Added
+- **Smooth 3D STEP export** (`osop/export_smooth.py`, ROADMAP item 5). The 3D `design.step` is a solid with smooth faces: the triangle surface is cut into disk-shaped patches (about 8 edge lengths across; sharp edges above 40° always separate patches), patch boundaries become interpolating B-splines, every patch becomes an OpenCASCADE filling surface or a plane, and the faces of each closed surface are sewn (tolerance 5% of the edge length) into a shell. Inner closed surfaces become cavities, separate parts separate solids. `lbracket3d_adaptive`: 161 faces (107 B-spline, 54 planar) instead of 14 942 triangles, volume within 0.2%, vertices within 0.62 edge lengths of their face, 5 s.
+- Checks with automatic fallback: solid volume within 3% of the triangle surface, vertex-to-face distance within 1.5 edge lengths, and the written file must read back as the same closed solids. The construction runs in a child process with a time limit (`smooth_timeout`, 300 s) and is retried with patch sizes 6 and 11 edge lengths; if all attempts fail, the faceted STEP is written and `step_info.fallback` says why.
+- Export options `step_surfaces` (`"smooth"` default, `"faceted"`) and `smooth_timeout`; `osop export --faceted`; result fields `curves` (`"smooth"` / `"faceted"` in 3D) and `step_info` (faces, volume difference, distance to the surface, attempts).
+- 3 tests (smooth STEP of a hollow sphere, two parts with a cavity, fallback); documentation section *Smooth 3D STEP*; figure `step_files.png` with the faceted and the smooth STEP.
+
+### Changed
+- `cad_export_reanalysis`: the 3D STEP check accepts the smooth solid within 2% of the exported volume (faceted: exact).
+
+### Known limits
+- The faces are a fit of the triangle surface (within about one edge length), not CAD features.
+- Gmsh can stall when meshing the smooth STEP finer than about the design's edge length (cusps where the iso-surface meets the domain boundary at a grazing angle); use the STL or the faceted STEP for re-analysis.
+
 ## 0.15.0 – 2026-12-17
 
 ### Added

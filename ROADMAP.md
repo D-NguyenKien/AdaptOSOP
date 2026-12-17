@@ -13,7 +13,7 @@ Work planned after 0.12.0 (7 December 2026). Tick an item when it is done and no
 *Also done (0.15.0, not a numbered item): infeasible stress problems get the volume they need (`on_infeasible`), and the robustness matrix uses attainable stress limits (compliance + stress: 12/12 ok).*
 
 - [x] **4. Smarter stress constraints.** *Done in 0.14.0: `optimization.protect`, on by default with a stress measure, keeps point-like loads and supports solid and outside the stress check (2D L-bracket with a point load: infeasible → feasible). Large-face supports are not protected by default: there it only moves the peak (technical report, section 3.15).* Keep the regions next to loads and supports solid automatically (passive regions), since stress singularities there make the problem infeasible.
-- [ ] **5. Smooth 3D STEP export** (NURBS surfaces instead of triangle facets), for further work in CAD.
+- [x] **5. Smooth 3D STEP export** (NURBS surfaces instead of triangle facets), for further work in CAD. *Done in 0.16.0: the 3D `design.step` is a solid of a few hundred B-spline and planar faces (L-bracket: 161 faces instead of 14 942 triangles, volume within 0.2%), with automatic fallback to the faceted STEP. Gmsh can stall when meshing such a file below the design's edge length (use the STL for re-analysis).*
 - [ ] **6. FreeCAD workbench** (graphical user interface).
 - [ ] **7. Optimization coupled with nonlinear or thermal analysis.** These analyses are not yet linked to the optimization loop.
 

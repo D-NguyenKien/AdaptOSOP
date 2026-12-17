@@ -115,13 +115,16 @@ def cmd_export(a):
     if thickness is None and os.path.exists(pj):
         thickness = float(json.load(open(pj)).get("material", {}).get("thickness", 1.0))
     iso = a.iso if a.iso == "volume" else float(a.iso)
-    opts = ExportOptions(iso=iso, smooth=a.smooth, min_part=a.min_part, formats=tuple(a.formats))
+    opts = ExportOptions(iso=iso, smooth=a.smooth, min_part=a.min_part, formats=tuple(a.formats),
+                         step_surfaces="faceted" if a.faceted else "smooth")
     base = a.output or os.path.join(os.path.dirname(vtu), "design")
     r = export_design(mesh, cells["density"], base, opts, thickness=thickness)
     for k, f in r.files.items():
         print(f"written {f}")
     print(f"volume fraction {r.volume_fraction:.4f} (design {r.design_volume_fraction:.4f}), threshold "
           f"{r.iso:.3f}, {r.n_parts} part(s), {r.n_holes} hole(s), watertight: {r.watertight}")
+    if r.dim == 3 and "fallback" in r.step_info:
+        print(r.step_info["fallback"])
 
 
 def cmd_bench(a):
@@ -205,6 +208,8 @@ def main(argv=None):
                                                    "design volume)")
     e.add_argument("--smooth", type=int, default=10, help="smoothing passes (default 10)")
     e.add_argument("--min-part", type=float, default=0.01, help="remove pieces smaller than this fraction")
+    e.add_argument("--faceted", action="store_true", help="3D: faceted STEP (one planar face per triangle) "
+                   "instead of smooth B-spline faces")
     e.add_argument("--thickness", type=float, help="2D: extrusion thickness (default: material thickness)")
     e.add_argument("-o", "--output", help="output path without extension (default: <folder>/design)")
     e.set_defaults(fn=cmd_export)

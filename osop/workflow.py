@@ -160,11 +160,13 @@ def _point_masses(spec: list, mesh: Mesh) -> list:
     return out
 
 
-EXPORT_KEYS = ("iso", "smooth", "min_part", "thickness", "formats", "mesh_size", "splines")
+EXPORT_KEYS = ("iso", "smooth", "min_part", "thickness", "formats", "mesh_size", "splines", "step_surfaces",
+               "smooth_timeout")
 
 
 def _export_options(spec):
-    """optimization.export: true or {iso, smooth, min_part, thickness, formats, mesh_size, splines}."""
+    """optimization.export: true or {iso, smooth, min_part, thickness, formats, mesh_size, splines,
+    step_surfaces, smooth_timeout}."""
     from .export import ExportOptions
     if spec is True:
         return ExportOptions()

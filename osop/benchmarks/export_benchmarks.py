@@ -79,8 +79,9 @@ def _case(dim: int, n: int, outdir: str, check_step: bool):
     out["stl_closed"], out["stl_oriented"] = chk["closed"], chk["oriented"]
     # closed STL volume against the exported volume (2D: the STL is meshed from the CAD solid)
     out["stl_volume_error"] = abs(abs(mesh_volume(V, F)) - res.volume) / res.volume
-    if check_step and dim == 3:   # read the faceted STEP solid back with OpenCASCADE
+    if check_step and dim == 3:   # read the STEP solid back with OpenCASCADE
         out["step_volume_error"] = abs(step_volume(res.files["step"]) - res.volume) / res.volume
+        out["step_info"] = res.step_info
     return out, prob, r, (V, F)
 
 
@@ -134,12 +135,14 @@ def export_reanalysis(level: str = "full", outdir=None):
     ok &= abs(o2["remesh_volume_fraction"] / o2["export_volume_fraction"] - 1) < 0.01   # STEP face re-meshed
     ok &= abs(o2["compliance_ratio"] - 1) < (0.05 if full else 0.10)
     if full:
-        ok &= o3["step_volume_error"] < 1e-6 and abs(o3["compliance_ratio"] - 1) < 0.10
+        # smooth STEP: B-spline faces fitted to the surface; faceted fallback: the same surface
+        ok &= o3["step_volume_error"] < (0.02 if o3["curves"] == "smooth" else 1e-6)
+        ok &= abs(o3["compliance_ratio"] - 1) < 0.10
     return {"metrics": {"2d": o2, "3d": o3}, "figures": [path] if path else [], "passed": bool(ok),
             "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; "
                          "files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) "
-                         "within 1% of the exported area / volume, 3D faceted STEP solid volume exact "
-                         "(< 1e-6, full run); re-analysed "
+                         "within 1% of the exported area / volume, 3D STEP solid volume within 2% (smooth "
+                         "B-spline faces; faceted fallback: < 1e-6) (full run); re-analysed "
                          "compliance "
                          "within 5% of the design in 2D (quick 10%) and within 10% in 3D (full run; the "
                          "quick 3D mesh is too coarse, see the documentation)"}

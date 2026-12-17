@@ -53,7 +53,7 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 | AMR | `amr_topology_bracket` | uniform fine-mesh SIMP | compliance within 3%, < 80% of the DOF, volume kept | PASS |
 | AMR | `amr_topology_frequency` | uniform fine-mesh frequency OC | ω1 ≥ 98% of the uniform design with < 80% of its DOF | PASS |
 | AMR | `amr_topology_stress` | uniform fine-mesh IPOPT with stress constraint | both feasible (vM ≤ 60 with 5% tolerance); compliance within 5% with < 85% of the DOF | PASS |
-| CAD | `cad_export_reanalysis` | SIMP cantilever designs (2D quad4, 3D hex8) exported to STEP/STL, re-meshed from the files and re-analysed | STL closed and oriented; exported volume within 1%; 2D STEP face and STL within 1% of the exported area/volume; 3D faceted STEP volume exact; re-analysed compliance within 5% (2D) and 10% (3D) | PASS |
+| CAD | `cad_export_reanalysis` | SIMP cantilever designs (2D quad4, 3D hex8) exported to STEP/STL, re-meshed from the files and re-analysed | STL closed and oriented; exported volume within 1%; 2D STEP face and STL within 1% of the exported area/volume; 3D STEP volume within 2% (smooth; faceted exact); re-analysed compliance within 5% (2D) and 10% (3D) | PASS |
 
 ![MBB](benchmarks/mbb_simp.png)
 ![BESO and Heaviside projection](benchmarks/mbb_beso_heaviside.png)

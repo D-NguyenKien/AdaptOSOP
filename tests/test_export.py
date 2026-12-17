@@ -72,6 +72,10 @@ def test_surface_3d_watertight_and_volume(kind, tmp_path):
     assert abs(mesh_volume(V, F) / _region_measure(P, vals, simp, 0.5) - 1) < 2e-3
     r = export_design(m, x, str(tmp_path / "shell"), ExportOptions())
     assert r.watertight and abs(r.volume_fraction / r.design_volume_fraction - 1) < 0.02
+    # smooth STEP: one solid with an inner void, B-spline faces close to the triangle surface
+    assert r.curves == "smooth", r.step_info
+    assert r.step_info["n_parts"] == 1 and r.step_info["deviation_max"] < 1.5
+    assert abs(step_volume(r.files["step"]) / r.volume - 1) < 0.02
     Vs, Fs = read_stl(r.files["stl"])
     assert surface_check(Fs)["closed"] and abs(mesh_volume(Vs, Fs) / r.volume - 1) < 1e-5
 
@@ -140,4 +144,37 @@ def test_export_options_validation():
     with pytest.raises(ValueError):
         ExportOptions(formats=("obj",))
     with pytest.raises(ValueError):
+        ExportOptions(step_surfaces="nurbs")
+    with pytest.raises(ValueError):
         export_design(M.structured_quad(4, 4, 1, 1), np.full(16, 1e-3), "/tmp/never", ExportOptions(iso=0.5))
+
+
+def test_smooth_step_falls_back_to_faceted(tmp_path):
+    m = M.structured_hex(10, 10, 10, 1.0, 1.0, 1.0)
+    x = ring_density(m)
+    r = export_design(m, x, str(tmp_path / "f"), ExportOptions(step_surfaces="faceted", formats=("step",)))
+    assert r.curves == "faceted" and not r.step_info
+    r = export_design(m, x, str(tmp_path / "t"), ExportOptions(smooth_timeout=0.01, formats=("step",)))
+    assert r.curves == "faceted" and "fallback" in r.step_info     # no time to build it: faceted STEP
+    assert abs(step_volume(r.files["step"]) / r.volume - 1) < 1e-6
+
+
+def test_smooth_step_parts_and_voids(tmp_path):
+    """Two separate solids, one with a cavity: three closed surfaces grouped into two parts."""
+    from osop.export_smooth import segment, solid_parts
+    m = M.structured_hex(16, 8, 8, 2.0, 1.0, 1.0)
+    c = m.centroids()
+    d = np.linalg.norm(c - [0.5, 0.5, 0.5], axis=1)
+    x = np.where(((d < 0.4) & (d > 0.2)) | (np.linalg.norm(c - [1.5, 0.5, 0.5], axis=1) < 0.35), 1.0, 1e-3)
+    V, F, info = design_surface(m, x, ExportOptions(smooth=5, min_part=0))
+    from osop.export import _components
+    comp = _components(F, len(V))[F[:, 0]]
+    parts = solid_parts(V, F, comp)
+    assert len(parts) == 2 and sorted(len(v) for _, v in parts) == [0, 1]
+    labels = segment(V, F, boundary=info["on_boundary"])
+    for p in range(labels.max() + 1):              # every patch is a disk inside one surface
+        assert len(np.unique(comp[labels == p])) == 1
+    from osop.export_smooth import smooth_step_isolated
+    s = smooth_step_isolated(str(tmp_path / "parts.step"), V, F, boundary=info["on_boundary"], timeout=120)
+    assert s["n_parts"] == 2 and s["volume_error"] < 0.02
+    assert abs(step_volume(str(tmp_path / "parts.step")) / mesh_volume(V, F) - 1) < 0.02

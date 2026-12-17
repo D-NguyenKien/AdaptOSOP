@@ -1,11 +1,11 @@
 # OSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.15.0 – Open Structural Optimization Platform
+**Software:** OSOP 0.16.0 – Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.15.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what OSOP 0.16.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -17,10 +17,10 @@ This report describes what OSOP 0.15.0 implements and how it was verified. All f
 | Finite element analysis | Linear static elasticity: bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8, hex20, plane frames (beam2); modal and linear buckling analysis; heat conduction, thermal stress, dynamics, hyperelasticity, J2 plasticity; SuperLU, PARDISO, pyamg and PETSc solvers, parallel PETSc/MPI assembly and solve | 15 benchmarks against analytical solutions and CalculiX |
 | Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of OSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients | 15 benchmarks with literature, closed-form or comparative references |
 | Adaptive mesh refinement | ZZ error estimator (SPR for quadratic elements), adaptive FEM with linear or quadratic elements, adaptive topology optimization in 2D and 3D (compliance, frequency, MMA or IPOPT with stress constraints) | 6 benchmarks against uniform refinement |
-| Design export | STEP (2D extruded solid with B-spline edges, 3D faceted solid) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 12 tests |
+| Design export | STEP (2D extruded solid with B-spline edges, 3D solid with smooth B-spline faces or faceted) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 14 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 32 example projects; workflow and MCP tests |
 
-**Test suite:** 257 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 259 tests pass (`pytest -q`, with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed; tests that need a missing optional package are skipped). **Benchmark Hub:** 39/39 benchmarks pass (about 51 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -479,7 +479,7 @@ In both cases the adaptive run reaches an equal or better objective with fewer D
 - the threshold \(s\) keeps the volume of the density design; the region measure is computed exactly per simplex;
 - constrained Taubin smoothing (points stay on their mesh edges, so the surface cannot intersect itself), followed by a common shift of the points along their edges that restores the volume; small disconnected pieces are removed;
 - 2D: B-spline iso-lines and straight boundary segments become OpenCASCADE faces with holes, written as a planar STEP face and as a STEP solid extruded to the thickness, and meshed to a binary STL;
-- 3D: closed, outward-oriented binary STL and an AP214 faceted B-rep STEP file;
+- 3D: closed, outward-oriented binary STL and an AP214 STEP solid with smooth faces (`osop.export_smooth`, 0.16.0): the triangle surface is cut into disk-shaped patches about 8 edge lengths across (sharp edges above 40° always separate patches; farthest-point seeds, geodesic assignment, splitting of non-disk patches), patch boundaries become interpolating B-splines, each patch an OpenCASCADE filling surface (or a plane), and the faces of each closed surface are sewn into a shell (cavities and separate parts included). The solid volume (within 3%), the vertex-to-face distance (within 1.5 edge lengths) and the re-imported file are checked; the construction runs in a child process with a time limit and falls back to a faceted B-rep STEP file. L-bracket (`lbracket3d_adaptive`): 161 faces (107 B-spline, 54 planar) for 14 942 triangles, volume 0.2%, distance max 0.62 / mean 0.04 edge lengths, 5 s;
 - `stl_file` geometry: a closed STL (with cavities) is filled with tetrahedra, so that exported designs can be analysed again.
 
 The benchmark optimizes SIMP cantilevers (load window at the tip, rmin = 3 elements, V = 0.3), exports them, meshes the files again and re-analyses them with the same supports and load:
@@ -487,7 +487,7 @@ The benchmark optimizes SIMP cantilevers (load window at the tip, rmin = 3 eleme
 | Case | Exported volume / design | Files read back | Re-analysis / design compliance |
 |---|---|---|---|
 | 2D, 80 × 40 quad4 → STEP face, tri6 (9 679 elements) | **1.000** | re-meshed face area +0.1%, STL volume 0.3% | **0.982** |
-| 3D, 32 × 8 × 8 hex8 → STL (13 184 triangles), tet10 (33 384 elements) | **0.999** | faceted STEP volume exact (< 1e-9) | **0.945** (0.964 against the thresholded design on hex20) |
+| 3D, 32 × 8 × 8 hex8 → STL (13 184 triangles), tet10 (33 384 elements) | **0.999** | smooth STEP (156 faces) volume 0.45%, distance max 0.63 edge lengths; faceted STEP exact (< 1e-9) | **0.946** (0.964 against the thresholded design on hex20) |
 
 The exported shapes are slightly stiffer than the density designs, which still contain penalized intermediate densities. Two limits were found in the studies: members must be about three elements thick (on 24 × 6 × 6 hex8 with thinner members the exported design was 54% more compliant), and with rmin ≤ 2 elements SIMP can join diagonal members at a single node, which the exported shape cuts apart (40 × 20 cantilever: 13 times more compliant). OpenCASCADE's own mass properties of B-spline bounded faces are approximate by several percent, so the 2D files are checked by meshing.
 

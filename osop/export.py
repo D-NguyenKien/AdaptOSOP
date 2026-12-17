@@ -14,8 +14,10 @@ The element densities are averaged to the mesh vertices and the solid region rho
   centres, so that neighbouring elements cut shared faces identically). The iso-surface is
   closed by the clipped boundary faces of the design domain, which gives a watertight,
   consistently oriented triangle surface. It is smoothed (Taubin, domain-boundary vertices
-  fixed) and written as binary STL; the STEP file is a faceted solid (one planar face per
-  triangle).
+  fixed) and written as binary STL. The STEP file is a solid with smooth B-spline faces
+  (:mod:`osop.export_smooth`: the surface is cut into patches, each fitted by a filling
+  surface, and the faces are sewn); if that fails a check, or with
+  ``step_surfaces="faceted"``, it is a faceted solid (one planar face per triangle).
 
 Disconnected pieces smaller than ``min_part`` of the total area / volume are removed.
 """
@@ -43,12 +45,16 @@ class ExportOptions:
     formats: tuple = ("step", "stl")
     mesh_size: float | None = None   # 2D: element size of the STL triangulation (default: from the mesh)
     splines: bool = True        # 2D: iso-line parts as B-splines (else polylines)
+    step_surfaces: str = "smooth"   # 3D STEP: "smooth" (B-spline faces, faceted if that fails) or "faceted"
+    smooth_timeout: float = 300.0   # 3D: time limit (s) of the smooth STEP construction
 
     def __post_init__(self):
         self.formats = tuple(self.formats)
         bad = set(self.formats) - {"step", "stl"}
         if bad:
             raise ValueError(f"unknown export formats {sorted(bad)}; use 'step' and/or 'stl'")
+        if self.step_surfaces not in ("smooth", "faceted"):
+            raise ValueError("step_surfaces must be 'smooth' or 'faceted'")
         if self.iso != "volume" and not (isinstance(self.iso, (int, float)) and 0 < self.iso < 1):
             raise ValueError("iso must be between 0 and 1, or 'volume'")
 
@@ -66,8 +72,9 @@ class ExportResult:
     n_holes: int = 0
     n_triangles: int = 0
     watertight: bool = True
-    curves: str = ""
+    curves: str = ""             # 2D: "splines" / "polylines"; 3D STEP faces: "smooth" / "faceted"
     iso: float = 0.5             # threshold used
+    step_info: dict = field(default_factory=dict)   # 3D smooth STEP: patches, checks, or why it fell back
 
     def summary(self) -> dict:
         return {k: v for k, v in self.__dict__.items()}
@@ -494,7 +501,7 @@ def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None,
     movable = is_edge & np.array([len(n) > 0 for n in nbrs])
     ends = np.array(vs.ends)
     V = _offset(_taubin(V, nbrs, movable, opts.smooth, ends, P), movable, ends, P, vals, iso, offset)
-    V, F, info = _remove_small_parts(V, F, opts.min_part)
+    V, F, info = _remove_small_parts(V, F, opts.min_part, onb)
     info["iso"] = iso
     return V, F, info
 
@@ -577,7 +584,7 @@ def _components(F, nv):
     return connected_components(A, directed=False)[1]
 
 
-def _remove_small_parts(V, F, min_part):
+def _remove_small_parts(V, F, min_part, onb=None):
     lab = _components(F, len(V))[F[:, 0]]
     vols = {c: mesh_volume(V, F[lab == c]) for c in np.unique(lab)}
     total = sum(v for v in vols.values() if v > 0)
@@ -589,8 +596,10 @@ def _remove_small_parts(V, F, min_part):
     used = np.unique(F)
     remap = -np.ones(len(V), int)
     remap[used] = np.arange(len(used))
-    return V[used], remap[F], {"n_parts": len(big), "n_removed": removed,
-                               "n_holes": len(keep_c) - len(big)}
+    info = {"n_parts": len(big), "n_removed": removed, "n_holes": len(keep_c) - len(big)}
+    if onb is not None:
+        info["on_boundary"] = np.asarray(onb, bool)[used]    # vertices in the design-domain boundary
+    return V[used], remap[F], info
 
 
 def write_stl(path: str, V: np.ndarray, F: np.ndarray, name: str = "osop design") -> str:
@@ -782,7 +791,17 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
         if "stl" in opts.formats:
             res.files["stl"] = write_stl(base + ".stl", V, F)
         if "step" in opts.formats:
-            res.files["step"] = write_faceted_step(base + ".step", V, F)
+            res.files["step"] = base + ".step"
+            if opts.step_surfaces == "smooth":
+                from .export_smooth import smooth_step_isolated
+                try:
+                    res.step_info = smooth_step_isolated(res.files["step"], V, F, boundary=info.get("on_boundary"),
+                                                         timeout=opts.smooth_timeout)
+                    res.curves = "smooth"
+                except RuntimeError as e:
+                    res.step_info = {"fallback": f"faceted STEP written: {e}"}
+            if res.curves == "faceted":
+                write_faceted_step(res.files["step"], V, F)
         return res
     T = thickness if thickness is not None else (opts.thickness if opts.thickness is not None else 1.0)
     V, rings, flags, keep, info = _volume_matched(lambda o, d: design_contours(mesh, x, o, d),
