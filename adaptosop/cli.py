@@ -216,6 +216,16 @@ def _run_distributed(argv) -> int:
     return 0
 
 
+def cmd_examples(a):
+    from .examples import copy_examples, examples_dir
+    if not a.dest:
+        print(examples_dir())
+        return
+    done = copy_examples(a.dest)
+    print(f"{len(done)} files copied to {os.path.abspath(a.dest)}; run one with, e.g.:\n"
+          f"  adaptosop run {os.path.join(a.dest, 'bracket_topology_adaptive.json')}")
+
+
 def main(argv=None):
     np.set_printoptions(precision=4, suppress=True)
     from .fem import mpi_solver
@@ -282,6 +292,9 @@ def main(argv=None):
     mc.set_defaults(fn=cmd_mcp)
     ab = sub.add_parser("about", help="author and copyright notice")
     ab.set_defaults(fn=lambda _a: print(about()))
+    ex = sub.add_parser("examples", help="copy the example projects into a folder (or show where they are)")
+    ex.add_argument("dest", nargs="?", help="target folder; without it, print the folder of the examples")
+    ex.set_defaults(fn=cmd_examples)
     fc = sub.add_parser("freecad", help="install the AdaptOSOP workbench for FreeCAD")
     fc.add_argument("action", choices=["install", "path"])
     fc.add_argument("--mod-dir", help="FreeCAD Mod folder (default: the user Mod folders of FreeCAD)")

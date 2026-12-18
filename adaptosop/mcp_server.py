@@ -49,7 +49,11 @@ mesh, GCMMA, coarser mesh) when they fail; read `warnings`, `attempts` and `diag
 
 # the OSOP_* names of the variables (before 0.22.0) are still read
 MAX_DOFS = int(os.environ.get("ADAPTOSOP_MCP_MAX_DOFS") or os.environ.get("OSOP_MCP_MAX_DOFS") or "300000")
-EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+try:
+    from .examples import examples_dir as _examples_dir
+    EXAMPLES_DIR = _examples_dir()
+except FileNotFoundError:          # pragma: no cover
+    EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
 
 server = _Server(name="adaptosop", instructions=INSTRUCTIONS)
 

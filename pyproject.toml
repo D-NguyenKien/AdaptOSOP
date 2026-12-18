@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,8 @@ version = "0.22.0"
 description = "AdaptOSOP - Adaptive Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   {name = "D. Nguyen Kien", email = "d.nguyenkien@haui.edu.vn"},
   {name = "D. Nguyen Kien", email = "nkdung@hotmail.com"},
@@ -17,15 +18,29 @@ maintainers = [{name = "D. Nguyen Kien", email = "d.nguyenkien@haui.edu.vn"}]
 keywords = ["structural optimization", "topology optimization", "finite element method",
             "adaptive mesh refinement", "shape optimization", "sizing", "gmsh"]
 classifiers = [
-  "Programming Language :: Python :: 3",
+  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
+  "Intended Audience :: Education",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering",
-  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7", "gmsh>=4.11"]
 
+[project.urls]
+Homepage = "https://github.com/D-NguyenKien/AdaptOSOP"
+Documentation = "https://github.com/D-NguyenKien/AdaptOSOP/tree/main/docs"
+Changelog = "https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CHANGELOG.md"
+Issues = "https://github.com/D-NguyenKien/AdaptOSOP/issues"
+
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "build"]
 mcp = ["mcp>=1.2"]
 ipopt = ["cyipopt>=1.4"]   # needs the Ipopt library (e.g. apt install coinor-libipopt-dev)
 amg = ["pyamg>=5.0"]       # algebraic multigrid preconditioner for large models (MIT)

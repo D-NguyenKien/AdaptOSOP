@@ -10,6 +10,7 @@ After installation the `adaptosop` command is on your PATH. `adaptosop --help` l
 | `adaptosop cad SPEC -o part.step` | export a parametric geometry to STEP or BREP |
 | `adaptosop export RESULT_DIR [-f step stl] [--iso V] [--smooth N] [--faceted] [-o BASE]` | export the topology design of a finished run to STEP / STL (see [Exporting designs](export.md)) |
 | `adaptosop freecad install [--mod-dir DIR] [--copy]` / `adaptosop freecad path` | install the FreeCAD workbench (see [FreeCAD workbench](freecad.md)) |
+| `adaptosop examples [DIR]` | copy the example projects (and their CAD files) into `DIR`; without `DIR`, print the folder of the examples. An installation from PyPI carries them in the package |
 | `adaptosop bench list` | list the verification benchmarks |
 | `adaptosop bench run [NAMES…] [--quick] [-o DIR]` | run benchmarks and write the JSON and figures |
 | `adaptosop mcp` | start the MCP server for AI agents (see [AI agents](../ai-agents-mcp.md)) |
