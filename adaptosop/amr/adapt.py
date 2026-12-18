@@ -77,9 +77,11 @@ def locate_points(mesh: Mesh, pts: np.ndarray, k: int = 12):
     """Find, for each point, the containing simplex of `mesh` (corner nodes; triangles or
     tetrahedra) and its barycentric coordinates.
 
-    Candidates are the k elements with the nearest centroids; points outside the discretised
-    domain (e.g. near curved boundaries) get the best candidate with barycentric coordinates
-    clipped to the element. Returns (element index (n,), barycentric (n, dim+1)).
+    Candidates are the k elements with the nearest centroids; a point that lies in none of them
+    (possible next to slender elements) is searched again among 4k, 16k, ... candidates.
+    Points outside the discretised domain (e.g. near curved boundaries) get the best candidate
+    with barycentric coordinates clipped to the element. Returns (element index (n,),
+    barycentric (n, dim+1)).
     """
     lin = mesh.linear()
     if lin.etype not in ("tri3", "tet4"):
@@ -87,15 +89,31 @@ def locate_points(mesh: Mesh, pts: np.ndarray, k: int = 12):
     X = mesh.nodes[lin.elements]                                   # (ne, d+1, d)
     T = np.transpose(X[:, 1:] - X[:, [0]], (0, 2, 1))              # columns X_i - X_0
     Tinv = np.linalg.inv(T)
-    k = min(k, mesh.n_elements)
-    _, cand = cKDTree(lin.centroids()).query(pts, k=k)
-    cand = cand.reshape(len(pts), k)
-    lam = np.einsum("pkij,pkj->pki", Tinv[cand], pts[:, None, :] - X[cand, 0])
-    bary = np.concatenate([1 - lam.sum(axis=2, keepdims=True), lam], axis=2)  # (n, k, d+1)
-    best = np.argmax(bary.min(axis=2), axis=1)
-    rows = np.arange(len(pts))
-    b = np.clip(bary[rows, best], 0.0, None)
-    return cand[rows, best], b / b.sum(axis=1, keepdims=True)
+    tree = cKDTree(lin.centroids())
+    pts = np.asarray(pts, float)
+    el = np.zeros(len(pts), int)
+    bmin = np.full(len(pts), -np.inf)
+    bb = np.zeros((len(pts), X.shape[1]))
+    todo = np.arange(len(pts))
+    kk = min(k, mesh.n_elements)
+    while True:
+        p = pts[todo]
+        _, cand = tree.query(p, k=kk)
+        cand = cand.reshape(len(p), kk)
+        lam = np.einsum("pkij,pkj->pki", Tinv[cand], p[:, None, :] - X[cand, 0])
+        bary = np.concatenate([1 - lam.sum(axis=2, keepdims=True), lam], axis=2)  # (n, k, d+1)
+        best = np.argmax(bary.min(axis=2), axis=1)
+        rows = np.arange(len(p))
+        m = bary[rows, best].min(axis=1)
+        better = m > bmin[todo]
+        sel = todo[better]
+        el[sel], bmin[sel], bb[sel] = cand[rows, best][better], m[better], bary[rows, best][better]
+        todo = todo[bmin[todo] < -1e-10]                           # not inside any candidate
+        if len(todo) == 0 or kk == mesh.n_elements:
+            break
+        kk = min(4 * kk, mesh.n_elements)
+    b = np.clip(bb, 0.0, None)
+    return el, b / b.sum(axis=1, keepdims=True)
 
 
 def transfer_element_field(old: Mesh, values: np.ndarray, new: Mesh) -> np.ndarray:

@@ -24,6 +24,7 @@ The method used by the optimizers is set for a block of code with :func:`configu
 from __future__ import annotations
 
 import contextlib
+import functools
 import time
 
 import numpy as np
@@ -46,7 +47,10 @@ PARDISO_MIN_LOOP_3D = 1_500     # 3D fills more: PARDISO's numerical refactoriza
 _DEFAULT = {"method": "auto", "rtol": 1e-8, "pc": "gamg"}
 
 
+@functools.lru_cache(maxsize=None)
 def pardiso_available() -> bool:
+    # cached: a failed import is not cached by Python, and pypardiso searches for MKL with
+    # ldconfig on every attempt (seconds per solve where MKL is missing)
     try:
         import pypardiso  # noqa: F401
         return True
