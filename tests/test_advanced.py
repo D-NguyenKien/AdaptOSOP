@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Modal analysis, plane frames, multiple load cases, stress-based and frequency topology
 optimization, adjoint shape gradients and the project-file integration of these features."""
 import json
@@ -7,18 +7,18 @@ import os
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.benchmarks import load_all
-from osop.fem.frame import Frame, Section, frame_loads, frame_supports, solve_frame
-from osop.fem.modal import element_mass, modal_analysis
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad
-from osop.opt.frame_sizing import FrameModel, FrameSizingProblem, solve_frame_sizing, stepped_cantilever
-from osop.opt.frequency import FrequencyOptions, eigenvalue_and_gradient, run_frequency
-from osop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape
-from osop.opt.beso import BESOOptions, run_beso
-from osop.opt.stress import StressOptions, run_stress_beso, stress_pnorm_and_gradient
-from osop.opt.topology import LoadStates, SIMPOptions, TopologyProblem, compliance_and_gradient
-from osop.workflow import run_project, validate_project
+from adaptosop import mesh as M
+from adaptosop.benchmarks import load_all
+from adaptosop.fem.frame import Frame, Section, frame_loads, frame_supports, solve_frame
+from adaptosop.fem.modal import element_mass, modal_analysis
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad
+from adaptosop.opt.frame_sizing import FrameModel, FrameSizingProblem, solve_frame_sizing, stepped_cantilever
+from adaptosop.opt.frequency import FrequencyOptions, eigenvalue_and_gradient, run_frequency
+from adaptosop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape
+from adaptosop.opt.beso import BESOOptions, run_beso
+from adaptosop.opt.stress import StressOptions, run_stress_beso, stress_pnorm_and_gradient
+from adaptosop.opt.topology import LoadStates, SIMPOptions, TopologyProblem, compliance_and_gradient
+from adaptosop.workflow import run_project, validate_project
 
 REG = load_all()
 EXAMPLES = os.path.join(os.path.dirname(__file__), "..", "examples")
@@ -187,7 +187,7 @@ def test_frequency_optimization_raises_omega():
 
 # --------------------------------------------------------------------------- adjoint shape
 def test_shape_adjoint_matches_fd():
-    from osop.benchmarks.opt_benchmarks import biaxial_hole_loadcase
+    from adaptosop.benchmarks.opt_benchmarks import biaxial_hole_loadcase
     m = M.generate({"type": "plate_with_hole", "W": 10, "H": 10, "R": 1}, h=1.5,
                    refine=[{"near": "hole", "size": 0.1, "dist": 3.0}])
     ra = solve_hole_shape(HoleShapeProblem(m, Material(1.0, 0.3), biaxial_hole_loadcase(), n_ctrl=4), maxiter=5)

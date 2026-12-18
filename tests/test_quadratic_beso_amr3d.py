@@ -1,17 +1,17 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Quadratic elements (tri6, tet10), Heaviside projection, BESO, and 3D adaptive refinement."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.amr.adapt import AdaptiveTopologyOptions, adaptive_topology, locate_points, transfer_element_field
-from osop.amr.estimator import zz_estimator
-from osop.fem import solve
-from osop.fem.elements import quadrature, reference_nodes, reference_shape
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad, TractionLoad
-from osop.opt.beso import BESOOptions, run_beso
-from osop.opt.topology import SIMPOptions, TopologyProblem, heaviside
-from osop.workflow import validate_project
+from adaptosop import mesh as M
+from adaptosop.amr.adapt import AdaptiveTopologyOptions, adaptive_topology, locate_points, transfer_element_field
+from adaptosop.amr.estimator import zz_estimator
+from adaptosop.fem import solve
+from adaptosop.fem.elements import quadrature, reference_nodes, reference_shape
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad, TractionLoad
+from adaptosop.opt.beso import BESOOptions, run_beso
+from adaptosop.opt.topology import SIMPOptions, TopologyProblem, heaviside
+from adaptosop.workflow import validate_project
 
 
 @pytest.mark.parametrize("etype", ["tri3", "tri6", "quad4", "tet4", "tet10"])

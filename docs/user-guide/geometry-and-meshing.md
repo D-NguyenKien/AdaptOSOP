@@ -1,6 +1,6 @@
 # Geometry and meshing
 
-OSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gmsh. Every geometry has **named boundaries** (node and facet sets) and **named regions** (element sets). Boundary conditions, loads, refinement and passive regions refer to these names.
+AdaptOSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gmsh. Every geometry has **named boundaries** (node and facet sets) and **named regions** (element sets). Boundary conditions, loads, refinement and passive regions refer to these names.
 
 ## Built-in geometries
 
@@ -73,9 +73,9 @@ Node ordering follows VTK and CalculiX (CPS6, CPS8, C3D8, C3D10, C3D20), so `res
 
 ### Hexahedral meshes
 
-For general 3D geometry, Gmsh builds an all-hexahedral mesh by splitting every tetrahedron into four hexahedra; OSOP enlarges the internal tetrahedron size so that the hexahedron edges are about `h`. These hexahedra are valid but less regular than a structured grid. For prismatic domains, `osop.mesh.structured_hex(nx, ny, nz, L, H, W)` gives a structured hex8 grid with node and facet sets `left/right` (x), `bottom/top` (y) and `back/front` (z).
+For general 3D geometry, Gmsh builds an all-hexahedral mesh by splitting every tetrahedron into four hexahedra; AdaptOSOP enlarges the internal tetrahedron size so that the hexahedron edges are about `h`. These hexahedra are valid but less regular than a structured grid. For prismatic domains, `adaptosop.mesh.structured_hex(nx, ny, nz, L, H, W)` gives a structured hex8 grid with node and facet sets `left/right` (x), `bottom/top` (y) and `back/front` (z).
 
-`osop.mesh.quadratic(mesh, serendipity=True)` converts a linear mesh with straight edges into a quadratic one: tri3 → tri6, tet4 → tet10, quad4 → quad8 (or quad9 with `serendipity=False`) and hex8 → hex20. Facet and node sets receive their mid-nodes.
+`adaptosop.mesh.quadratic(mesh, serendipity=True)` converts a linear mesh with straight edges into a quadratic one: tri3 → tri6, tet4 → tet10, quad4 → quad8 (or quad9 with `serendipity=False`) and hex8 → hex20. Facet and node sets receive their mid-nodes.
 
 Adaptive refinement uses triangle or tetrahedron meshes.
 
@@ -86,14 +86,14 @@ Adaptive refinement uses triangle or tetrahedron meshes.
          "refine": [{"near": "hole", "size": 0.5, "dist": 10, "dist_min": 1}]}
 ```
 
-From Python, `osop.mesh.generate(spec, h, quad=..., refine=..., size_field=(background_mesh, node_sizes))` accepts a size field given at the nodes of an existing mesh. The adaptive loops use this.
+From Python, `adaptosop.mesh.generate(spec, h, quad=..., refine=..., size_field=(background_mesh, node_sizes))` accepts a size field given at the nodes of an existing mesh. The adaptive loops use this.
 
 ## Command line
 
 ```bash
-osop mesh '{"type": "plate_with_hole", "W": 10, "H": 10, "R": 1}' -s 0.5 -o plate.png  # picture
-osop mesh '{"type": "box", "L": 100, "W": 10, "H": 10}' -s 2 -o box.vtu          # VTU for ParaView
-osop cad '{"type": "bracket3d", "T": 10}' -o bracket.step                          # STEP export
+adaptosop mesh '{"type": "plate_with_hole", "W": 10, "H": 10, "R": 1}' -s 0.5 -o plate.png  # picture
+adaptosop mesh '{"type": "box", "L": 100, "W": 10, "H": 10}' -s 2 -o box.vtu          # VTU for ParaView
+adaptosop cad '{"type": "bracket3d", "T": 10}' -o bracket.step                          # STEP export
 ```
 
 ![2D mesh](../figures/cad_mesh_2d.png)

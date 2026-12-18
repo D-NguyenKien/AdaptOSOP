@@ -1,14 +1,14 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Eigenvalue solves that reuse the factorization of a LinearSolver and start from the previous
 modes give the same eigenpairs as the stand-alone solves."""
 import numpy as np
 
-from osop import mesh as M
-from osop.fem.buckling import GeometricStiffness, buckling_eigen
-from osop.fem.linsolve import LinearSolver, pardiso_available
-from osop.fem.modal import MassAssembler, solve_eigen
-from osop.fem.solver import Assembler
-from osop.model import Material
+from adaptosop import mesh as M
+from adaptosop.fem.buckling import GeometricStiffness, buckling_eigen
+from adaptosop.fem.linsolve import LinearSolver, pardiso_available
+from adaptosop.fem.modal import MassAssembler, solve_eigen
+from adaptosop.fem.solver import Assembler
+from adaptosop.model import Material
 
 
 def _column(h=2.5):

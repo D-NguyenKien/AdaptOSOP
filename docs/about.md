@@ -1,6 +1,6 @@
 # About
 
-**OSOP – Open Structural Optimization Platform**, version 0.17.0.
+**AdaptOSOP – Adaptive Open Structural Optimization Platform**, version 0.22.0.
 
 | | |
 |---|---|
@@ -13,23 +13,23 @@
 
 ## License
 
-OSOP is released under the MIT License: you may use, copy, modify and distribute it, provided that the copyright notice and the license text are kept. See the `LICENSE` file in the repository.
+AdaptOSOP is released under the MIT License: you may use, copy, modify and distribute it, provided that the copyright notice and the license text are kept. See the `LICENSE` file in the repository.
 
 ## How to cite
 
-If you use OSOP in research, please cite it. The citation metadata is in `CITATION.cff`, and GitHub shows it under **"Cite this repository"**.
+If you use AdaptOSOP in research, please cite it. The citation metadata is in `CITATION.cff`, and GitHub shows it under **"Cite this repository"**.
 
 ```bibtex
-@software{NguyenKien_OSOP_2026,
+@software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
-  title   = {{OSOP - Open Structural Optimization Platform}},
-  version = {0.17.0},
+  title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
+  version = {0.22.0},
   year    = {2026},
-  url     = {https://github.com/D-NguyenKien/OSOP},
+  url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}
 }
 ```
 
 ## Third-party software
 
-OSOP builds on NumPy, SciPy, Matplotlib and Gmsh. Gmsh is distributed under the GNU GPL, with an exception for linking. Optional components are CalculiX (cross-check), the MCP Python SDK (AI-agent server) and MkDocs Material (this documentation). Each is used under its own license.
+AdaptOSOP builds on NumPy, SciPy, Matplotlib and Gmsh. Gmsh is distributed under the GNU GPL, with an exception for linking. Optional components are CalculiX (cross-check), the MCP Python SDK (AI-agent server) and MkDocs Material (this documentation). Each is used under its own license.

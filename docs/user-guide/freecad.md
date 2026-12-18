@@ -1,24 +1,24 @@
 # FreeCAD workbench
 
-The **OSOP workbench** runs topology optimization from FreeCAD. You pick the part, its supports and its loads in the 3D view, set the material and the problem in the property view, and press *Run*. OSOP meshes and optimizes the part in the background, and the optimized design comes back into the document as a solid with smooth faces.
+The **AdaptOSOP workbench** runs topology optimization from FreeCAD. You pick the part, its supports and its loads in the 3D view, set the material and the problem in the property view, and press *Run*. AdaptOSOP meshes and optimizes the part in the background, and the optimized design comes back into the document as a solid with smooth faces.
 
-![The OSOP workbench in FreeCAD](../figures/freecad_workbench.png)
+![The AdaptOSOP workbench in FreeCAD](../figures/freecad_workbench.png)
 
 ## Installation
 
-1. Install OSOP (in any Python environment, see [Installation](../installation.md)).
+1. Install AdaptOSOP (in any Python environment, see [Installation](../installation.md)).
 2. Install the workbench into FreeCAD:
 
     ```bash
-    osop freecad install
+    adaptosop freecad install
     ```
 
-    This links the workbench folder into FreeCAD's user `Mod` folders (`~/.local/share/FreeCAD/Mod` and the versioned `~/.local/share/FreeCAD/v*/Mod` on Linux, `%APPDATA%\FreeCAD\Mod` on Windows, `~/Library/Application Support/FreeCAD/Mod` on macOS). Use `--copy` to copy the files instead of a link, and `--mod-dir DIR` for another folder. `osop freecad path` prints where the workbench is.
+    This links the workbench folder into FreeCAD's user `Mod` folders (`~/.local/share/FreeCAD/Mod` and the versioned `~/.local/share/FreeCAD/v*/Mod` on Linux, `%APPDATA%\FreeCAD\Mod` on Windows, `~/Library/Application Support/FreeCAD/Mod` on macOS). Use `--copy` to copy the files instead of a link, and `--mod-dir DIR` for another folder. `adaptosop freecad path` prints where the workbench is.
 
-3. Restart FreeCAD and choose **OSOP** in the workbench list.
-4. If FreeCAD does not find the `osop` command (for example when OSOP is installed in a virtual environment), set it in **OSOP → Settings**, e.g. `/home/me/venv/bin/osop` or `python3 -m osop`. The environment variable `OSOP_COMMAND` works too.
+3. Restart FreeCAD and choose **AdaptOSOP** in the workbench list.
+4. If FreeCAD does not find the `adaptosop` command (for example when AdaptOSOP is installed in a virtual environment), set it in **AdaptOSOP → Settings**, e.g. `/home/me/venv/bin/adaptosop` or `python3 -m adaptosop`. The environment variable `ADAPTOSOP_COMMAND` works too.
 
-FreeCAD 1.0 or later is needed. OSOP runs as a separate program with its own Python, so it does not need to be installed into FreeCAD's Python, and FreeCAD's Python version does not matter.
+FreeCAD 1.0 or later is needed. AdaptOSOP runs as a separate program with its own Python, so it does not need to be installed into FreeCAD's Python, and FreeCAD's Python version does not matter.
 
 ## Workflow
 
@@ -28,8 +28,8 @@ FreeCAD 1.0 or later is needed. OSOP runs as a separate program with its own Pyt
 | 2 | ![](../figures/freecad_icons/support.svg){ width=20 } **Support** | Select one or more faces (Ctrl+click), then press *Support*. All directions are held; untick `FixX`, `FixY` or `FixZ` for a sliding support. |
 | 3 | ![](../figures/freecad_icons/load.svg){ width=20 } **Load** | Select faces, press *Load*, and set `Force` (total force in N, spread over the faces by area) or `LoadType` = Pressure and `Pressure` (MPa, positive into the part). |
 | 4 | property view | Set the material (`YoungsModulus` in MPa, `PoissonRatio`), the `Problem`, `VolumeFraction` or `StressLimit`, and the `MeshSize`. |
-| 5 | ![](../figures/freecad_icons/check.svg){ width=20 } **Check study** | Lists what is missing, or writes the OSOP project file. |
-| 6 | ![](../figures/freecad_icons/run.svg){ width=20 } **Run** | Runs OSOP in the background. Its output appears in the report view (View → Panels → Report view); FreeCAD stays usable. At the end a summary is shown and the design is imported. |
+| 5 | ![](../figures/freecad_icons/check.svg){ width=20 } **Check study** | Lists what is missing, or writes the AdaptOSOP project file. |
+| 6 | ![](../figures/freecad_icons/run.svg){ width=20 } **Run** | Runs AdaptOSOP in the background. Its output appears in the report view (View → Panels → Report view); FreeCAD stays usable. At the end a summary is shown and the design is imported. |
 | 7 | ![](../figures/freecad_icons/design.svg){ width=20 } **Import design** | Imports the design of the last run again (e.g. after `ImportDesign` was switched off). |
 
 Supports are drawn as green outlines of their faces, loads as red outlines. Units are FreeCAD's: mm, N and MPa.
@@ -53,16 +53,16 @@ Supports are drawn as green outlines of their faces, loads as red outlines. Unit
 
 ## What is written
 
-The study folder (`WorkingDirectory`, by default `osop_<document>_<study>` next to the saved document) holds:
+The study folder (`WorkingDirectory`, by default `adaptosop_<document>_<study>` next to the saved document) holds:
 
 | File | Content |
 |---|---|
 | `part.step` | the solid, exported from FreeCAD |
-| `project.json` | the OSOP project; it can also be run without FreeCAD: `osop run project.json -o result` |
-| `osop.log` | the output of OSOP |
+| `project.json` | the AdaptOSOP project; it can also be run without FreeCAD: `adaptosop run project.json -o result` |
+| `adaptosop.log` | the output of AdaptOSOP |
 | `result/` | `results.json`, `results.vtu` (densities, stresses, for ParaView), `design.step` (smooth solid), `design.stl` |
 
-Faces are passed to OSOP as **one point on each face** (the `points` group selector, see [Geometry and meshing](geometry-and-meshing.md#named-groups-bounding-boxes-and-points)): OSOP picks the face of the STEP file that contains the point. This does not depend on how FreeCAD and OpenCASCADE number the faces, and it survives editing the part as long as the selected faces stay where they are. If a face moved, the run stops with *no boundary entity within … of the point*: select the faces again.
+Faces are passed to AdaptOSOP as **one point on each face** (the `points` group selector, see [Geometry and meshing](geometry-and-meshing.md#named-groups-bounding-boxes-and-points)): AdaptOSOP picks the face of the STEP file that contains the point. This does not depend on how FreeCAD and OpenCASCADE number the faces, and it survives editing the part as long as the selected faces stay where they are. If a face moved, the run stops with *no boundary entity within … of the point*: select the faces again.
 
 A total force is converted to a traction (force / area of the selected faces), so it is spread over the faces in proportion to their area.
 

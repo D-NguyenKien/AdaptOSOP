@@ -1,6 +1,6 @@
 {
   "name": "lbracket3d_mfem",
-  "description": "3D L-bracket on an unstructured tetrahedral mesh with the MFEM backend: rank 0 meshes the geometry (h 4), MFEM partitions it and refines it once in parallel. Run with: mpiexec -n 4 osop run examples/lbracket3d_mfem.json (needs PyMFEM: pip install mfem mfem-mpich).",
+  "description": "3D L-bracket on an unstructured tetrahedral mesh with the MFEM backend: rank 0 meshes the geometry (h 4), MFEM partitions it and refines it once in parallel. Run with: mpiexec -n 4 adaptosop run examples/lbracket3d_mfem.json (needs PyMFEM: pip install mfem mfem-mpich).",
   "geometry": {"type": "l_bracket_3d", "L": 100, "a": 40, "pad": 8, "T": 10},
   "mesh": {"h": 4.0},
   "material": {"E": 70000, "nu": 0.3},

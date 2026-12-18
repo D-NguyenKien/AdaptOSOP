@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Regenerate the CAD/mesh and FEM figures used in docs/TECHNICAL_REPORT.md.
 
     python examples/make_figures.py
@@ -9,9 +9,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from osop import mesh as M, viz
-from osop.fem import element_stress, nodal_average, solve, von_mises
-from osop.workflow import build_loadcase_fn, build_material, load_project
+from adaptosop import mesh as M, viz
+from adaptosop.fem import element_stress, nodal_average, solve, von_mises
+from adaptosop.workflow import build_loadcase_fn, build_material, load_project
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "figures")
 os.makedirs(OUT, exist_ok=True)
@@ -55,7 +55,7 @@ viz.save(fig, os.path.join(OUT, "cad_mesh_3d.png"))
 
 # --- FEM: stress result of the bracket project
 p = load_project(os.path.join(os.path.dirname(__file__), "bracket_fem.json"))
-from osop.workflow import build_mesh  # noqa: E402
+from adaptosop.workflow import build_mesh  # noqa: E402
 m = build_mesh(p)
 mat = build_material(p)
 r = solve(m, mat, build_loadcase_fn(p)(m))

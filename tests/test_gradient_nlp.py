@@ -1,13 +1,13 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""Gradient-based topology optimization with IPOPT / SLSQP (osop.opt.gradient)."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Gradient-based topology optimization with IPOPT / SLSQP (adaptosop.opt.gradient)."""
 import numpy as np
 import pytest
 
-from osop.benchmarks import load_all
-from osop.benchmarks.advanced_benchmarks import clamped_beam_problem, lbracket_problem
-from osop.benchmarks.opt_benchmarks import mbb_problem
-from osop.opt.gradient import NLPOptions, ipopt_available, nlp_gradient_check, run_nlp_topology
-from osop.workflow import validate_project
+from adaptosop.benchmarks import load_all
+from adaptosop.benchmarks.advanced_benchmarks import clamped_beam_problem, lbracket_problem
+from adaptosop.benchmarks.opt_benchmarks import mbb_problem
+from adaptosop.opt.gradient import NLPOptions, ipopt_available, nlp_gradient_check, run_nlp_topology
+from adaptosop.workflow import validate_project
 
 REG = load_all()
 needs_ipopt = pytest.mark.skipif(not ipopt_available(), reason="IPOPT (cyipopt) not installed")
@@ -69,7 +69,7 @@ def test_slsqp_small_problem():
 
 @needs_ipopt
 def test_ipopt_mbb_matches_oc():
-    from osop.opt.topology import SIMPOptions, run_simp
+    from adaptosop.opt.topology import SIMPOptions, run_simp
     prob = mbb_problem(30, 10)
     r = run_nlp_topology(prob, NLPOptions(constraints=[{"type": "volume", "limit": 0.5}], rmin=1.2))
     roc = run_simp(prob, SIMPOptions(volfrac=0.5, rmin=1.2, max_iter=300))

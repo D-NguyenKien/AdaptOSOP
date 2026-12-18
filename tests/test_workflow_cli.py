@@ -1,9 +1,9 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Integration: project file -> CLI -> result folder with provenance."""
 import json
 import os
 
-from osop.cli import main
+from adaptosop.cli import main
 
 
 def test_cli_run_fem(tmp_path):
@@ -11,7 +11,7 @@ def test_cli_run_fem(tmp_path):
     main(["run", "examples/bracket_fem.json", "-o", out, "-q"])
     res = json.load(open(os.path.join(out, "results.json")))
     assert res["results"]["max_von_mises"] > 0
-    assert res["provenance"]["osop_version"]
+    assert res["provenance"]["adaptosop_version"]
     assert os.path.exists(os.path.join(out, "results.vtu"))
 
 

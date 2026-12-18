@@ -1,13 +1,13 @@
 # FEM
 
-::: osop.fem.solver
+::: adaptosop.fem.solver
 
-::: osop.fem.post
+::: adaptosop.fem.post
 
-::: osop.fem.elements
+::: adaptosop.fem.elements
 
-::: osop.fem.modal
+::: adaptosop.fem.modal
 
-::: osop.fem.buckling
+::: adaptosop.fem.buckling
 
-::: osop.fem.frame
+::: adaptosop.fem.frame

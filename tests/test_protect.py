@@ -1,13 +1,13 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""Protected regions at loads and supports (optimization.protect, osop.opt.protect)."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Protected regions at loads and supports (optimization.protect, adaptosop.opt.protect)."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad
-from osop.opt.protect import ProtectOptions, anchor_nodes, protect_fn, protect_options, protected_elements
-from osop.opt.topology import TopologyProblem
-from osop.workflow import run_project, validate_project
+from adaptosop import mesh as M
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad
+from adaptosop.opt.protect import ProtectOptions, anchor_nodes, protect_fn, protect_options, protected_elements
+from adaptosop.opt.topology import TopologyProblem
+from adaptosop.workflow import run_project, validate_project
 
 
 def _lbracket(pad=1.0, h=5.0):

@@ -1,14 +1,14 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Quadrilateral and hexahedral elements: quad8, quad9, hex8, hex20."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.fem import solve
-from osop.fem.elements import quadrature, reference_nodes, reference_shape
-from osop.fem.modal import element_mass
-from osop.io import write_vtu
-from osop.model import DirichletBC, LoadCase, Material, Mesh, TractionLoad
+from adaptosop import mesh as M
+from adaptosop.fem import solve
+from adaptosop.fem.elements import quadrature, reference_nodes, reference_shape
+from adaptosop.fem.modal import element_mass
+from adaptosop.io import write_vtu
+from adaptosop.model import DirichletBC, LoadCase, Material, Mesh, TractionLoad
 
 TYPES = ["quad4", "quad8", "quad9", "hex8", "hex20"]
 
@@ -106,7 +106,7 @@ def test_gmsh_hexahedra(order, etype):
 
 def test_quadratic_quads_beat_quad4():
     """Cantilever, same number of DOF: quad8 is far more accurate than quad4 in bending."""
-    from osop.benchmarks.analytic import TimoshenkoCantilever
+    from adaptosop.benchmarks.analytic import TimoshenkoCantilever
     ex = TimoshenkoCantilever()
     mat = Material(E=ex.E, nu=ex.nu)
     errs = {}

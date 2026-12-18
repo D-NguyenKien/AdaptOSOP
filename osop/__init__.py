@@ -1,25 +1,41 @@
-# OSOP - Open Structural Optimization Platform
-# Copyright (c) 2026 D. Nguyen Kien. Released under the MIT License (see LICENSE).
-# School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam.
-"""OSOP - Open Structural Optimization Platform.
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Former name of AdaptOSOP (before 0.22.0), kept so that existing scripts keep working.
 
-CAD -> Mesh -> FEM -> Optimization -> Adaptive Mesh -> Results.
-"""
+``import osop`` and ``import osop.<module>`` give the modules of ``adaptosop`` (the same module
+objects, not copies) and warn once. Use ``import adaptosop`` in new code."""
+import importlib
+import importlib.abc
+import importlib.util
+import sys
+import warnings
 
-__version__ = "0.21.0"
-__author__ = "D. Nguyen Kien"
-__affiliation__ = ("School of Mechanical and Automotive Engineering, "
-                   "Hanoi University of Industry (HaUI), Hanoi, Vietnam")
-__email__ = "d.nguyenkien@haui.edu.vn, nkdung@hotmail.com"
-__copyright__ = "Copyright (c) 2026 D. Nguyen Kien"
-__license__ = "MIT"
+warnings.warn("the package 'osop' was renamed 'adaptosop' in 0.22.0; use 'import adaptosop' "
+              "('osop' will be removed in a later version)", FutureWarning, stacklevel=2)
 
 
-def about() -> str:
-    """Return the software, author and copyright notice."""
-    return (f"OSOP {__version__} - Open Structural Optimization Platform\n"
-            f"Author : {__author__}\n"
-            f"         {__affiliation__}\n"
-            f"Email  : {__email__.replace(', ', ' or ')}\n"
-            f"{__copyright__}. Released under the {__license__} License.\n"
-            "The copyright belongs to the author, who is currently working at HaUI.")
+class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    """Resolves ``osop.X`` to the module ``adaptosop.X``."""
+
+    def __init__(self):
+        self._specs = {}
+
+    def find_spec(self, name, path=None, target=None):
+        if name.startswith("osop.") and name != "osop.__main__":   # __main__: python -m osop
+            return importlib.util.spec_from_loader(name, self)
+        return None
+
+    def create_module(self, spec):
+        mod = importlib.import_module("adaptosop" + spec.name[len("osop"):])
+        self._specs[spec.name] = mod.__spec__
+        return mod
+
+    def exec_module(self, module):
+        # the import system set __spec__ to the alias spec: give the module its own back
+        module.__spec__ = self._specs.pop(module.__spec__.name, module.__spec__)
+
+
+if not any(isinstance(f, _Alias) for f in sys.meta_path):
+    sys.meta_path.insert(0, _Alias())
+
+from adaptosop import *  # noqa: E402,F401,F403
+from adaptosop import __version__, about  # noqa: E402,F401

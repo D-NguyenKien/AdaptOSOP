@@ -1,15 +1,15 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""MMA and GCMMA (osop.opt.mma): Svanberg's test problems, an NLopt cross-check and the
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""MMA and GCMMA (adaptosop.opt.mma): Svanberg's test problems, an NLopt cross-check and the
 topology integration (solver 'mma' / 'gcmma', IPOPT fallback)."""
 import numpy as np
 import pytest
 from scipy.optimize import minimize
 
-from osop.benchmarks.advanced_benchmarks import clamped_beam_problem, lbracket_problem
-from osop.benchmarks.opt_benchmarks import mbb_problem
-from osop.opt import gradient
-from osop.opt.gradient import NLPOptions, ipopt_available, run_nlp_topology
-from osop.opt.mma import MMA, mma_minimize, solve_subproblem
+from adaptosop.benchmarks.advanced_benchmarks import clamped_beam_problem, lbracket_problem
+from adaptosop.benchmarks.opt_benchmarks import mbb_problem
+from adaptosop.opt import gradient
+from adaptosop.opt.gradient import NLPOptions, ipopt_available, run_nlp_topology
+from adaptosop.opt.mma import MMA, mma_minimize, solve_subproblem
 
 CC = np.array([61.0, 37.0, 19.0, 7.0, 1.0])
 
@@ -124,7 +124,7 @@ def test_options():
 
 @pytest.mark.parametrize("solver", ["mma", "gcmma"])
 def test_mbb_matches_oc(solver):
-    from osop.opt.topology import SIMPOptions, run_simp
+    from adaptosop.opt.topology import SIMPOptions, run_simp
     prob = mbb_problem(30, 10)
     r = run_nlp_topology(prob, NLPOptions(constraints=[{"type": "volume", "limit": 0.5}], rmin=1.2, solver=solver))
     roc = run_simp(prob, SIMPOptions(volfrac=0.5, rmin=1.2, max_iter=300))
@@ -183,7 +183,7 @@ def _project(**opt):
 
 
 def test_mma_is_the_default_for_constrained_problems():
-    from osop.workflow import _topology_kind, validate_project
+    from adaptosop.workflow import _topology_kind, validate_project
     assert _topology_kind({"constraints": [{"type": "volume", "limit": 0.4}]})[1] == "mma"
     assert _topology_kind({"objective": "volume", "constraints": [{"type": "stress", "limit": 1}]})[1] == "mma"
     assert _topology_kind({"volfrac": 0.4})[1] == "simp"                  # one volume constraint: OC
@@ -194,7 +194,7 @@ def test_mma_is_the_default_for_constrained_problems():
 
 
 def test_mma_project_on_adaptive_mesh(tmp_path):
-    from osop.workflow import run_project
+    from adaptosop.workflow import run_project
     p = _project(constraints=[{"type": "volume", "limit": 0.4}], outer=2, inner_iter=20,
                  adaptive={"cycles": 2, "iters_per_cycle": 1, "h_min": 0.05})
     r = run_project(p, str(tmp_path / "a"), verbose=False)["results"]

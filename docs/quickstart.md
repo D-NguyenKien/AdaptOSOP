@@ -1,16 +1,16 @@
 # Quick start
 
-This page runs OSOP once from the command line and once from Python. It assumes OSOP is [installed](installation.md) and that you are in the repository folder.
+This page runs AdaptOSOP once from the command line and once from Python. It assumes AdaptOSOP is [installed](installation.md) and that you are in the repository folder.
 
 ## From the command line
 
 Run the example analysis of an automotive bracket:
 
 ```bash
-osop run examples/bracket_fem.json -o results/bracket
+adaptosop run examples/bracket_fem.json -o results/bracket
 ```
 
-OSOP meshes the bracket, fixes the two bolt holes, applies 1 kN downward on the load hole, solves, and writes:
+AdaptOSOP meshes the bracket, fixes the two bolt holes, applies 1 kN downward on the load hole, solves, and writes:
 
 ```
 results/bracket/
@@ -25,12 +25,12 @@ results/bracket/
 Now optimize the same bracket. This run uses topology optimization with adaptive mesh refinement and takes about 45 seconds:
 
 ```bash
-osop run examples/bracket_topology_adaptive.json -o results/bracket_topo
+adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_topo
 ```
 
 The optimized layout is in `results/bracket_topo/design.png`, and the adapted mesh is in `final_mesh.png`.
 
-Topology optimization uses an adaptive mesh **by default**; the run log shows `adaptive mesh: ON`. For a uniform mesh, add `"adaptive": false` to `optimization`, or run `osop run <project> --no-adaptive`.
+Topology optimization uses an adaptive mesh **by default**; the run log shows `adaptive mesh: ON`. For a uniform mesh, add `"adaptive": false` to `optimization`, or run `adaptosop run <project> --no-adaptive`.
 
 Other ready-made projects are in `examples/`:
 
@@ -48,9 +48,9 @@ Other ready-made projects are in `examples/`:
 
 ```python
 import numpy as np
-from osop import mesh
-from osop.model import Material, LoadCase, DirichletBC, NodalLoad
-from osop.fem import solve, element_stress, von_mises
+from adaptosop import mesh
+from adaptosop.model import Material, LoadCase, DirichletBC, NodalLoad
+from adaptosop.fem import solve, element_stress, von_mises
 
 m = mesh.generate({"type": "bracket"}, h=3.0)       # geometry + mesh
 mat = Material(E=70e3, nu=0.33, thickness=8.0)       # aluminium, MPa and mm

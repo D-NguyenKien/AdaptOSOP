@@ -1,11 +1,11 @@
 # Exporting designs (STEP, STL)
 
-A topology optimization result is a density per element. OSOP turns it into geometry that CAD systems and 3D printers read:
+A topology optimization result is a density per element. AdaptOSOP turns it into geometry that CAD systems and 3D printers read:
 
 | File | Content | Use |
 |---|---|---|
 | `design.step` | 2D: the design extruded to the thickness, as a solid with B-spline edges. 3D: a solid with smooth B-spline faces (or, on request or as fallback, a faceted solid, one planar face per triangle) | CAD (FreeCAD, other STEP readers), further design work |
-| `design_2d.step` | 2D only: the planar face of the design | 2D CAD, re-analysis in OSOP (`cad_file` geometry) |
+| `design_2d.step` | 2D only: the planar face of the design | 2D CAD, re-analysis in AdaptOSOP (`cad_file` geometry) |
 | `design.stl` | closed, consistently oriented triangle surface (binary) | 3D printing (slicers), re-meshing (`stl_file` geometry) |
 
 ## What the STEP file contains
@@ -21,7 +21,7 @@ A topology optimization result is a density per element. OSOP turns it into geom
 | In CAD | an ordinary solid: holes, fillets, cuts and dimensions can be added | opens, measures and meshes; feature-based editing needs re-modelling | an ordinary solid of a few hundred faces: cuts, holes, shells and Boolean operations work; the faces follow the iso-surface within about one mesh edge length |
 | For 3D printing | use `design.stl` | use `design.stl` | use `design.stl` |
 
-The figure is made by `python examples/make_step_figure.py` from the example runs (the faceted file with `osop export ... --faceted`).
+The figure is made by `python examples/make_step_figure.py` from the example runs (the faceted file with `adaptosop export ... --faceted`).
 
 ## In a project file
 
@@ -55,17 +55,17 @@ The files are written to the result folder, and `results.json` gets an `export` 
 ## From a finished run
 
 ```bash
-osop export results/bracket_topology_heaviside               # design.step, design_2d.step, design.stl
-osop export results/run1 -f stl --iso 0.5 --smooth 20 -o part  # part.stl
-osop export results/lbracket3d --faceted -o faceted            # 3D: faceted STEP instead of smooth
+adaptosop export results/bracket_topology_heaviside               # design.step, design_2d.step, design.stl
+adaptosop export results/run1 -f stl --iso 0.5 --smooth 20 -o part  # part.stl
+adaptosop export results/lbracket3d --faceted -o faceted            # 3D: faceted STEP instead of smooth
 ```
 
-`osop export` reads `results.vtu` (the `density` field) and, for 2D, takes the thickness from the `project.json` in the same folder.
+`adaptosop export` reads `results.vtu` (the `density` field) and, for 2D, takes the thickness from the `project.json` in the same folder.
 
 ## In Python
 
 ```python
-from osop.export import ExportOptions, export_design
+from adaptosop.export import ExportOptions, export_design
 r = export_design(mesh, result.xphys, "out/design", ExportOptions(formats=("step", "stl")), thickness=8.0)
 print(r.files, r.volume_fraction, r.watertight)
 ```
@@ -85,7 +85,7 @@ print(r.files, r.volume_fraction, r.watertight)
 
 ## Smooth 3D STEP
 
-The triangle surface is turned into a solid with a few hundred smooth faces (`osop.export_smooth`):
+The triangle surface is turned into a solid with a few hundred smooth faces (`adaptosop.export_smooth`):
 
 1. **Patches.** The surface is cut into disk-shaped patches of about 8 mesh edge lengths across. Sharp edges (dihedral angle above 40°, such as where the iso-surface meets a face of the design domain) always separate patches. Seeds are spread by farthest-point sampling and triangles go to the nearest seed along the surface; a patch that is not a disk, or whose normals turn by more than 70°, is split. Patches smaller than a tenth of the target area are then merged into a neighbour where the result is still a valid patch.
 2. **Curves.** The boundary between two patches is cut at the vertices shared by three or more patches, and each piece becomes an interpolating B-spline through every third boundary vertex.
@@ -109,7 +109,7 @@ OpenCASCADE's filling algorithm can fail, crash or stall on an unlucky patch, so
 Export works on any mesh the optimization ends with, also the adaptive triangle meshes of `adaptive` runs. The example `examples/bracket_topology_adaptive.json` exports its design (about a minute in total):
 
 ```bash
-osop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
+adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
 ```
 
 ![Export from an adaptive mesh](../figures/export_adaptive.png)
@@ -142,7 +142,7 @@ The exported design is slightly stiffer than the density design, because the den
 A 2D STEP face is meshed like any CAD file, and boundary groups are selected by bounding boxes. A 3D design is re-meshed from its STL:
 
 ```python
-from osop import mesh as M
+from adaptosop import mesh as M
 m = M.generate({"type": "stl_file", "path": "results/run/design.stl"}, h=0.1, order=2)
 clamp = m.nodes_where(lambda X: X[:, 0] < 1e-6)
 ```

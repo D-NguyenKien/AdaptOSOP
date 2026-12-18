@@ -2,11 +2,11 @@
 # when a GitHub release is archived. After Zenodo assigns a DOI, add it below
 # (see the "doi" placeholder).
 cff-version: 1.2.0
-message: "If you use OSOP in your research, please cite it using the metadata below."
+message: "If you use AdaptOSOP in your research, please cite it using the metadata below."
 type: software
-title: "OSOP - Open Structural Optimization Platform"
+title: "AdaptOSOP - Adaptive Open Structural Optimization Platform"
 abstract: >-
-  OSOP is an open, adaptive and AI-ready computational platform for structural
+  AdaptOSOP is an open, adaptive and AI-ready computational platform for structural
   optimization in mechanical and automotive engineering. It connects CAD,
   meshing, finite element analysis, optimization and adaptive mesh refinement
   in one reproducible workflow: parametric OpenCASCADE geometry and Gmsh
@@ -19,11 +19,11 @@ authors:
     email: "d.nguyenkien@haui.edu.vn"
     affiliation: "School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam"
     orcid: "https://orcid.org/0000-0002-6406-1158"
-version: "0.17.0"
-date-released: "2026-12-17"
+version: "0.22.0"
+date-released: "2026-12-18"
 license: MIT
-repository-code: "https://github.com/D-NguyenKien/OSOP"
-url: "https://github.com/D-NguyenKien/OSOP"
+repository-code: "https://github.com/D-NguyenKien/AdaptOSOP"
+url: "https://github.com/D-NguyenKien/AdaptOSOP"
 # doi: "10.5281/zenodo.XXXXXXX"
 keywords:
   - structural optimization

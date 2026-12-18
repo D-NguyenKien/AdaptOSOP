@@ -14,7 +14,7 @@ The published optimum weight is 5060.8 lb.
 ## Run it
 
 ```python
-from osop.opt.sizing import TrussSizingProblem, solve_sizing, ten_bar_truss
+from adaptosop.opt.sizing import TrussSizingProblem, solve_sizing, ten_bar_truss
 
 mesh, material, loadcase = ten_bar_truss()        # nodes, bars, E, rho, supports and loads
 problem = TrussSizingProblem(mesh, material, loadcase,

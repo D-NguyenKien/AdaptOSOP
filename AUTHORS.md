@@ -5,5 +5,5 @@ School of Mechanical and Automotive Engineering, Hanoi University of Industry (H
 Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com  
 ORCID: [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158)
 
-The copyright of OSOP belongs to the author, who is currently working at HaUI.
-OSOP is released under the MIT License (see [LICENSE](LICENSE)).
+The copyright of AdaptOSOP belongs to the author, who is currently working at HaUI.
+AdaptOSOP is released under the MIT License (see [LICENSE](LICENSE)).

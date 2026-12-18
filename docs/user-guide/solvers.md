@@ -1,6 +1,6 @@
 # Linear solvers and large models
 
-Every iteration of a topology optimization solves the equilibrium equations \(K(x)\,u = f\) once per load case, and once more for every adjoint (stress, buckling, Hessian). The matrix changes a little from one iteration to the next, while its sparsity pattern stays the same. For models above about 10⁵ degrees of freedom (DOF), these solves take most of the run time. This page explains how OSOP chooses and reuses the linear solver, and how to run large models in parallel.
+Every iteration of a topology optimization solves the equilibrium equations \(K(x)\,u = f\) once per load case, and once more for every adjoint (stress, buckling, Hessian). The matrix changes a little from one iteration to the next, while its sparsity pattern stays the same. For models above about 10⁵ degrees of freedom (DOF), these solves take most of the run time. This page explains how AdaptOSOP chooses and reuses the linear solver, and how to run large models in parallel.
 
 ## Choosing the solver
 
@@ -20,7 +20,7 @@ Set the solver in the project file:
 | `amg` | CG with pyamg smoothed-aggregation multigrid (pure Python) | large models without PETSc |
 | `cg` | CG with a Jacobi preconditioner | tests only |
 
-With `auto`, the direct solver is used up to 300 000 free DOF in 3D (2·10⁶ in 2D) when PARDISO is installed, and up to 60 000 (4·10⁵ in 2D) with SuperLU alone. Above these limits OSOP uses PETSc if petsc4py is installed, otherwise pyamg. Further options are `"rtol"` (relative tolerance of the iterative solvers, default 1e-8) and `"pc"` (`"gamg"`, the default, or `"hypre"` for BoomerAMG when PETSc was built with hypre).
+With `auto`, the direct solver is used up to 300 000 free DOF in 3D (2·10⁶ in 2D) when PARDISO is installed, and up to 60 000 (4·10⁵ in 2D) with SuperLU alone. Above these limits AdaptOSOP uses PETSc if petsc4py is installed, otherwise pyamg. Further options are `"rtol"` (relative tolerance of the iterative solvers, default 1e-8) and `"pc"` (`"gamg"`, the default, or `"hypre"` for BoomerAMG when PETSc was built with hypre).
 
 For a plain analysis (`"type": "analysis"`), the default method stays `direct`.
 
@@ -39,13 +39,13 @@ GAMG smooths with symmetric SOR. The default Chebyshev smoother estimates eigenv
 
 ## Parallel runs with MPI and PETSc
 
-Launch OSOP under MPI with the PETSc method:
+Launch AdaptOSOP under MPI with the PETSc method:
 
 ```bash
-mpiexec -n 8 osop run project.json      # with "solver": {"method": "petsc"} or "auto"
+mpiexec -n 8 adaptosop run project.json      # with "solver": {"method": "petsc"} or "auto"
 ```
 
-Rank 0 runs OSOP as usual: geometry, mesh, optimizer, filter, adaptive mesh and output. The other ranks take part in every linear solve:
+Rank 0 runs AdaptOSOP as usual: geometry, mesh, optimizer, filter, adaptive mesh and output. The other ranks take part in every linear solve:
 
 1. **Partition (once per mesh and set of supports).** The elements are ordered along a space-filling (Morton) curve and cut into one contiguous block per rank. The nodes are numbered so that each rank owns the matrix rows of the nodes of its elements. Each rank receives the element matrices of its block and creates the distributed matrix, preallocated in COO format.
 2. **Parallel assembly (every iteration).** Rank 0 sends each rank one scale factor per element (the interpolated stiffness of the density). Each rank forms its element contributions, and PETSc adds them into the distributed matrix (`MatSetValuesCOO`). Only one number per element is communicated.
@@ -68,7 +68,7 @@ hypre BoomerAMG needs a PETSc built with hypre (`--download-hypre`, or the conda
 
 ## Measured performance
 
-The measurements below are 12 iterations of a SIMP-like sequence on a 3D box (tetrahedra), with densities moving from uniform 0.4 to a 0/1 design. Each iteration does a state solve and one adjoint-like solve. They were taken with OSOP 0.13.0 on an otherwise idle 4-core machine.
+The measurements below are 12 iterations of a SIMP-like sequence on a 3D box (tetrahedra), with densities moving from uniform 0.4 to a 0/1 design. Each iteration does a state solve and one adjoint-like solve. They were taken with AdaptOSOP 0.13.0 on an otherwise idle 4-core machine.
 
 | Free DOF (3D) | SuperLU | PARDISO | PETSc GAMG | pyamg |
 |---|---|---|---|---|
@@ -76,11 +76,11 @@ The measurements below are 12 iterations of a SIMP-like sequence on a 3D box (te
 | 63 285 | 481 s¹ | **10.2 s** | 42.8 s | 560 s¹ |
 | 174 060 | not run (hours) | **58.6 s** | 165 s | 327 s¹ |
 
-¹ OSOP 0.12.0, on the same machine while it ran other jobs.
+¹ AdaptOSOP 0.12.0, on the same machine while it ran other jobs.
 
 All solvers give the same compliance to 8–10 digits. In this test SuperLU spends 96 % of its time in the factorization. PARDISO computes its fill-reducing ordering (the symbolic analysis) once and only refactorizes numerically for each new matrix; this made it 7 times faster than in 0.12.0 at 63 285 DOF (74 s), and faster than PETSc GAMG at every size measured. GAMG needs 20–25 CG iterations per solve, and its hierarchy was rebuilt only once in 12 iterations. pyamg's CG runs in Python and is the slowest. With PARDISO installed, the direct solver is therefore the best choice up to the size where its memory runs out; `auto` switches to PETSc above 300 000 free DOF in 3D.
 
-**Threads.** PARDISO uses Intel MKL's threads. NumPy's OpenBLAS keeps its own threads spinning for a while after each dense operation, and the two thread pools then slow each other down: on 4 cores a PARDISO solve inside an eigenvalue iteration took 0.11 s instead of 0.01 s. When PARDISO is used, OSOP therefore limits OpenBLAS to one thread (with `threadpoolctl`, installed with the `pardiso` extra). When several OSOP runs share a machine, give each one a share of the cores (`OMP_NUM_THREADS`, `MKL_NUM_THREADS`); the robustness matrix does this for its parallel jobs.
+**Threads.** PARDISO uses Intel MKL's threads. NumPy's OpenBLAS keeps its own threads spinning for a while after each dense operation, and the two thread pools then slow each other down: on 4 cores a PARDISO solve inside an eigenvalue iteration took 0.11 s instead of 0.01 s. When PARDISO is used, AdaptOSOP therefore limits OpenBLAS to one thread (with `threadpoolctl`, installed with the `pardiso` extra). When several AdaptOSOP runs share a machine, give each one a share of the cores (`OMP_NUM_THREADS`, `MKL_NUM_THREADS`); the robustness matrix does this for its parallel jobs.
 
 **Eigenvalue problems.** The frequency and buckling responses solve eigenvalue problems with the same stiffness matrix as the state equation. Their Lanczos iterations use the solver's factorization of K instead of factorizing again, and start from the modes of the previous design. A buckling evaluation of the 3D L-bracket (26 592 DOF) went from 7.6 s to 1.6 s, a frequency evaluation of the box (17 997 DOF) from 2.1 s to 0.47 s.
 
@@ -98,7 +98,7 @@ Two ranks halve the run time (the solves are 2.5 times faster). Three ranks were
 
 For 10⁶–10⁷ DOF and beyond, the parallel solver above leaves rank 0 as the bottleneck. Two routes are open, and both match the planned "C++/PETSc back end":
 
-1. **Fully distributed PETSc topology optimization**, following TopOpt_in_PETSc. *Done in 0.19.0 for structured grids:* `osop.dist` distributes the grid (DMDA), densities, filter (a PETSc matrix), sensitivities and the MMA update, with geometric multigrid; see [Distributed optimization](distributed-optimization.md). Still open: unstructured meshes (DMPlex) and more responses than compliance.
-2. **An external FEM core.** *Done in 0.20.0 with MFEM (BSD-3-Clause):* `osop.mfem_core` partitions OSOP's unstructured mesh over the ranks, refines it in parallel and assembles and solves with hypre; OSOP keeps the geometry, the optimization and the workflow. See [MFEM as the FEM core](mfem-backend.md). FEniCSx was not chosen because it is installed with conda only. Still open: adaptive refinement between optimization cycles (MFEM's parallel conforming refinement is the natural route).
+1. **Fully distributed PETSc topology optimization**, following TopOpt_in_PETSc. *Done in 0.19.0 for structured grids:* `adaptosop.dist` distributes the grid (DMDA), densities, filter (a PETSc matrix), sensitivities and the MMA update, with geometric multigrid; see [Distributed optimization](distributed-optimization.md). Still open: unstructured meshes (DMPlex) and more responses than compliance.
+2. **An external FEM core.** *Done in 0.20.0 with MFEM (BSD-3-Clause):* `adaptosop.mfem_core` partitions AdaptOSOP's unstructured mesh over the ranks, refines it in parallel and assembles and solves with hypre; AdaptOSOP keeps the geometry, the optimization and the workflow. See [MFEM as the FEM core](mfem-backend.md). FEniCSx was not chosen because it is installed with conda only. Still open: adaptive refinement between optimization cycles (MFEM's parallel conforming refinement is the natural route).
 
-The interface in `osop.fem.linsolve` (a solver object that receives the element scale factors and returns solutions) is the seam where such a back end would plug in.
+The interface in `adaptosop.fem.linsolve` (a solver object that receives the element scale factors and returns solutions) is the seam where such a back end would plug in.

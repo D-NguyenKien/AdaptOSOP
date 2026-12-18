@@ -1,5 +1,5 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""MCP server: start `osop-mcp` over stdio and call its tools as an AI agent would."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""MCP server: start `adaptosop-mcp` over stdio and call its tools as an AI agent would."""
 import json
 import os
 import sys
@@ -32,8 +32,8 @@ def _payload(result):
 
 def _session_test(tmp_path, body):
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "osop.mcp_server"], cwd=ROOT,
-        env={**os.environ, "OSOP_WORKSPACE": str(tmp_path), "OSOP_MCP_MAX_DOFS": "50000"})
+        command=sys.executable, args=["-m", "adaptosop.mcp_server"], cwd=ROOT,
+        env={**os.environ, "ADAPTOSOP_WORKSPACE": str(tmp_path), "ADAPTOSOP_MCP_MAX_DOFS": "50000"})
 
     async def main():
         async with stdio_client(params) as (read, write):

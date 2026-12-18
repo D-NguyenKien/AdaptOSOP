@@ -1,6 +1,6 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""MFEM as the FEM core (osop.mfem_core): mesh transfer, project validation, and, where PyMFEM
-is installed (pip install mfem mfem-mpich), the elasticity solve against OSOP's serial solver,
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""MFEM as the FEM core (adaptosop.mfem_core): mesh transfer, project validation, and, where PyMFEM
+is installed (pip install mfem mfem-mpich), the elasticity solve against AdaptOSOP's serial solver,
 the PDE filter, the gradient and a short optimization."""
 from __future__ import annotations
 
@@ -13,8 +13,8 @@ import sys
 import numpy as np
 import pytest
 
-from osop.mfem_core import available
-from osop.mfem_core.mesh import mfem_text
+from adaptosop.mfem_core import available
+from adaptosop.mfem_core.mesh import mfem_text
 
 needs_mfem = pytest.mark.skipif(not available(), reason="PyMFEM (mfem.par) not installed")
 LB = {"type": "l_bracket_3d", "L": 100, "a": 40, "pad": 8, "T": 10}
@@ -29,7 +29,7 @@ def _project(**opt):
 
 
 def test_mfem_text_attributes():
-    from osop.mesh import generate
+    from adaptosop.mesh import generate
     m = generate(LB, 10.0)
     text, batt, ratt = mfem_text(m, ["top", "load"], {"pad": m.element_sets["pad"]})
     assert batt == {"top": 1, "load": 2} and ratt == {"pad": 2}
@@ -46,8 +46,8 @@ def test_mfem_text_attributes():
 
 
 def test_mfem_project_validation():
-    from osop.dist.project import backend, is_distributed, validate
-    from osop.workflow import validate_project
+    from adaptosop.dist.project import backend, is_distributed, validate
+    from adaptosop.workflow import validate_project
     p = _project(refine=1)
     assert is_distributed(p) and backend(p) == "mfem"
     assert validate(p) == []
@@ -71,13 +71,13 @@ def _comm():
 
 @needs_mfem
 @pytest.mark.parametrize("order", [1, 2])
-def test_mfem_elasticity_matches_osop(order, tmp_path):
-    """Same tetrahedral mesh, supports and load: MFEM gives OSOP's serial compliance."""
-    from osop.fem.solver import assemble_loads, solve
-    from osop.mesh import generate, quadratic
-    from osop.mfem_core.elasticity import Elasticity
-    from osop.mfem_core.mesh import par_mesh
-    from osop.model import DirichletBC, LoadCase, Material, TractionLoad
+def test_mfem_elasticity_matches_adaptosop(order, tmp_path):
+    """Same tetrahedral mesh, supports and load: MFEM gives AdaptOSOP's serial compliance."""
+    from adaptosop.fem.solver import assemble_loads, solve
+    from adaptosop.mesh import generate, quadratic
+    from adaptosop.mfem_core.elasticity import Elasticity
+    from adaptosop.mfem_core.mesh import par_mesh
+    from adaptosop.model import DirichletBC, LoadCase, Material, TractionLoad
     m = generate(LB, 8.0)
     m2 = m if order == 1 else quadratic(m)
     fac = m2.facet_sets["load"]
@@ -99,10 +99,10 @@ def test_mfem_elasticity_matches_osop(order, tmp_path):
 
 @needs_mfem
 def test_mfem_filter_and_gradient(tmp_path):
-    from osop.mesh import generate
-    from osop.mfem_core.elasticity import Elasticity
-    from osop.mfem_core.filter import PDEFilter
-    from osop.mfem_core.mesh import par_mesh
+    from adaptosop.mesh import generate
+    from adaptosop.mfem_core.elasticity import Elasticity
+    from adaptosop.mfem_core.filter import PDEFilter
+    from adaptosop.mfem_core.mesh import par_mesh
     pm, batt, _, _ = par_mesh(_comm(), generate(LB, 8.0), ["top", "load"], None, str(tmp_path))
     el = Elasticity(_comm(), pm, 1.0, 0.3, [(batt["top"], (0, 1, 2))], [(batt["load"], (0, -100.0, 0))],
                     rtol=1e-13)
@@ -128,7 +128,7 @@ def test_mfem_filter_and_gradient(tmp_path):
 @needs_mfem
 def test_mfem_project_run(tmp_path):
     """A short run through the workflow on one process: results, ParaView output, passive pad."""
-    from osop.workflow import run_project
+    from adaptosop.workflow import run_project
     p = _project()
     p["optimization"]["export"] = True
     s = run_project(p, str(tmp_path), verbose=False)
@@ -152,7 +152,7 @@ def test_mfem_two_ranks_match_one(tmp_path):
     hist = []
     for n in (1, 2):
         out = tmp_path / f"r{n}"
-        cmd = ["mpiexec", "-n", str(n), sys.executable, "-m", "osop", "run", str(path), "-o", str(out), "-q"]
+        cmd = ["mpiexec", "-n", str(n), sys.executable, "-m", "adaptosop", "run", str(path), "-o", str(out), "-q"]
         subprocess.run(cmd, check=True, timeout=600, capture_output=True)
         hist.append([h["compliance"] for h in json.loads((out / "results.json").read_text())["results"]["history"]])
     np.testing.assert_allclose(hist[1], hist[0], rtol=1e-5)

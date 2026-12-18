@@ -1,6 +1,23 @@
 # Changelog
 
-All notable changes to OSOP are listed here. Author: D. Nguyen Kien.
+All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
+
+## 0.22.0 – 2026-12-18
+
+### Changed
+- **New name: AdaptOSOP** (Adaptive Open Structural Optimization Platform), with "Adaptive" for the adaptive mesh refinement inside the optimization loop. The name `osop` is taken on PyPI by an unrelated package; `adaptosop` is free on PyPI, conda-forge and Zenodo (ROADMAP item 10).
+  - Python package `adaptosop` (`import adaptosop`), commands `adaptosop` and `adaptosop-mcp`, `python -m adaptosop`.
+  - FreeCAD workbench *AdaptOSOP* (folder `Mod/AdaptOSOP`, commands `AdaptOSOP_*`, preference `Mod/AdaptOSOP/Command`); `adaptosop freecad install` removes the old `Mod/OSOP` workbench.
+  - Environment variables `ADAPTOSOP_COMMAND`, `ADAPTOSOP_WORKSPACE`, `ADAPTOSOP_MCP_MAX_DOFS`; MCP server name `adaptosop`; default MCP workspace `./adaptosop_workspace`.
+  - Result files record `adaptosop_version` (was `osop_version`).
+  - Repository `D-NguyenKien/AdaptOSOP` (GitHub forwards the old address).
+
+### Kept for existing users (to be removed in a later version)
+- `import osop` and `import osop.<module>` give the same `adaptosop` modules, with a `FutureWarning`.
+- The commands `osop` and `osop-mcp` and `python -m osop` run AdaptOSOP with a notice.
+- The old variables `OSOP_COMMAND`, `OSOP_WORKSPACE`, `OSOP_MCP_MAX_DOFS` and the FreeCAD preference `Mod/OSOP/Command` are still read when the new ones are not set.
+- Project files are unchanged.
+
 
 ## 0.21.0 – 2026-12-17
 

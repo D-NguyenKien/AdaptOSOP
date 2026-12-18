@@ -1,6 +1,6 @@
 # Coupled optimization (heat, thermal stress, large deformation)
 
-A topology optimization normally designs for **linear statics**. OSOP can also run it on three other analyses:
+A topology optimization normally designs for **linear statics**. AdaptOSOP can also run it on three other analyses:
 
 | `analysis.type` | Response optimized | Typical use |
 |---|---|---|
@@ -94,7 +94,7 @@ Three measures keep the nonlinear analyses converging while the design is gray a
     - Void elements are therefore linear elastic and cannot invert.
     - `analysis.x0` (default 0.1) is the density threshold of \(\gamma\) and `analysis.beta0` (500) its sharpness.
     - Wang et al. use 0.01, but filtered designs keep many very soft elements just above that threshold, and they distorted until Newton's method failed.
-- **Load continuation.** A gray initial design is far softer than the final one and may not carry the full load. OSOP then starts at 80% of the load factor the initial design carries, raises it after every outer loop, and adds outer loops until the full load has been reached. A trial design that cannot carry the current load lowers it for the rest of the loop. The results report `load_factor` (1 at the end of a successful run); `history` and `solver_messages` show the continuation.
+- **Load continuation.** A gray initial design is far softer than the final one and may not carry the full load. AdaptOSOP then starts at 80% of the load factor the initial design carries, raises it after every outer loop, and adds outer loops until the full load has been reached. A trial design that cannot carry the current load lowers it for the rest of the loop. The results report `load_factor` (1 at the end of a successful run); `history` and `solver_messages` show the continuation.
 - **Robust linear solves.** The tangent matrix can be indefinite (compressed members) and very ill-conditioned (void elements). It is factorized with a general LU (PARDISO with pivoting if installed, otherwise SuperLU), not with a Cholesky-type solver or CG.
 
 Each design evaluation solves the nonlinear equilibrium. Newton's method starts from the equilibrium of the previous design, so a few iterations are usually enough. Load stepping from zero is used only when that fails. Expect about 5–20 times the run time of a linear optimization of the same mesh: about 3 minutes for the 6 500-element example.
@@ -104,9 +104,9 @@ J2 plasticity is not coupled with the optimization: its path-dependent sensitivi
 ## Python
 
 ```python
-from osop.opt.coupled import CoupledPhysics
-from osop.opt.gradient import NLPOptions, run_nlp_topology
-from osop.opt.topology import TopologyProblem
+from adaptosop.opt.coupled import CoupledPhysics
+from adaptosop.opt.gradient import NLPOptions, run_nlp_topology
+from adaptosop.opt.topology import TopologyProblem
 
 phys = CoupledPhysics("heat", thermal=thermal_case)                  # or
 phys = CoupledPhysics("thermal_stress", temperature=30.0, T_ref=0.0)  # or thermal=thermal_case
@@ -116,7 +116,7 @@ r = run_nlp_topology(prob, NLPOptions(objective="thermal_compliance",
                                       constraints=[{"type": "volume", "limit": 0.3}], solver="mma"))
 ```
 
-`osop.opt.coupled.make_model(problem, opts).evaluate(xphys)` returns the responses, sensitivities and fields (temperature `T`, displacements `u`) of a design. `nlp_gradient_check` compares the sensitivities with finite differences.
+`adaptosop.opt.coupled.make_model(problem, opts).evaluate(xphys)` returns the responses, sensitivities and fields (temperature `T`, displacements `u`) of a design. `nlp_gradient_check` compares the sensitivities with finite differences.
 
 ## References
 

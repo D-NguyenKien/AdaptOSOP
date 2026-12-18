@@ -1,6 +1,6 @@
 # Adaptive mesh refinement
 
-OSOP uses adaptive mesh refinement (AMR), in 2D (triangles) and 3D (tetrahedra), in two places:
+AdaptOSOP uses adaptive mesh refinement (AMR), in 2D (triangles) and 3D (tetrahedra), in two places:
 - **FEM AMR:** reach a target accuracy with as few DOF as possible;
 - **adaptive topology optimization:** refine where the design needs resolution, along structural boundaries and in high-error zones, and coarsen the voids.
 
@@ -8,7 +8,7 @@ Both remesh the **original CAD geometry** with Gmsh, using a background size fie
 
 ## Error estimator
 
-OSOP uses the Zienkiewicz–Zhu (ZZ) recovery estimator in strain form:
+AdaptOSOP uses the Zienkiewicz–Zhu (ZZ) recovery estimator in strain form:
 
 $$
 \eta_e^2 = \int_{\Omega_e} (\varepsilon^* - \varepsilon_h)^\mathsf{T} D_e (\varepsilon^* - \varepsilon_h)\, d\Omega
@@ -19,7 +19,7 @@ For linear elements (tri3, quad4, tet4, hex8), \(\varepsilon^*\) is the strain r
 ## FEM AMR
 
 ```python
-from osop.amr.adapt import AMROptions, adaptive_fem
+from adaptosop.amr.adapt import AMROptions, adaptive_fem
 hist = adaptive_fem(spec, h0, material, loadcase_fn, AMROptions(target_rel_error=0.02, h_min=0.01, h_max=2.0))
 ```
 
@@ -61,8 +61,8 @@ In 2D the target sizes are passed to Gmsh as a background post-processing view. 
 or on the command line, without editing the file:
 
 ```bash
-osop run project.json                 # adaptive mesh (default)
-osop run project.json --no-adaptive   # uniform mesh
+adaptosop run project.json                 # adaptive mesh (default)
+adaptosop run project.json --no-adaptive   # uniform mesh
 ```
 
 | `optimization.adaptive` | Mesh |
@@ -71,7 +71,7 @@ osop run project.json --no-adaptive   # uniform mesh
 | `false` | uniform mesh of size `mesh.h` |
 | `true` or `{...}` | adaptive; an error if it is not available |
 
-With the default, `mesh.h` is the resolution of the design: the adaptive mesh starts at 2h, is refined down to h/2 along the design boundary and coarsened up to 4h in the void, in 3 cycles. `osop validate` reports the choice (`adaptive_mesh`). The adaptive mesh is **not available** with BESO (also used for the stress objective; use `"method": "ipopt"` with a stress constraint instead), with quadrilateral or hexahedral meshes (`mesh.quad`) and with quadratic elements (`mesh.order: 2`); these run on a uniform mesh.
+With the default, `mesh.h` is the resolution of the design: the adaptive mesh starts at 2h, is refined down to h/2 along the design boundary and coarsened up to 4h in the void, in 3 cycles. `adaptosop validate` reports the choice (`adaptive_mesh`). The adaptive mesh is **not available** with BESO (also used for the stress objective; use `"method": "ipopt"` with a stress constraint instead), with quadrilateral or hexahedral meshes (`mesh.quad`) and with quadratic elements (`mesh.order: 2`); these run on a uniform mesh.
 
 Options, given as a dict (`mesh.h` is then the starting size):
 

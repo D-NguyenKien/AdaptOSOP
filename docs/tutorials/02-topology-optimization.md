@@ -4,7 +4,7 @@
 
 ## The optimization problem
 
-OSOP uses the SIMP method. Each element *e* has a density \(x_e \in [0, 1]\), and its stiffness is \(E_e = E_{\min} + \tilde x_e^{\,p}(E_0 - E_{\min})\). Here \(\tilde x\) is the filtered density and \(p = 3\). OSOP solves
+AdaptOSOP uses the SIMP method. Each element *e* has a density \(x_e \in [0, 1]\), and its stiffness is \(E_e = E_{\min} + \tilde x_e^{\,p}(E_0 - E_{\min})\). Here \(\tilde x\) is the filtered density and \(p = 3\). AdaptOSOP solves
 
 $$
 \min_x \; C(x) = F^\mathsf{T} u(x)
@@ -17,9 +17,9 @@ with the Optimality Criteria (OC) update. The compliance \(C\) is the work done 
 
 ```python
 import numpy as np
-from osop import mesh, viz
-from osop.model import Material, LoadCase, DirichletBC, NodalLoad
-from osop.opt.topology import TopologyProblem, SIMPOptions, run_simp
+from adaptosop import mesh, viz
+from adaptosop.model import Material, LoadCase, DirichletBC, NodalLoad
+from adaptosop.opt.topology import TopologyProblem, SIMPOptions, run_simp
 
 m = mesh.generate({"type": "bracket"}, h=2.0)
 mat = Material(E=70e3, nu=0.33, thickness=8.0)
@@ -64,7 +64,7 @@ Each cycle runs 25 SIMP iterations, then:
 4. restores the volume constraint.
 
 ```bash
-osop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
+adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
 ```
 
 ![adaptive vs uniform](../benchmarks/amr_bracket.png)
@@ -85,7 +85,7 @@ The density filter leaves grey (intermediate) elements along the member boundari
 ```
 
 ```bash
-osop run examples/bracket_topology_heaviside.json -o results/bracket_heaviside
+adaptosop run examples/bracket_topology_heaviside.json -o results/bracket_heaviside
 ```
 
 The projection sharpness β doubles every 40 iterations, from 1 to 32. The result is a black-and-white design with a grayness of about 0.001 (compliance 78.87, 200 iterations):
@@ -100,7 +100,7 @@ The projection sharpness β doubles every 40 iterations, from 1 to 32. The resul
 ```
 
 ```bash
-osop run examples/bracket_topology_beso.json -o results/bracket_beso
+adaptosop run examples/bracket_topology_beso.json -o results/bracket_beso
 ```
 
 The volume decreases by 2% per iteration until it reaches 40%. BESO converges in 64 iterations to a compliance of 78.86, practically the same as the projected SIMP design:
@@ -110,8 +110,8 @@ The volume decreases by 2% per iteration until it reaches 40%. BESO converges in
 The same options work in Python:
 
 ```python
-from osop.opt.topology import SIMPOptions, run_simp
-from osop.opt.beso import BESOOptions, run_beso
+from adaptosop.opt.topology import SIMPOptions, run_simp
+from adaptosop.opt.beso import BESOOptions, run_beso
 res_h = run_simp(problem, SIMPOptions(volfrac=0.4, rmin=3.0, projection=True, max_iter=400))
 res_b = run_beso(problem, BESOOptions(volfrac=0.4, rmin=3.0))
 ```

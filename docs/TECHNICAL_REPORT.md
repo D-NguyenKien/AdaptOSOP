@@ -1,11 +1,11 @@
-# OSOP – Technical Report: Verification and Benchmark Results
+# AdaptOSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** OSOP 0.21.0 – Open Structural Optimization Platform
+**Software:** AdaptOSOP 0.22.0 – Adaptive Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what OSOP 0.21.0 implements and how it was verified. All figures and numbers come from `osop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what AdaptOSOP 0.22.0 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -15,13 +15,13 @@ This report describes what OSOP 0.21.0 implements and how it was verified. All f
 |---|---|---|
 | CAD and meshing | Parametric OpenCASCADE geometry, STEP/IGES/BREP import, STEP export, 2D/3D Gmsh meshing | 7 tests; figures `docs/figures/cad_mesh_*.png` |
 | Finite element analysis | Linear static elasticity: bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8, hex20, plane frames (beam2); modal and linear buckling analysis; heat conduction, thermal stress, dynamics, hyperelasticity, J2 plasticity; SuperLU, PARDISO, pyamg and PETSc solvers, parallel PETSc/MPI assembly and solve | 15 benchmarks against analytical solutions and CalculiX |
-| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of OSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients; topology optimization coupled with heat conduction, thermal stress and hyperelasticity; fully distributed (MPI) compliance topology optimization on structured grids | 19 benchmarks with literature, closed-form or comparative references |
+| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of AdaptOSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients; topology optimization coupled with heat conduction, thermal stress and hyperelasticity; fully distributed (MPI) compliance topology optimization on structured grids | 19 benchmarks with literature, closed-form or comparative references |
 | Adaptive mesh refinement | ZZ error estimator (SPR for quadratic elements), adaptive FEM with linear or quadratic elements, adaptive topology optimization in 2D and 3D (compliance, frequency, MMA or IPOPT with stress constraints) | 6 benchmarks against uniform refinement |
 | Design export | STEP (2D extruded solid with B-spline edges, 3D solid with smooth B-spline faces or faceted) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 14 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
-| FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; OSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
+| FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; AdaptOSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 289 tests (`pytest -q`): 283 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 294 tests (`pytest -q`): 288 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -34,7 +34,7 @@ This report describes what OSOP 0.21.0 implements and how it was verified. All f
   - automotive bracket with two bolt holes and one load hole;
   - box and 3D bracket.
 - **CAD import** of STEP, IGES and BREP files. Boundary groups are named with bounding-box selectors, so files from FreeCAD, SolidWorks or CATIA can be used directly.
-- **STEP export** with `osop cad`.
+- **STEP export** with `adaptosop cad`.
 - **Meshing** with tri3, quad4 (all-quad) and tet4 elements. Supports local refinement near named boundaries and nodal **background size fields**, which adaptive refinement uses.
 - Boundary and region names (`bolt1`, `load`, `rings`, …) carry over from CAD to the mesh. They are the basis of the common data model.
 
@@ -129,7 +129,7 @@ SLSQP with analytic sensitivities (direct differentiation).
 Six control points define the hole boundary (a spline in the polar angle). The boundary motion spreads into the mesh through a **thin-plate-spline RBF with mirror symmetry**, so the mesh topology never changes and the objective stays smooth. The hole area is held constant.
 
 - Loads σx : σy = 1 : 2. Theory predicts an **ellipse with axis ratio 2** and a uniform hoop stress of 3.
-- OSOP: axis ratio **2.18**, peak von Mises **5.03 → 3.28**, area change 1e-12. The remaining difference comes from the finite domain and the mesh resolution.
+- AdaptOSOP: axis ratio **2.18**, peak von Mises **5.03 → 3.28**, area change 1e-12. The remaining difference comes from the finite domain and the mesh resolution.
 
 ![rbf](benchmarks/rbf_hole.png)
 
@@ -212,7 +212,7 @@ The stress design moves material away from the re-entrant corner and rounds it. 
 **Limitations observed.**
 - Without the safeguard, OC with strong projection oscillated and on finer meshes collapsed to near-zero frequencies (a thin load path is cut). The safeguard prevents collapse, but ω1 still oscillates by a few percent at β = 16 and the run stops at the iteration limit, not on a convergence criterion.
 - The final grayness is 0.19. On a 40 × 5 mesh, thin quad4 members are too stiff in bending and the gain is overestimated (×4.5).
-- The bound formulation of Du & Olhoff is available with the gradient-based methods, including OSOP's own MMA (sections 3.10, 3.14): on the 40 × 5 beam it reached ω1 = 714 against 665 with OC.
+- The bound formulation of Du & Olhoff is available with the gradient-based methods, including AdaptOSOP's own MMA (sections 3.10, 3.14): on the 40 × 5 beam it reached ω1 = 714 against 665 with OC.
 
 ![Frequency beam](benchmarks/frequency_beam.png)
 
@@ -232,7 +232,7 @@ SLSQP with direct-differentiation sensitivities of the member-end stresses \(N/A
 ![Frame sizing](benchmarks/frame_sizing.png)
 
 ### 3.10 Gradient-based topology optimization with IPOPT (`opt_ipopt_*`)
-**Method.** The SIMP problem with a density filter and optional Heaviside projection is passed to IPOPT 3.11 (interior point; limited-memory BFGS Hessian; MUMPS linear solver) through cyipopt. IPOPT is an optional dependency under the Eclipse Public License; OSOP only calls it.
+**Method.** The SIMP problem with a density filter and optional Heaviside projection is passed to IPOPT 3.11 (interior point; limited-memory BFGS Hessian; MUMPS linear solver) through cyipopt. IPOPT is an optional dependency under the Eclipse Public License; AdaptOSOP only calls it.
 
 - **Responses:** volume, weighted compliance, the p-norm stress of each load case and the lowest eigenvalues. All have analytic adjoint sensitivities; the benchmarks require agreement with central finite differences below 1e-4 (measured 4e-6 to 4e-5).
 - **Scaling:** each function is scaled by the inverse of its largest density derivative at the initial design.
@@ -263,7 +263,7 @@ SLSQP with direct-differentiation sensitivities of the member-end stresses \(N/A
 - The runs typically end at the iteration limit, not on IPOPT's optimality test. The designs are feasible but not certified optimal. When the outer loops do not converge, the best feasible design of the final projection stage is returned; returning the last iterate made the frequency result depend on the CPU (ω1/ω1,OC from 0.85 to 1.07 across BLAS kernels).
 - Run time is several minutes for a few thousand elements.
 - The frequency design is greyer than the OC design.
-- An MMA-type optimizer of OSOP's own was added in 0.11.0 (section 3.14).
+- An MMA-type optimizer of AdaptOSOP's own was added in 0.11.0 (section 3.14).
 
 ### 3.11 Buckling (`fem_buckling_euler`, `opt_ipopt_buckling_column`)
 **Linear buckling.** The prebuckling state \(Ku = F\) defines the geometric stiffness \(K_\sigma(u)\), and the load factors solve \((K + \lambda K_\sigma)\phi = 0\), computed as the largest \(\mu = 1/\lambda\) of \(-K_\sigma\phi = \mu K\phi\) (Lanczos with a sparse LU of \(K\)).
@@ -322,7 +322,7 @@ For compliance and volume responses, `hessian: "exact"` passes the Hessian of th
 **Result: the exact Hessian is slower, not faster.** It reached a 3% lower compliance on the 30 × 10 beam, but took 25× longer, and the gap grows with the mesh. The matrix is dense (one solve per element, \(O(n_e^3)\) factorization in IPOPT's KKT system), and the problem is nonconvex, so IPOPT spends many iterations on inertia correction. It is kept as a verified option for small problems, with L-BFGS as the default. A simultaneous analysis and design (SAND) formulation with a sparse Hessian was prototyped: IPOPT's derivative checker found no errors, but it did not converge on the MBB beam (c = 365 after 500 iterations against 210 nested), so it was not included.
 
 ### 3.14 Method of Moving Asymptotes (`opt_mma_svanberg`, `opt_mma_comparison`)
-**Method.** MMA (Svanberg 1987) and its globally convergent version GCMMA (Svanberg 2002) are implemented in `osop/opt/mma.py` from the published descriptions (including Svanberg's 2007 note), without code from other implementations, under the MIT License.
+**Method.** MMA (Svanberg 1987) and its globally convergent version GCMMA (Svanberg 2002) are implemented in `adaptosop/opt/mma.py` from the published descriptions (including Svanberg's 2007 note), without code from other implementations, under the MIT License.
 - Each function is replaced by \(r_i + \sum_j p_{ij}/(U_j-x_j) + q_{ij}/(x_j-L_j)\) with \(p_{ij} = (U_j-x_j)^2(1.001\,(\partial_j f_i)^+ + 0.001\,(\partial_j f_i)^- + \rho_i/\Delta_j)\), \(q_{ij}\) likewise; asymptote update with factors 0.7 / 1.2, every constraint with an elastic variable (cost \(c = 1000\), \(d = 1\)).
 - The convex subproblem is solved through its dual (L-BFGS-B over the multipliers; closed-form minimizer per variable). Equality constraints are linearized and get free-sign multipliers (per-variable safeguarded Newton step). Splitting an equality into two inequalities did not work: the two convex approximations together admit only the current point, and the frequency run stalled at ω1 = 146 (IPOPT 709).
 - GCMMA: inner iterations raise \(\rho_i\) until each approximation is conservative at the trial point.
@@ -363,7 +363,7 @@ MMA removes the failure, but not the underlying cost: on this problem deep refin
 
 ### 3.15 Protected regions at loads and supports (`tests/test_protect.py`)
 
-At a point load or support the linear-elastic stress is singular, so a stress limit that includes the neighbouring elements cannot be met. Since 0.14.0, with a stress objective or constraint, OSOP keeps the elements within a radius of 1.5 h (h = `mesh.h`, a fixed length on adaptive meshes) of every point-like load and support solid and leaves them out of the stress measure (`optimization.protect`). A load or support is point-like if it acts on a face smaller than 4 h² (2D: an edge shorter than 4 h) or on nodes that span less than 2 h.
+At a point load or support the linear-elastic stress is singular, so a stress limit that includes the neighbouring elements cannot be met. Since 0.14.0, with a stress objective or constraint, AdaptOSOP keeps the elements within a radius of 1.5 h (h = `mesh.h`, a fixed length on adaptive meshes) of every point-like load and support solid and leaves them out of the stress measure (`optimization.protect`). A load or support is point-like if it acts on a face smaller than 4 h² (2D: an edge shorter than 4 h) or on nodes that span less than 2 h.
 
 2D L-bracket, force on a 1 mm edge, minimum volume with a von Mises limit of 60 (MMA, uniform mesh):
 
@@ -379,7 +379,7 @@ The automatic region gives nearly the design of a hand-made pad; the protected v
 
 ### 3.16 Coupled optimization: heat, thermal stress, large deformation (`opt_heat_conduction`, `opt_thermoelastic`, `opt_hyperelastic_snap`)
 
-Since 0.18.0 the gradient-based topology optimization runs on three analyses besides linear statics (`osop/opt/coupled.py`, [Coupled optimization](user-guide/coupled-optimization.md)):
+Since 0.18.0 the gradient-based topology optimization runs on three analyses besides linear statics (`adaptosop/opt/coupled.py`, [Coupled optimization](user-guide/coupled-optimization.md)):
 
 - **Steady heat conduction.** Conductivity \(k(x) = k(k_\text{min} + (1-k_\text{min})x^p)\), objective or constraint thermal compliance \(\mathbf{q}^T\mathbf{T}\).
 - **Thermal stress.** Compliance under the mechanical load plus the design-dependent thermal load. The temperature is uniform, or solved by conduction on the same design; the conduction coupling is included in the adjoint.
@@ -403,18 +403,18 @@ The thermoelastic compliance is a weak objective when the thermal load dominates
 
 ### 3.17 Fully distributed topology optimization (`opt_distributed`)
 
-Since 0.19.0, `osop.dist` runs compliance topology optimization with every MPI rank holding only its block of a structured grid: nodes and elements (PETSc DMDA), densities, filter rows (a distributed matrix), part of the stiffness matrix and its share of the MMA update ([Distributed optimization](user-guide/distributed-optimization.md)). The design follows TopOpt_in_PETSc (Aage et al. 2015):
+Since 0.19.0, `adaptosop.dist` runs compliance topology optimization with every MPI rank holding only its block of a structured grid: nodes and elements (PETSc DMDA), densities, filter rows (a distributed matrix), part of the stiffness matrix and its share of the MMA update ([Distributed optimization](user-guide/distributed-optimization.md)). The design follows TopOpt_in_PETSc (Aage et al. 2015):
 
 - **Solver.** CG with geometric multigrid on a nested grid hierarchy: Galerkin coarse operators, symmetric SOR smoothing and a direct solve on the coarsest grid. GMRES takes over when round-off makes the preconditioner look indefinite to CG.
-- **MMA.** The MMA dual problem uses global sums, reduced on rank 0 and broadcast so that all ranks take identical dual steps (`allsum` hook in `osop.opt.mma`).
+- **MMA.** The MMA dual problem uses global sums, reduced on rank 0 and broadcast so that all ranks take identical dual steps (`allsum` hook in `adaptosop.opt.mma`).
 
 **Verification.**
 
-- The distributed solve matches OSOP's serial direct solver to 1e-8 (2D and 3D, geometric and algebraic multigrid).
+- The distributed solve matches AdaptOSOP's serial direct solver to 1e-8 (2D and 3D, geometric and algebraic multigrid).
 - The filter's chain rule is its exact transpose.
 - MMA on a split vector takes the same step as MMA on the whole vector.
 - 2 MPI ranks reproduce 1 rank to 7e-10 (`tests/test_distributed.py`).
-- In `opt_distributed` (half MBB beam, 120 × 40), the serial solver re-analyses the distributed design to 3e-13. The design's compliance (205.1, 56 iterations) is 2.2 % above that of OSOP's serial MMA optimizer on the same grid (200.6, 305 iterations).
+- In `opt_distributed` (half MBB beam, 120 × 40), the serial solver re-analyses the distributed design to 3e-13. The design's compliance (205.1, 56 iterations) is 2.2 % above that of AdaptOSOP's serial MMA optimizer on the same grid (200.6, 305 iterations).
 
 **Scaling** (3D cantilever, 8 iterations, idle 4-core machine):
 
@@ -430,13 +430,13 @@ Two choices were measured on the way:
 
 ### 3.18 MFEM as the FEM core (`opt_mfem`)
 
-Since 0.20.0, `osop.mfem_core` runs the same compliance problem on an **unstructured** mesh of any OSOP geometry, with MFEM (PyMFEM, BSD-3-Clause) as the FEM core ([MFEM as the FEM core](user-guide/mfem-backend.md)). Rank 0 meshes with Gmsh and writes the mesh in MFEM's format (element attributes for passive sets, boundary attributes for the named facet groups); MFEM partitions it with METIS and refines it uniformly in parallel. Elasticity uses H1 elements of order 1 or 2 with CG and hypre BoomerAMG; the densities are piecewise constant (L2) and filtered with the PDE filter of Lazarov and Sigmund (2011), whose forward map is \(\tilde\rho = V^{-1} B A^{-1} B^T \rho\) (A: r² × diffusion + mass on H1, B: mixed L2–H1 mass matrix, V: element volumes) and whose chain rule is its transpose. Sensitivities use element matrices computed once for unit stiffness; MMA and the stopping rules are those of section 3.17.
+Since 0.20.0, `adaptosop.mfem_core` runs the same compliance problem on an **unstructured** mesh of any AdaptOSOP geometry, with MFEM (PyMFEM, BSD-3-Clause) as the FEM core ([MFEM as the FEM core](user-guide/mfem-backend.md)). Rank 0 meshes with Gmsh and writes the mesh in MFEM's format (element attributes for passive sets, boundary attributes for the named facet groups); MFEM partitions it with METIS and refines it uniformly in parallel. Elasticity uses H1 elements of order 1 or 2 with CG and hypre BoomerAMG; the densities are piecewise constant (L2) and filtered with the PDE filter of Lazarov and Sigmund (2011), whose forward map is \(\tilde\rho = V^{-1} B A^{-1} B^T \rho\) (A: r² × diffusion + mass on H1, B: mixed L2–H1 mass matrix, V: element volumes) and whose chain rule is its transpose. Sensitivities use element matrices computed once for unit stiffness; MMA and the stopping rules are those of section 3.17.
 
 **Verification.**
 
-- On the 3D L-bracket, MFEM reproduces OSOP's serial compliance to 1e-8 for linear and quadratic tetrahedra; on the 2D bracket (plane stress, thickness 8) to 1e-12. The sum of the element energies equals the compliance.
+- On the 3D L-bracket, MFEM reproduces AdaptOSOP's serial compliance to 1e-8 for linear and quadratic tetrahedra; on the 2D bracket (plane stress, thickness 8) to 1e-12. The sum of the element energies equals the compliance.
 - The filter keeps constants (1e-13) and its chain rule is its transpose (1e-14); the filtered compliance gradient matches central differences to 1e-7, on 1 and 3 ranks.
-- In `opt_mfem` (2D bracket, 7 375 triangles), OSOP's serial solver re-analyses the MFEM design to 4e-13. The design has the topology of OSOP's serial MMA design; its compliance (97.6, 300 iterations) is 5.5 % above the serial one (92.6, 305 iterations), because the PDE filter leaves wider gray edges than the density filter of the same radius. 2 ranks reproduce 1 rank to 5e-9.
+- In `opt_mfem` (2D bracket, 7 375 triangles), AdaptOSOP's serial solver re-analyses the MFEM design to 4e-13. The design has the topology of AdaptOSOP's serial MMA design; its compliance (97.6, 300 iterations) is 5.5 % above the serial one (92.6, 305 iterations), because the PDE filter leaves wider gray edges than the density filter of the same radius. 2 ranks reproduce 1 rank to 5e-9.
 
 **Scaling** (3D L-bracket refined twice in parallel: 337 856 tetrahedra, 200 913 DOF, 20 iterations, idle 4-core machine): 628 s on 1 rank, 346 s on 2, 214 s on 4; memory of the largest rank 1 654 → 627 MB. The solves take 90 % of the time; the mean CG iteration count (88–89) does not depend on the number of ranks.
 
@@ -545,12 +545,12 @@ In both cases the adaptive run reaches an equal or better objective with fewer D
 
 ## 5. Design export (`cad_export_reanalysis`)
 
-**Implemented** (`osop.export`, `osop export`, the `export` key of a topology optimization):
+**Implemented** (`adaptosop.export`, `adaptosop export`, the `export` key of a topology optimization):
 - element densities are averaged to the nodes; the region \(\rho \ge s\) of the piecewise-linear field is extracted by marching triangles (2D; quadrilaterals split into four triangles) or marching tetrahedra (3D; hexahedra split into 24 tetrahedra about face and body centres, so that the surface is watertight);
 - the threshold \(s\) keeps the volume of the density design; the region measure is computed exactly per simplex;
 - constrained Taubin smoothing (points stay on their mesh edges, so the surface cannot intersect itself), followed by a common shift of the points along their edges that restores the volume; small disconnected pieces are removed;
 - 2D: B-spline iso-lines and straight boundary segments become OpenCASCADE faces with holes, written as a planar STEP face and as a STEP solid extruded to the thickness, and meshed to a binary STL;
-- 3D: closed, outward-oriented binary STL and an AP214 STEP solid with smooth faces (`osop.export_smooth`, 0.16.0): the triangle surface is cut into disk-shaped patches about 8 edge lengths across (sharp edges above 40° always separate patches; farthest-point seeds, geodesic assignment, splitting of non-disk patches), patch boundaries become interpolating B-splines, each patch an OpenCASCADE filling surface (or a plane), and the faces of each closed surface are sewn into a shell (cavities and separate parts included). The solid volume (within 3%), the vertex-to-face distance (within 1.5 edge lengths) and the re-imported file are checked; the construction runs in a child process with a time limit and falls back to a faceted B-rep STEP file. Since 0.17.0 patches below 0.1 × the target area, and patches whose filling fails, are merged into a neighbour. L-bracket (`lbracket3d_adaptive`): 140 faces (86 B-spline, 54 planar) for 14 942 triangles, volume 0.3%, distance max 0.62 / mean 0.05 edge lengths, 4 s;
+- 3D: closed, outward-oriented binary STL and an AP214 STEP solid with smooth faces (`adaptosop.export_smooth`, 0.16.0): the triangle surface is cut into disk-shaped patches about 8 edge lengths across (sharp edges above 40° always separate patches; farthest-point seeds, geodesic assignment, splitting of non-disk patches), patch boundaries become interpolating B-splines, each patch an OpenCASCADE filling surface (or a plane), and the faces of each closed surface are sewn into a shell (cavities and separate parts included). The solid volume (within 3%), the vertex-to-face distance (within 1.5 edge lengths) and the re-imported file are checked; the construction runs in a child process with a time limit and falls back to a faceted B-rep STEP file. Since 0.17.0 patches below 0.1 × the target area, and patches whose filling fails, are merged into a neighbour. L-bracket (`lbracket3d_adaptive`): 140 faces (86 B-spline, 54 planar) for 14 942 triangles, volume 0.3%, distance max 0.62 / mean 0.05 edge lengths, 4 s;
 - `stl_file` geometry: a closed STL (with cavities) is filled with tetrahedra, so that exported designs can be analysed again.
 
 The benchmark optimizes SIMP cantilevers (load window at the tip, rmin = 3 elements, V = 0.3), exports them, meshes the files again and re-analyses them with the same supports and load:
@@ -566,11 +566,11 @@ The exported shapes are slightly stiffer than the density designs, which still c
 
 ## 6. Workflow
 
-One JSON project file describes the whole chain: geometry → mesh → material → constraints and loads → optimization. `osop validate` checks it without solving, and `osop run` produces a result folder with provenance. Thirty-seven example projects are in `examples/`.
+One JSON project file describes the whole chain: geometry → mesh → material → constraints and loads → optimization. `adaptosop validate` checks it without solving, and `adaptosop run` produces a result folder with provenance. Thirty-seven example projects are in `examples/`.
 
-**FreeCAD workbench (0.17.0).** `osop/freecad_workbench/OSOP` is a FreeCAD workbench (installed with `osop freecad install`). A study is a document group that links the solid and holds supports and loads (Part::FeaturePython objects that reference faces); material, problem (minimum compliance, with or without a stress limit, or minimum volume with a stress limit), mesh size and optimizer are properties. *Run* exports the solid to STEP, writes the OSOP project (a `cad_file` geometry whose groups are points on the selected faces, a total force converted to a traction over the face area) and runs `osop run` as a separate process (its own Python; FreeCAD's library paths are removed from its environment), polled by a timer so that FreeCAD stays responsive. The design (`design.step`) is imported into the document. The new `points` group selector picks, for each point, the boundary entity within `tol` (default 1e-4 × model size) of it, preferring the trimmed face that contains it when the untrimmed surfaces of several faces pass through the point; a point near no face is an error. Tested: the project builder and selector with pytest; a complete study inside `freecadcmd`; the GUI commands (new study, support, load, check, run in the background, import) in FreeCAD 26.3 under Xvfb, including saving and reopening the document.
+**FreeCAD workbench (0.17.0).** `adaptosop/freecad_workbench/AdaptOSOP` is a FreeCAD workbench (installed with `adaptosop freecad install`). A study is a document group that links the solid and holds supports and loads (Part::FeaturePython objects that reference faces); material, problem (minimum compliance, with or without a stress limit, or minimum volume with a stress limit), mesh size and optimizer are properties. *Run* exports the solid to STEP, writes the AdaptOSOP project (a `cad_file` geometry whose groups are points on the selected faces, a total force converted to a traction over the face area) and runs `adaptosop run` as a separate process (its own Python; FreeCAD's library paths are removed from its environment), polled by a timer so that FreeCAD stays responsive. The design (`design.step`) is imported into the document. The new `points` group selector picks, for each point, the boundary entity within `tol` (default 1e-4 × model size) of it, preferring the trimmed face that contains it when the untrimmed surfaces of several faces pass through the point; a point near no face is an error. Tested: the project builder and selector with pytest; a complete study inside `freecadcmd`; the GUI commands (new study, support, load, check, run in the background, import) in FreeCAD 26.3 under Xvfb, including saving and reopening the document.
 
-**Adaptive mesh by default.** Since 0.10.0 topology optimization (SIMP, frequency, MMA / GCMMA / IPOPT / SLSQP) runs on an adaptive mesh unless the project sets `"adaptive": false` or `osop run --no-adaptive` is used; `mesh.h` is then the design resolution (start 2h, refined to h/2 along the design boundary, coarsened to 4h in the void). BESO, quadrilateral/hexahedral and quadratic meshes run on a uniform mesh, and the log, `results.json` and `osop validate` report the choice and the reason.
+**Adaptive mesh by default.** Since 0.10.0 topology optimization (SIMP, frequency, MMA / GCMMA / IPOPT / SLSQP) runs on an adaptive mesh unless the project sets `"adaptive": false` or `adaptosop run --no-adaptive` is used; `mesh.h` is then the design resolution (start 2h, refined to h/2 along the design boundary, coarsened to 4h in the void). BESO, quadrilateral/hexahedral and quadratic meshes run on a uniform mesh, and the log, `results.json` and `adaptosop validate` report the choice and the reason.
 
 | 3D L-bracket (tet4) | Adaptive mesh | Uniform mesh |
 |---|---|---|
@@ -583,7 +583,7 @@ In 3D the adaptive mesh matches the uniform design with about 20% fewer DOF for 
 
 ### 6.1 Robustness test matrix {#robustness-test-matrix}
 
-`python -m osop.benchmarks.robustness OUTDIR` runs every configuration on four 3D parts: a cantilever box, an L-bracket, a bracket plate with holes and an angle bracket imported from STEP (`cad_angle`). Each case is a separate `osop run` with default settings (adaptive mesh included) and a time limit of 600 s. The limits are derived from the solid part: stress limit 2.5 × the 99th-percentile von Mises stress, frequency limit 0.8 × its first frequency, buckling limit 0.3 × its first load factor, volume fraction 0.3. A case is *ok* when it ends with all constraints met, *infeasible* when it ends with a violated constraint, and *timeout* when it does not finish in time. The runs used a shared 4-core machine.
+`python -m adaptosop.benchmarks.robustness OUTDIR` runs every configuration on four 3D parts: a cantilever box, an L-bracket, a bracket plate with holes and an angle bracket imported from STEP (`cad_angle`). Each case is a separate `adaptosop run` with default settings (adaptive mesh included) and a time limit of 600 s. The limits are derived from the solid part: stress limit 2.5 × the 99th-percentile von Mises stress, frequency limit 0.8 × its first frequency, buckling limit 0.3 × its first load factor, volume fraction 0.3. A case is *ok* when it ends with all constraints met, *infeasible* when it ends with a violated constraint, and *timeout* when it does not finish in time. The runs used a shared 4-core machine.
 
 **Baseline (0.11.0, default mesh, 12 configurations × 4 parts).** 15 of 48 cases ended ok, 3 infeasible (BESO with a stress objective), and 30 timed out. All four OC/BESO configurations finish in 9–365 s. Every MMA, GCMMA and IPOPT configuration with stress, frequency or buckling responses exceeded 600 s except two on the smallest part. On this machine the gradient-based 3D runs with default settings need longer than the time limit, which is what the pre-flight run-time estimate ([Reliability](user-guide/reliability.md)) now warns about.
 
@@ -652,12 +652,12 @@ The L-bracket run with output takes 230 s instead of 794 s. The remaining timeou
 | bracket plate | 0.449 | 0.471 | 0.478 |
 
 - **The new limits are met by every optimizer on every part, but on three parts only on the uniform mesh.** In 9 of the 12 cases the adaptive attempt ended above the limit (box 5–8%, L-bracket 5–29%, angle bracket 58–75%), and the automatic retry on a uniform mesh met it. The limit was derived on the uniform mesh; the refined adaptive mesh resolves the stress peaks at corners and edges better and finds higher stresses there (the same effect as for buckling below). The uniform-mesh design is therefore not safer, only less accurately analysed: a stress limit should be checked on the mesh it was set on. The bracket plate met the limit at the first, adaptive attempt.
-- **Infeasible by design.** After the first attempt OSOP solved the minimum-volume companion problem (17–25 s), found that the limit needs about 0.44 of the volume instead of 0.3, skipped the retries and reported the volume needed. The `_tight` cases are now 53–75 s faster than in 0.13.0, where two retries ran in vain. On the angle bracket the old limit is attainable (the compliance-design stress there is only 1.15 times the limit) and the case ends ok.
+- **Infeasible by design.** After the first attempt AdaptOSOP solved the minimum-volume companion problem (17–25 s), found that the limit needs about 0.44 of the volume instead of 0.3, skipped the retries and reported the volume needed. The `_tight` cases are now 53–75 s faster than in 0.13.0, where two retries ran in vain. On the angle bracket the old limit is attainable (the compliance-design stress there is only 1.15 times the limit) and the case ends ok.
 - **The suggestion is a lower bound.** The companion runs on a uniform mesh; the minimum-volume runs on the adaptive mesh needed 2–20% more material (0.478–0.521). With `"on_infeasible": "relax_volume"` the box ended feasible at the suggested 0.466 (stress 33.0 for a limit of 32.2, within the 5% tolerance of the p-norm).
 
 ### 6.2 Linear solvers and parallel runs
 
-The optimization loops keep one solver object per run (`osop.fem.linsolve`), which reuses the factorization for adjoint and eigenvalue solves, keeps PARDISO's symbolic analysis and the multigrid hierarchy across iterations and warm-starts CG. `"solver": {"method": "auto"}` chooses SuperLU, Intel MKL PARDISO (pypardiso), PETSc GAMG or pyamg by problem size; under `mpiexec` the PETSc method assembles and solves in parallel. The global matrix is assembled into a fixed sparsity pattern (one weighted sum per entry) instead of being sorted again in every iteration. The user guide page [Linear solvers and large models](user-guide/solvers.md) gives the details; for 12 SIMP-like iterations on a 3D box (0.13.0, idle 4-core machine):
+The optimization loops keep one solver object per run (`adaptosop.fem.linsolve`), which reuses the factorization for adjoint and eigenvalue solves, keeps PARDISO's symbolic analysis and the multigrid hierarchy across iterations and warm-starts CG. `"solver": {"method": "auto"}` chooses SuperLU, Intel MKL PARDISO (pypardiso), PETSc GAMG or pyamg by problem size; under `mpiexec` the PETSc method assembles and solves in parallel. The global matrix is assembled into a fixed sparsity pattern (one weighted sum per entry) instead of being sorted again in every iteration. The user guide page [Linear solvers and large models](user-guide/solvers.md) gives the details; for 12 SIMP-like iterations on a 3D box (0.13.0, idle 4-core machine):
 
 | Free DOF | SuperLU | PARDISO | PETSc GAMG | PETSc GAMG, 2 MPI ranks (0.12.0) |
 |---|---|---|---|---|
@@ -679,7 +679,7 @@ All solvers agree on the compliance to 8–10 digits, and a full SIMP run on two
 | AMR | Remeshing with triangles (2D) and tetrahedra (3D) of order 1 or 2; quadrilateral and hexahedral meshes are not adapted. In 3D the size field is interpolated by inverse-distance weighting. Adaptive topology optimization is the default, but BESO cannot use it. Stress-constrained IPOPT on strongly graded 3D meshes can fail (restoration phase); it then falls back to MMA, which ends feasible but slowly, with no gain over a uniform mesh in the L-bracket study. |
 | Nonlinear and multiphysics | Hyperelasticity: dead loads, 2D plane strain only, no follower pressure, no arc-length control (snap-through and buckling paths are not followed). Plasticity: small strain, isotropic hardening, plane strain and 3D (no plane stress). Thermal coupling is one-way (temperature → stress). Dynamics: linear, homogeneous supports. Topology optimization is coupled with steady conduction, thermal stress and hyperelasticity (section 3.16), with compliance-type responses only (no stress responses); plasticity, transient and dynamic analyses are not coupled. |
 | Topology | OC and BESO: compliance (one or several load cases), stress (BESO, weighted with compliance) and fundamental frequency objectives with one volume constraint. MMA / GCMMA (built in) and IPOPT / SLSQP (optional): any objective with several volume, compliance, stress, frequency and buckling constraints (sections 3.10–3.11, 3.14), at a higher computational cost than OC. Buckling responses use the first load case only. The exact Hessian is limited to compliance and volume and is much slower than L-BFGS beyond a few hundred elements (section 3.13). BESO is not combined with adaptive refinement. |
-| Distributed optimization | `osop.dist`: compliance with a volume constraint (one load case, MMA) on box and rectangle geometries meshed as structured grids. `osop.mfem_core` (MFEM backend): the same problem on unstructured meshes of any geometry, with uniform parallel refinement but no adaptive refinement between cycles; quadratic tetrahedra are slow with BoomerAMG. Neither has other responses. The STL/STEP export gathers the densities on rank 0 (up to 2·10⁶ elements by default; not after a parallel refinement). |
+| Distributed optimization | `adaptosop.dist`: compliance with a volume constraint (one load case, MMA) on box and rectangle geometries meshed as structured grids. `adaptosop.mfem_core` (MFEM backend): the same problem on unstructured meshes of any geometry, with uniform parallel refinement but no adaptive refinement between cycles; quadratic tetrahedra are slow with BoomerAMG. Neither has other responses. The STL/STEP export gathers the densities on rank 0 (up to 2·10⁶ elements by default; not after a parallel refinement). |
 | Buckling | Linear (bifurcation) buckling only; no imperfections or post-buckling path. Frame sizing does not check member buckling. |
 | Frequency | OC heuristic with a step safeguard: ω1 oscillates at high projection sharpness (section 3.7). |
 | RBF shape | Adjoint gradients with semi-analytic element derivatives; the hole parametrization is polar (star-shaped holes). |
@@ -691,7 +691,7 @@ All solvers agree on the compliance to 8–10 digits, and a full SIMP run on two
 
 ```bash
 pip install -e ".[dev,mcp,ipopt,amg]" && pytest -q   # all tests
-osop bench run -o docs/benchmarks             # 44 benchmarks + figures
+adaptosop bench run -o docs/benchmarks             # 44 benchmarks + figures
 python examples/make_figures.py               # CAD/mesh and FEM figures
 ```
 

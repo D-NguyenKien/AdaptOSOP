@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Reliability features: pre-flight checks, plain-language diagnosis, automatic retry with
 fallbacks, and the quality / gradation control of adaptive 3D remeshing."""
 import copy
@@ -9,12 +9,12 @@ import sys
 import numpy as np
 import pytest
 
-from osop import diagnose
-from osop import mesh as M
-from osop.amr.adapt import limit_gradation, remesh
-from osop.model import Mesh
-from osop.preflight import concave_nodes, preflight
-from osop.workflow import RunError, run_project
+from adaptosop import diagnose
+from adaptosop import mesh as M
+from adaptosop.amr.adapt import limit_gradation, remesh
+from adaptosop.model import Mesh
+from adaptosop.preflight import concave_nodes, preflight
+from adaptosop.workflow import RunError, run_project
 
 BASE = {"name": "c", "geometry": {"type": "rectangle", "L": 2.0, "H": 1.0}, "mesh": {"h": 0.1},
         "material": {"E": 1.0, "nu": 0.3},
@@ -108,7 +108,7 @@ def test_preflight_singular_supports():
 
 
 def test_free_rigid_motions_3d_and_pieces():
-    from osop.preflight import free_rigid_motions
+    from adaptosop.preflight import free_rigid_motions
     m = M.structured_hex(2, 1, 1, 2.0, 1.0, 1.0)
     left = np.flatnonzero(np.isclose(m.nodes[:, 0], 0))
     assert free_rigid_motions(m, (left[:, None] * 3 + np.arange(3)).ravel()) == []
@@ -154,7 +154,7 @@ def test_fallback_order():
 
 # ------------------------------------------------------------------------------------ retry
 def test_retry_keeps_best_attempt(tmp_path, monkeypatch):
-    import osop.workflow as W
+    import adaptosop.workflow as W
     calls = []
 
     def fake(project, outdir, verbose=True):
@@ -190,7 +190,7 @@ def test_retry_unattainable_stress_is_not_retried(tmp_path):
 
 
 def test_run_error_on_failure(tmp_path, monkeypatch):
-    import osop.workflow as W
+    import adaptosop.workflow as W
 
     def boom(project, outdir, verbose=True):
         raise np.linalg.LinAlgError("Matrix is exactly singular")
@@ -206,7 +206,7 @@ def test_cli_plain_message_on_failure(tmp_path):
     p["boundary_conditions"] = []                      # nothing supported: singular
     f = tmp_path / "p.json"
     f.write_text(json.dumps(p))
-    r = subprocess.run([sys.executable, "-m", "osop.cli", "run", str(f), "-o", str(tmp_path / "o")],
+    r = subprocess.run([sys.executable, "-m", "adaptosop.cli", "run", str(f), "-o", str(tmp_path / "o")],
                        capture_output=True, text=True)
     assert r.returncode == 2
     assert "could not complete" in r.stderr and "Traceback" not in r.stderr

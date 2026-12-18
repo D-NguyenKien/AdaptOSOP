@@ -4,17 +4,17 @@
 
 ## 1. Get a STEP file
 
-Export your part as STEP (`.step` / `.stp`), IGES or BREP. To follow along without a CAD program, let OSOP export its own 3D bracket:
+Export your part as STEP (`.step` / `.stp`), IGES or BREP. To follow along without a CAD program, let AdaptOSOP export its own 3D bracket:
 
 ```bash
-osop cad '{"type": "bracket3d"}' -o bracket.step
+adaptosop cad '{"type": "bracket3d"}' -o bracket.step
 ```
 
 This bracket is 120 × 60 × 8 mm, with holes of radius 5 mm at (12, 12), (12, 48) and (108, 30).
 
 ## 2. Name the faces you need
 
-An imported file has no names. Boundary conditions and loads need named groups, and OSOP selects them with **bounding boxes**: every face that lies completely inside the box `[xmin, ymin, zmin, xmax, ymax, zmax]` joins the group.
+An imported file has no names. Boundary conditions and loads need named groups, and AdaptOSOP selects them with **bounding boxes**: every face that lies completely inside the box `[xmin, ymin, zmin, xmax, ymax, zmax]` joins the group.
 
 ```json
 {
@@ -43,7 +43,7 @@ An imported file has no names. Boundary conditions and loads need named groups, 
 ```python
 import json, subprocess
 
-subprocess.run(["osop", "cad", '{"type": "bracket3d"}', "-o", "bracket.step"], check=True)
+subprocess.run(["adaptosop", "cad", '{"type": "bracket3d"}', "-o", "bracket.step"], check=True)
 project = {
     "name": "my_part",
     "geometry": {"type": "cad_file", "path": "bracket.step",
@@ -57,7 +57,7 @@ project = {
 }
 json.dump(project, open("my_part.json", "w"), indent=2)
 
-from osop.workflow import validate_project, run_project
+from adaptosop.workflow import validate_project, run_project
 check = validate_project(project)
 print(check["valid"], check["mesh"]["etype"], check["mesh"]["n_dofs"], "DOF")
 print("named sets:", check["mesh"]["node_sets"])
@@ -70,6 +70,6 @@ print("max von Mises [MPa]:", round(summary["results"]["max_von_mises"], 2))
 
 ## Notes
 
-- 2D parts: export a planar face (a surface) and give 2D boxes with z = 0. OSOP then meshes with triangles (or quads with `"quad": true`) and uses `material.thickness`.
+- 2D parts: export a planar face (a surface) and give 2D boxes with z = 0. AdaptOSOP then meshes with triangles (or quads with `"quad": true`) and uses `material.thickness`.
 - Groups can also be added to the built-in geometries, to name extra edges or faces.
 - Large parts: start with a coarse `h`, check the results, then refine.

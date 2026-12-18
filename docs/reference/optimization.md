@@ -1,21 +1,21 @@
 # Optimization
 
-::: osop.opt.topology
+::: adaptosop.opt.topology
 
-::: osop.opt.shape_rbf
+::: adaptosop.opt.shape_rbf
 
-::: osop.opt.sizing
+::: adaptosop.opt.sizing
 
-::: osop.opt.beso
+::: adaptosop.opt.beso
 
-::: osop.opt.stress
+::: adaptosop.opt.stress
 
-::: osop.opt.frequency
+::: adaptosop.opt.frequency
 
-::: osop.opt.frame_sizing
+::: adaptosop.opt.frame_sizing
 
-::: osop.opt.gradient
+::: adaptosop.opt.gradient
 
-::: osop.opt.mma
+::: adaptosop.opt.mma
 
-::: osop.opt.buckling
+::: adaptosop.opt.buckling

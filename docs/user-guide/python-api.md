@@ -4,15 +4,15 @@ Everything the CLI does is also available from Python. The API has four layers.
 
 | Layer | Modules | Use it to |
 |---|---|---|
-| Workflow | `osop.workflow` | run or validate a project dictionary in one call |
-| Model and mesh | `osop.model`, `osop.mesh`, `osop.geometry` | build meshes, materials, BCs and loads |
-| Solvers | `osop.fem`, `osop.opt.*`, `osop.amr.*` | analysis, optimization, adaptivity |
-| I/O and plots | `osop.io`, `osop.viz` | VTU/JSON output, CalculiX, matplotlib plots |
+| Workflow | `adaptosop.workflow` | run or validate a project dictionary in one call |
+| Model and mesh | `adaptosop.model`, `adaptosop.mesh`, `adaptosop.geometry` | build meshes, materials, BCs and loads |
+| Solvers | `adaptosop.fem`, `adaptosop.opt.*`, `adaptosop.amr.*` | analysis, optimization, adaptivity |
+| I/O and plots | `adaptosop.io`, `adaptosop.viz` | VTU/JSON output, CalculiX, matplotlib plots |
 
 ## Workflow layer
 
 ```python
-from osop.workflow import load_project, validate_project, run_project
+from adaptosop.workflow import load_project, validate_project, run_project
 
 project = load_project("examples/bracket_fem.json")
 report = validate_project(project)         # {"valid", "errors", "warnings", "mesh"}
@@ -24,9 +24,9 @@ if report["valid"]:
 
 ```python
 import numpy as np
-from osop import mesh
-from osop.model import Material, LoadCase, DirichletBC, NodalLoad, TractionLoad
-from osop.fem import solve, element_stress, von_mises
+from adaptosop import mesh
+from adaptosop.model import Material, LoadCase, DirichletBC, NodalLoad, TractionLoad
+from adaptosop.fem import solve, element_stress, von_mises
 
 m = mesh.generate({"type": "rectangle", "L": 100, "H": 20}, h=2.0, quad=True)
 mat = Material(E=210e3, nu=0.3, thickness=5.0)
@@ -65,7 +65,7 @@ DirichletBC(nodes, (0, 1), value=lambda X: np.column_stack([1e-3 * X[:, 0], 0 * 
 ## Plots and files
 
 ```python
-from osop import viz, io
+from adaptosop import viz, io
 viz.save(viz.plot_mesh(m), "mesh.png")
 viz.save(viz.plot_field(m, nodal_values, deformed=res.displacement, scale=100), "field.png")
 io.write_vtu("out.vtu", m, point_data={"u": res.displacement}, cell_data={"vm": vm})
@@ -73,6 +73,6 @@ io.write_vtu("out.vtu", m, point_data={"u": res.displacement}, cell_data={"vm": 
 
 ## CalculiX cross-check
 
-If `ccx` is installed, `osop.io.run_ccx(mesh, material, F, fixed, values)` solves the same discrete problem with CalculiX and returns its displacement vector (`io.ccx_available()` checks for it).
+If `ccx` is installed, `adaptosop.io.run_ccx(mesh, material, F, fixed, values)` solves the same discrete problem with CalculiX and returns its displacement vector (`io.ccx_available()` checks for it).
 
 The full list of classes and functions is in the [API reference](../reference/model.md).

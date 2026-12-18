@@ -1,17 +1,17 @@
 # Workflow and I/O
 
-::: osop.workflow
+::: adaptosop.workflow
 
-::: osop.preflight
+::: adaptosop.preflight
 
-::: osop.diagnose
+::: adaptosop.diagnose
 
-::: osop.io
+::: adaptosop.io
 
-::: osop.export
+::: adaptosop.export
 
-::: osop.viz
+::: adaptosop.viz
 
-::: osop.mcp_server
+::: adaptosop.mcp_server
     options:
       members: [about, list_capabilities, list_examples, get_example, validate_project, mesh_geometry, run_project, list_runs, get_run_results, list_benchmarks, run_benchmark, main]

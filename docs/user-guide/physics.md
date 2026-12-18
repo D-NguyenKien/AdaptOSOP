@@ -1,6 +1,6 @@
 # Heat transfer, dynamics and nonlinear analysis
 
-Besides linear statics and modal analysis, OSOP solves heat conduction, thermal stress, structural dynamics and two kinds of nonlinear statics. All of them run on every continuum element (tri3/6, quad4/8/9, tet4/10, hex8/20), in 2D and 3D, from Python or from a project file (`analysis.type`). Each is verified against analytical solutions in the [Benchmark Hub](../benchmarks.md).
+Besides linear statics and modal analysis, AdaptOSOP solves heat conduction, thermal stress, structural dynamics and two kinds of nonlinear statics. All of them run on every continuum element (tri3/6, quad4/8/9, tet4/10, hex8/20), in 2D and 3D, from Python or from a project file (`analysis.type`). Each is verified against analytical solutions in the [Benchmark Hub](../benchmarks.md).
 
 ## Material properties
 
@@ -38,7 +38,7 @@ Boundaries without a condition are insulated. In 2D the material thickness multi
 **Transient** analysis (`"type": "transient_heat"`) adds `dt`, `n_steps`, the initial temperature `T0` (default 0), `theta` and `save_every`. The default `theta = 1` (backward Euler) is L-stable and handles sudden changes, such as a step in a boundary temperature. `theta = 0.5` (Crank–Nicolson) is second-order accurate for smooth data, but oscillates after such steps. `results.vtu` holds one temperature field per saved step.
 
 ```python
-from osop.fem.thermal import Convection, FixedTemperature, ThermalCase, solve_heat, solve_heat_transient
+from adaptosop.fem.thermal import Convection, FixedTemperature, ThermalCase, solve_heat, solve_heat_transient
 case = ThermalCase([FixedTemperature(mesh.node_sets["inner"], 300.0)],
                    [Convection(mesh.facet_sets["outer"], h=5e-4, T_inf=20.0)])
 res = solve_heat(mesh, material, case)            # res.T, res.flux(material), res.heat_rate
@@ -49,7 +49,7 @@ res = solve_heat(mesh, material, case)            # res.T, res.flux(material), r
 `"type": "thermal_stress"` first solves steady conduction, then a static analysis with the thermal strain \(\alpha (T - T_\text{ref})\), with the project's boundary conditions and loads. `analysis.T_ref` (default 0) is the stress-free temperature. Plane strain includes the out-of-plane constraint, so the in-plane thermal strain is \((1+\nu)\alpha\Delta T\). With `analysis.temperature` the whole part is at that uniform temperature and no conduction analysis (and no `thermal` section) is needed.
 
 ```python
-from osop.fem.thermal import solve_thermal_stress, thermal_element_stress
+from adaptosop.fem.thermal import solve_thermal_stress, thermal_element_stress
 r = solve_thermal_stress(mesh, material, loadcase, T, T_ref=20.0)
 sigma = thermal_element_stress(mesh, material, r.u, T, 20.0)       # D (eps - eps_th)
 ```
@@ -70,7 +70,7 @@ The load case vector \(F_0\) is scaled by an amplitude \(a(t)\). Damping is Rayl
 **Harmonic response** (`"type": "harmonic"`) solves \((K(1 + i\eta) - \omega^2 M + i\omega C)\,U = F_0\) at each frequency of `frequencies` (a list, or `{"min", "max", "n"}`), with an optional structural `loss_factor` η. The results hold the maximum amplitude at each frequency and the peak frequency; `results.vtu` holds the response at the peak.
 
 ```python
-from osop.fem.dynamics import harmonic_response, newmark, rayleigh_coefficients
+from adaptosop.fem.dynamics import harmonic_response, newmark, rayleigh_coefficients
 a0, a1 = rayleigh_coefficients(0.02, f1, f2)
 r = newmark(mesh, material, loadcase, dt=1e-5, n_steps=500, amplitude=lambda t: 1.0, damping=(a0, a1))
 h = harmonic_response(mesh, material, loadcase, frequencies, damping=(a0, a1))
@@ -86,7 +86,7 @@ h = harmonic_response(mesh, material, loadcase, frequencies, damping=(a0, a1))
 Both tangents are exact, which the tests check against finite differences, so Newton converges quadratically (three iterations per increment on the uniaxial benchmarks).
 
 ```python
-from osop.fem.nonlinear import NonlinearOptions, solve_hyperelastic, solve_plastic
+from adaptosop.fem.nonlinear import NonlinearOptions, solve_hyperelastic, solve_plastic
 r = solve_plastic(mesh, material, loadcase, NonlinearOptions(n_steps=10))
 r.load_factors, r.u[-1], r.state["alpha"], r.converged
 ```
