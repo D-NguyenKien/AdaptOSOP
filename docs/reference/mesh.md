@@ -1,5 +1,5 @@
 # Geometry and mesh
 
-::: osop.geometry
+::: adaptosop.geometry
 
-::: osop.mesh
+::: adaptosop.mesh

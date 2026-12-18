@@ -1,10 +1,10 @@
 # Distributed optimization (MPI)
 
-For models with millions of degrees of freedom (DOF), OSOP has a fully distributed topology optimizer, `osop.dist`. Every MPI rank holds only its own block of the model: its nodes and elements, its densities, its rows of the filter, its part of the stiffness matrix and its share of the optimizer update. No rank holds the whole model, so the model can grow with the number of ranks. The design follows TopOpt_in_PETSc (Aage, Andreassen and Lazarov, 2015).
+For models with millions of degrees of freedom (DOF), AdaptOSOP has a fully distributed topology optimizer, `adaptosop.dist`. Every MPI rank holds only its own block of the model: its nodes and elements, its densities, its rows of the filter, its part of the stiffness matrix and its share of the optimizer update. No rank holds the whole model, so the model can grow with the number of ranks. The design follows TopOpt_in_PETSc (Aage, Andreassen and Lazarov, 2015).
 
 ![Designs of the distributed optimizer](../figures/distributed_designs.png)
 
-The parallel solver of [Linear solvers and large models](solvers.md#parallel-runs-with-mpi-and-petsc) works differently: there, rank 0 keeps the mesh, the densities and the optimizer, and the other ranks only help with the linear solves. That solver runs every OSOP problem (any geometry, constraint and method). The distributed optimizer runs one problem type, on a structured grid, but at any size.
+The parallel solver of [Linear solvers and large models](solvers.md#parallel-runs-with-mpi-and-petsc) works differently: there, rank 0 keeps the mesh, the densities and the optimizer, and the other ranks only help with the linear solves. That solver runs every AdaptOSOP problem (any geometry, constraint and method). The distributed optimizer runs one problem type, on a structured grid, but at any size.
 
 ## Usage
 
@@ -25,7 +25,7 @@ Set `"distributed": true` in a topology optimization and run under MPI:
 ```
 
 ```bash
-mpiexec -n 4 osop run examples/cantilever3d_distributed.json
+mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json
 ```
 
 Without `mpiexec` the same project runs on one process. With Open MPI inside containers, add `--allow-run-as-root`.
@@ -80,19 +80,19 @@ Stopping: the largest density change is below `tol` (default 0.01), or the compl
 4. **Filter.** The filter is a distributed matrix built from the ghost cells of each block. The filtered densities and the chain rule of the sensitivities are each one matrix-vector product (the transpose for the chain rule).
 5. **MMA.** Each rank updates its own densities.
     - The dual problem of the MMA subproblem has one multiplier per constraint. Its sums over the elements are global sums.
-    - All sums of one dual evaluation go through one reduction to rank 0 and one broadcast. Every rank then follows exactly the same dual iterations (`osop.opt.mma` with `allsum`).
+    - All sums of one dual evaluation go through one reduction to rank 0 and one broadcast. Every rank then follows exactly the same dual iterations (`adaptosop.opt.mma` with `allsum`).
 
 Only PETSc's own messages (ghost values in matrix products and the solver), a few scalars and the dual sums cross the ranks.
 
 ## Verification
 
-- **Distributed solve against the serial solver.** On the same grid, densities and load, the compliance of the distributed solve matches OSOP's serial direct solver to 10⁻⁸ in 2D and 3D, with geometric and with algebraic multigrid (`tests/test_distributed.py`).
+- **Distributed solve against the serial solver.** On the same grid, densities and load, the compliance of the distributed solve matches AdaptOSOP's serial direct solver to 10⁻⁸ in 2D and 3D, with geometric and with algebraic multigrid (`tests/test_distributed.py`).
 - **Filter.** The filtered densities of a uniform design are 1. The chain rule is the exact transpose of the filter.
 - **MMA with distributed variables.** On a vector split between two "ranks", MMA takes the same step as on the whole vector.
 - **2 ranks against 1.** The same project on 2 MPI ranks and on one process gives the same compliance to 10⁻⁹ after 30 iterations, with CG tolerance 10⁻¹⁰.
 - **Benchmark `opt_distributed`** (half MBB beam, 120 × 40 grid, 50 % material):
     - The serial direct solver re-analyses the distributed design and gets the same compliance to 3·10⁻¹³.
-    - The distributed optimizer stops after 56 iterations with compliance 205.1. OSOP's serial MMA optimizer on the same grid reaches 200.6 after 305 iterations, 2.2 % lower. The two designs differ in a few thin members (see the [Benchmark Hub](../benchmarks.md)).
+    - The distributed optimizer stops after 56 iterations with compliance 205.1. AdaptOSOP's serial MMA optimizer on the same grid reaches 200.6 after 305 iterations, 2.2 % lower. The two designs differ in a few thin members (see the [Benchmark Hub](../benchmarks.md)).
 
 ## Measured performance
 

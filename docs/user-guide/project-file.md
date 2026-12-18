@@ -1,6 +1,6 @@
 # Project file reference
 
-A project file is a JSON document that fully describes one run. You can run it with `osop run`, check it with `osop validate`, or send it to the MCP tool `run_project`. Ready-made examples are in `examples/`.
+A project file is a JSON document that fully describes one run. You can run it with `adaptosop run`, check it with `adaptosop validate`, or send it to the MCP tool `run_project`. Ready-made examples are in `examples/`.
 
 ```json
 {
@@ -27,7 +27,7 @@ A project file is a JSON document that fully describes one run. You can run it w
 | `analysis` | no | `{"type": "static"}` (default), `"modal"`, `"buckling"`, or one of the analyses of [Heat, dynamics and nonlinear analysis](physics.md) |
 | `thermal` | no* | temperatures and heat loads (*required by the heat and thermal-stress analyses) |
 | `solver` | no | `{"method": "direct" \| "amg" \| "petsc" \| "cg" \| "auto"}` for static analyses |
-| `optimization` | no | without it, OSOP runs the analysis only |
+| `optimization` | no | without it, AdaptOSOP runs the analysis only |
 
 ## `mesh`
 
@@ -230,7 +230,7 @@ Results: `objective_value`, `constraints` (value, limit, satisfied), `feasible`,
 
 ## Outputs
 
-`osop run project.json -o OUTDIR` writes:
+`adaptosop run project.json -o OUTDIR` writes:
 
 | File | Content |
 |---|---|

@@ -1,11 +1,11 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Adaptive mesh as the default of topology optimization, and how to switch it off."""
 import json
 
 import pytest
 
-from osop.cli import main as cli_main
-from osop.workflow import adaptive_setting, run_project, validate_project
+from adaptosop.cli import main as cli_main
+from adaptosop.workflow import adaptive_setting, run_project, validate_project
 
 
 def project(**opt):

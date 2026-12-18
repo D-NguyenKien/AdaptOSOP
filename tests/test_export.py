@@ -1,18 +1,18 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""Design export to STEP / STL (osop.export)."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Design export to STEP / STL (adaptosop.export)."""
 import json
 import os
 
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.cli import main as cli_main
-from osop.export import (ExportOptions, _region_measure, _simplices, design_contours, design_surface,
+from adaptosop import mesh as M
+from adaptosop.cli import main as cli_main
+from adaptosop.export import (ExportOptions, _region_measure, _simplices, design_contours, design_surface,
                          export_design, mesh_volume, nodal_density, read_stl, step_volume, surface_check,
                          write_faceted_step, write_stl)
-from osop.io import read_vtu, write_vtu
-from osop.workflow import run_project, validate_project
+from adaptosop.io import read_vtu, write_vtu
+from adaptosop.workflow import run_project, validate_project
 
 
 def ring_density(mesh, r_in=0.25, r_out=0.45, centre=(0.5, 0.5)):
@@ -161,20 +161,20 @@ def test_smooth_step_falls_back_to_faceted(tmp_path):
 
 def test_smooth_step_parts_and_voids(tmp_path):
     """Two separate solids, one with a cavity: three closed surfaces grouped into two parts."""
-    from osop.export_smooth import segment, solid_parts
+    from adaptosop.export_smooth import segment, solid_parts
     m = M.structured_hex(16, 8, 8, 2.0, 1.0, 1.0)
     c = m.centroids()
     d = np.linalg.norm(c - [0.5, 0.5, 0.5], axis=1)
     x = np.where(((d < 0.4) & (d > 0.2)) | (np.linalg.norm(c - [1.5, 0.5, 0.5], axis=1) < 0.35), 1.0, 1e-3)
     V, F, info = design_surface(m, x, ExportOptions(smooth=5, min_part=0))
-    from osop.export import _components
+    from adaptosop.export import _components
     comp = _components(F, len(V))[F[:, 0]]
     parts = solid_parts(V, F, comp)
     assert len(parts) == 2 and sorted(len(v) for _, v in parts) == [0, 1]
     labels = segment(V, F, boundary=info["on_boundary"])
     for p in range(labels.max() + 1):              # every patch is a disk inside one surface
         assert len(np.unique(comp[labels == p])) == 1
-    from osop.export_smooth import smooth_step_isolated
+    from adaptosop.export_smooth import smooth_step_isolated
     s = smooth_step_isolated(str(tmp_path / "parts.step"), V, F, boundary=info["on_boundary"], timeout=120)
     assert s["n_parts"] == 2 and s["volume_error"] < 0.02
     assert abs(step_volume(str(tmp_path / "parts.step")) / mesh_volume(V, F) - 1) < 0.02

@@ -1,17 +1,17 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Error estimation and adaptive refinement with quadratic elements."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.amr.adapt import AMROptions, adaptive_fem
-from osop.amr.estimator import spr_recovery, zz_estimator
-from osop.benchmarks.analytic import kirsch_stress
-from osop.benchmarks.errors import energy_error
-from osop.benchmarks.fem_benchmarks import _bending_field, kirsch_problem
-from osop.fem import solve
-from osop.model import DirichletBC, LoadCase, Material
-from osop.workflow import validate_project
+from adaptosop import mesh as M
+from adaptosop.amr.adapt import AMROptions, adaptive_fem
+from adaptosop.amr.estimator import spr_recovery, zz_estimator
+from adaptosop.benchmarks.analytic import kirsch_stress
+from adaptosop.benchmarks.errors import energy_error
+from adaptosop.benchmarks.fem_benchmarks import _bending_field, kirsch_problem
+from adaptosop.fem import solve
+from adaptosop.model import DirichletBC, LoadCase, Material
+from adaptosop.workflow import validate_project
 
 MAT = Material(1.0, 0.3)
 

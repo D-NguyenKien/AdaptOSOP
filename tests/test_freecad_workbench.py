@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """FreeCAD workbench: project files from a study (no FreeCAD needed), face selection by points,
 installation; and, when FreeCADCmd is available, a study run inside FreeCAD."""
 import json
@@ -9,12 +9,12 @@ import sys
 
 import pytest
 
-from osop import mesh as M
-from osop.freecad_workbench import WORKBENCH, install, mod_dirs
-from osop.workflow import run_project, validate_project
+from adaptosop import mesh as M
+from adaptosop.freecad_workbench import WORKBENCH, install, mod_dirs
+from adaptosop.workflow import run_project, validate_project
 
 sys.path.insert(0, WORKBENCH)
-from osop_fc.project import build_project, check_study, safe_name, summary  # noqa: E402
+from adaptosop_fc.project import build_project, check_study, safe_name, summary  # noqa: E402
 
 
 def _study(step):
@@ -51,7 +51,7 @@ def test_study_checks():
 
 def test_point_groups_select_faces(tmp_path):
     """Faces picked by a point on them, independent of the face numbering of the STEP file."""
-    from osop.geometry import export_step
+    from adaptosop.geometry import export_step
     step = str(tmp_path / "beam.step")
     export_step({"type": "box", "L": 3.0, "W": 1.0, "H": 1.0}, step)
     spec = {"type": "cad_file", "path": step,
@@ -66,11 +66,11 @@ def test_point_groups_select_faces(tmp_path):
 
 
 def test_study_project_runs(tmp_path):
-    from osop.geometry import export_step
+    from adaptosop.geometry import export_step
     export_step({"type": "box", "L": 3.0, "W": 1.0, "H": 1.0}, str(tmp_path / "part.step"))
     p = build_project(_study("part.step"))
     cwd = os.getcwd()
-    try:                                   # the workbench runs OSOP in the study folder
+    try:                                   # the workbench runs AdaptOSOP in the study folder
         os.chdir(tmp_path)
         assert validate_project(p)["valid"]
         res = run_project(p, str(tmp_path / "result"), verbose=False)
@@ -86,7 +86,7 @@ def test_install_links_workbench(tmp_path):
     assert mod_dirs(str(base)) == [str(base / "Mod"), str(base / "v1-1" / "Mod")]
     done = install(str(tmp_path / "Mod"), copy=True)
     assert os.path.isfile(os.path.join(done[0], "InitGui.py"))
-    assert os.path.isfile(os.path.join(done[0], "Resources", "icons", "osop.svg"))
+    assert os.path.isfile(os.path.join(done[0], "Resources", "icons", "adaptosop.svg"))
 
 
 FREECADCMD = shutil.which("freecadcmd") or shutil.which("FreeCADCmd")
@@ -100,7 +100,7 @@ def test_run_inside_freecad(tmp_path):
 import sys, os, json
 sys.path.insert(0, {WORKBENCH!r})
 import FreeCAD as App, Part
-from osop_fc import objects, runner
+from adaptosop_fc import objects, runner
 doc = App.newDocument("T")
 part = doc.addObject("Part::Feature", "Block"); part.Shape = Part.makeBox(120, 40, 20); doc.recompute()
 f0 = [f"Face{{i+1}}" for i, f in enumerate(part.Shape.Faces) if abs(f.BoundBox.XMax) < 1e-6][0]
@@ -108,7 +108,7 @@ f1 = [f"Face{{i+1}}" for i, f in enumerate(part.Shape.Faces) if abs(f.BoundBox.X
 st = objects.make_study(part); st.MeshSize = 8; st.MaxIterations = 15; st.AdaptiveMesh = False
 st.WorkingDirectory = {str(tmp_path / "run")!r}
 objects.make_support(st, [(part, (f0,))]); objects.make_load(st, [(part, (f1,))]); doc.recompute()
-os.environ["OSOP_COMMAND"] = {sys.executable + " -m osop"!r}
+os.environ["ADAPTOSOP_COMMAND"] = {sys.executable + " -m adaptosop"!r}
 lines = runner.run_blocking(st, timeout=600)
 json.dump({{"lines": lines, "status": st.Status, "design": st.Design.Shape.Volume}}, open({str(tmp_path / "out.json")!r}, "w"))
 """)

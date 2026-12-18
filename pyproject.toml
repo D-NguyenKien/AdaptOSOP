@@ -3,9 +3,9 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "osop"
-version = "0.21.0"
-description = "OSOP - Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
+name = "adaptosop"
+version = "0.22.0"
+description = "AdaptOSOP - Adaptive Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -31,20 +31,22 @@ ipopt = ["cyipopt>=1.4"]   # needs the Ipopt library (e.g. apt install coinor-li
 amg = ["pyamg>=5.0"]       # algebraic multigrid preconditioner for large models (MIT)
 petsc = ["petsc4py>=3.20"] # PETSc solvers (builds PETSc when no wheel is available)
 pardiso = ["pypardiso>=0.4", "threadpoolctl>=3.1"] # Intel MKL PARDISO direct solver (x86-64)
-mpi = ["mpi4py>=3.1"]      # parallel runs: mpiexec -n N osop run ... with PETSc
+mpi = ["mpi4py>=3.1"]      # parallel runs: mpiexec -n N adaptosop run ... with PETSc
 mfem = ["mfem>=4.8", "mfem-mpich"]   # MFEM as FEM core (own MPICH; keep apart from petsc4py)
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 
 [project.scripts]
-osop = "osop.cli:main"
-osop-mcp = "osop.mcp_server:main"
+adaptosop = "adaptosop.cli:main"
+adaptosop-mcp = "adaptosop.mcp_server:main"
+osop = "adaptosop._legacy_cli:main"          # former names (before 0.22.0)
+osop-mcp = "adaptosop._legacy_cli:mcp_main"
 
 [tool.setuptools.packages.find]
-include = ["osop*"]
+include = ["adaptosop*", "osop"]   # osop: former name, forwards to adaptosop
 
 [tool.setuptools.package-data]
-"osop.freecad_workbench" = ["OSOP/*.py", "OSOP/*.xml", "OSOP/LICENSE", "OSOP/osop_fc/*.py",
-                            "OSOP/Resources/icons/*.svg"]
+"adaptosop.freecad_workbench" = ["AdaptOSOP/*.py", "AdaptOSOP/*.xml", "AdaptOSOP/LICENSE", "AdaptOSOP/adaptosop_fc/*.py",
+                            "AdaptOSOP/Resources/icons/*.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Writes examples/cad/angle_bracket.step: an angle bracket (base plate 80 x 40 x 8 with two
 bolt holes, upright web 8 x 40 x 50 with a load hole, fillet radius 6 at the inner corner),
 used as an imported CAD part by the robustness campaign."""

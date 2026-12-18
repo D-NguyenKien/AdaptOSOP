@@ -1,9 +1,9 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""Advice and volume relaxation for infeasible runs (optimization.on_infeasible, osop.remedy)."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Advice and volume relaxation for infeasible runs (optimization.on_infeasible, adaptosop.remedy)."""
 import pytest
 
-from osop import remedy
-from osop.workflow import run_project, validate_project
+from adaptosop import remedy
+from adaptosop.workflow import run_project, validate_project
 
 
 def _lbracket(**opt):
@@ -52,7 +52,7 @@ def test_remedies_text():
     assert out["suggested_volume_limit"] == pytest.approx(0.525) and out["infeasible_by_construction"]
     assert "0.525" in out["options"][0] and "73.5" in out["options"][1]
     out = remedy.remedies(p, res, need, relaxed=0.525)
-    assert out["options"][0].startswith("OSOP raised the volume limit from 0.3 to 0.525")
+    assert out["options"][0].startswith("AdaptOSOP raised the volume limit from 0.3 to 0.525")
     out = remedy.remedies(p, res, {**need, "feasible": False})
     assert out["infeasible_by_construction"] and "minimum-volume design does not meet" in out["options"][0]
 

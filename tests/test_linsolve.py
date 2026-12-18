@@ -1,6 +1,6 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
-"""Reusable linear solvers of the optimization loops (osop.fem.linsolve) and the distributed
-PETSc/MPI solver (osop.fem.mpi_solver)."""
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Reusable linear solvers of the optimization loops (adaptosop.fem.linsolve) and the distributed
+PETSc/MPI solver (adaptosop.fem.mpi_solver)."""
 import json
 import os
 import shutil
@@ -10,11 +10,11 @@ import sys
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.fem import linsolve
-from osop.fem.linsolve import LinearSolver, petsc_available, pyamg_available, pardiso_available
-from osop.fem.solver import Assembler, solve_system
-from osop.model import Material
+from adaptosop import mesh as M
+from adaptosop.fem import linsolve
+from adaptosop.fem.linsolve import LinearSolver, petsc_available, pyamg_available, pardiso_available
+from adaptosop.fem.solver import Assembler, solve_system
+from adaptosop.model import Material
 
 
 def _box_system(h=4.0):
@@ -93,7 +93,7 @@ def test_configure_and_report():
 
 
 def test_partition_contiguous_ownership():
-    from osop.fem.mpi_solver import partition
+    from adaptosop.fem.mpi_solver import partition
     m = M.generate({"type": "box", "L": 40.0, "H": 10.0, "W": 10.0}, h=4.0)
     order, starts, perm, counts, inv = partition(m.nodes, m.elements, 3)
     assert sorted(order) == list(range(m.n_elements)) and starts[-1] == m.n_elements
@@ -108,7 +108,7 @@ def test_partition_contiguous_ownership():
 
 @pytest.mark.skipif(not petsc_available(), reason="petsc4py not installed")
 def test_mpi_solver_single_rank():
-    from osop.fem.mpi_solver import MPISolver
+    from adaptosop.fem.mpi_solver import MPISolver
     m, asm, x, fixed, F = _box_system()
     u0 = solve_system(asm.K(x), F, fixed, np.zeros(len(fixed)), "superlu")
     s = MPISolver(asm, fixed, rtol=1e-10)
@@ -144,14 +144,14 @@ def test_mpiexec_run_matches_serial(tmp_path):
     # a clean environment: once petsc4py is imported, this process is an MPI singleton whose
     # variables (set at C level) would confuse a child mpiexec
     env = {k: v for k, v in os.environ.items() if not k.startswith(("OMPI_", "PMIX_", "PMI_"))}
-    r = subprocess.run(cmd + [sys.executable, "-m", "osop.cli", "run", str(fp), "-o", str(tmp_path / "par"), "-q"],
+    r = subprocess.run(cmd + [sys.executable, "-m", "adaptosop.cli", "run", str(fp), "-o", str(tmp_path / "par"), "-q"],
                        capture_output=True, text=True, timeout=600, env=env)
     assert r.returncode == 0, r.stderr[-2000:]
     par = json.loads((tmp_path / "par" / "results.json").read_text())["results"]
     assert par["linear_solver"]["methods"] == ["petsc-mpi"] and par["linear_solver"]["ranks"] == 2
     p["solver"] = {"method": "superlu"}
     fp.write_text(json.dumps(p))
-    r = subprocess.run([sys.executable, "-m", "osop.cli", "run", str(fp), "-o", str(tmp_path / "ser"), "-q"],
+    r = subprocess.run([sys.executable, "-m", "adaptosop.cli", "run", str(fp), "-o", str(tmp_path / "ser"), "-q"],
                        capture_output=True, text=True, timeout=600)
     ser = json.loads((tmp_path / "ser" / "results.json").read_text())["results"]
     assert par["compliance"] == pytest.approx(ser["compliance"], rel=1e-6)

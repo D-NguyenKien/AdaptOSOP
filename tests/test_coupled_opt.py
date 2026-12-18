@@ -1,16 +1,16 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Topology optimization coupled with heat conduction, thermal stress and hyperelasticity."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.fem.nonlinear import NonlinearOptions, solve_hyperelastic
-from osop.fem.thermal import Convection, FixedTemperature, HeatSource, ThermalCase, solve_heat, solve_thermal_stress
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad
-from osop.opt.coupled import CoupledPhysics, HyperelasticModel, make_model
-from osop.opt.gradient import NLPOptions, nlp_gradient_check, run_nlp_topology
-from osop.opt.topology import TopologyProblem
-from osop.workflow import run_project, validate_project
+from adaptosop import mesh as M
+from adaptosop.fem.nonlinear import NonlinearOptions, solve_hyperelastic
+from adaptosop.fem.thermal import Convection, FixedTemperature, HeatSource, ThermalCase, solve_heat, solve_thermal_stress
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad
+from adaptosop.opt.coupled import CoupledPhysics, HyperelasticModel, make_model
+from adaptosop.opt.gradient import NLPOptions, nlp_gradient_check, run_nlp_topology
+from adaptosop.opt.topology import TopologyProblem
+from adaptosop.workflow import run_project, validate_project
 
 
 def _setup():
@@ -114,8 +114,8 @@ def test_heat_project_runs(tmp_path):
     r = s["results"]
     assert r["objective"] == "thermal_compliance" and r["feasible"]
     # far better than the uniform design of the same volume
-    from osop.physics_workflow import build_physics
-    from osop.workflow import build_material, build_mesh
+    from adaptosop.physics_workflow import build_physics
+    from adaptosop.workflow import build_material, build_mesh
     mesh = build_mesh(p)
     prob = TopologyProblem(mesh, build_material(p), LoadCase(), physics=build_physics(p, mesh))
     uniform = make_model(prob, _vol("thermal_compliance")).evaluate(np.full(mesh.n_elements, 0.3))

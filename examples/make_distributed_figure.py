@@ -1,9 +1,9 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Figure of the distributed optimizer: the 2D MBB beam (mbb_distributed.json) and the 3D
 cantilever (cantilever3d_distributed.json, STL export). Run the two examples first, e.g.
 
-    mpiexec -n 2 osop run examples/mbb_distributed.json -o results/mbb_distributed
-    mpiexec -n 4 osop run examples/cantilever3d_distributed.json -o results/cantilever3d_distributed
+    mpiexec -n 2 adaptosop run examples/mbb_distributed.json -o results/mbb_distributed
+    mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json -o results/cantilever3d_distributed
     python examples/make_distributed_figure.py results/mbb_distributed results/cantilever3d_distributed
 """
 import json
@@ -14,8 +14,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from osop.dist.output import read
-from osop.export import read_stl
+from adaptosop.dist.output import read
+from adaptosop.export import read_stl
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "figures", "distributed_designs.png")
 

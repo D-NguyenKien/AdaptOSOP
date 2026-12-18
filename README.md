@@ -1,16 +1,18 @@
-# OSOP – Open Structural Optimization Platform
+# AdaptOSOP – Adaptive Open Structural Optimization Platform
 
-[![CI](https://github.com/D-NguyenKien/OSOP/actions/workflows/ci.yml/badge.svg)](https://github.com/D-NguyenKien/OSOP/actions/workflows/ci.yml)
+[![CI](https://github.com/D-NguyenKien/AdaptOSOP/actions/workflows/ci.yml/badge.svg)](https://github.com/D-NguyenKien/AdaptOSOP/actions/workflows/ci.yml)
 
 **An open, adaptive and AI-ready computational platform for structural optimization in mechanical and automotive engineering.**
 
-OSOP connects the whole design chain in one reproducible workflow:
+> Called **OSOP** up to version 0.21.0. Since 0.22.0 the package, the command and the FreeCAD workbench are named AdaptOSOP; `import osop` and the `osop` command still work for now and point to the new name.
+
+AdaptOSOP connects the whole design chain in one reproducible workflow:
 
 ```
 CAD  →  Mesh  →  FEM  →  Optimization  →  Adaptive Mesh Refinement  →  Results
 ```
 
-OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam.
+AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam.
 
 | | |
 |---|---|
@@ -18,11 +20,11 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.17.0 |
+| **Version** | 0.22.0 |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](LICENSE) |
 
-> The copyright of OSOP belongs to the author, D. Nguyen Kien, who is currently working at
+> The copyright of AdaptOSOP belongs to the author, D. Nguyen Kien, who is currently working at
 > Hanoi University of Industry (HaUI), Hanoi, Vietnam.
 
 ---
@@ -39,14 +41,14 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 - **Optimization methods:**
   - topology optimization (SIMP + density filter, optional Heaviside projection with β-continuation) with the Optimality Criteria, and bi-directional evolutionary structural optimization (BESO, soft-kill), on any mesh, 2D or 3D, for one or **several load cases**;
   - **stress-based** topology optimization (BESO, p-norm von Mises stress with adjoint sensitivities) and **frequency** topology optimization (maximum fundamental eigenfrequency, SIMP), in 2D and 3D;
-  - **gradient-based topology optimization with several constraints** with OSOP's own **MMA / GCMMA** (Method of Moving Asymptotes, written from Svanberg's papers; the default for constrained problems) or the open-source **IPOPT** optimizer (optional, with MMA as fallback): any of compliance, volume, stress, frequency or **buckling** load factor as objective, with hard volume, compliance, stress, frequency and buckling constraints, a limited-memory or exact Hessian, in 2D and 3D;
+  - **gradient-based topology optimization with several constraints** with AdaptOSOP's own **MMA / GCMMA** (Method of Moving Asymptotes, written from Svanberg's papers; the default for constrained problems) or the open-source **IPOPT** optimizer (optional, with MMA as fallback): any of compliance, volume, stress, frequency or **buckling** load factor as objective, with hard volume, compliance, stress, frequency and buckling constraints, a limited-memory or exact Hessian, in 2D and 3D;
   - **coupled topology optimization**: heat-sink design (steady heat conduction), parts under mechanical and **thermal loads** (uniform or conduction-coupled temperature), and **large-deformation** design (hyperelastic end compliance with load continuation), all with exact adjoint sensitivities;
   - sizing optimization of trusses and **plane frames** (SLSQP with analytic sensitivities);
   - shape optimization by radial-basis-function (RBF) mesh morphing with **adjoint** gradients.
-- **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `osop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
+- **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `adaptosop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
 - **Reliability.** Before a topology optimization starts, pre-flight checks warn about stress limits that cannot be met, stress singularities at sharp corners or point loads, supports that leave the part free to move, and the expected run time and memory. A failed or infeasible run is retried with fallbacks (MMA, uniform mesh, GCMMA, coarser mesh) and explained in plain words. Adaptive 3D remeshing limits the size gradation and optimises the element quality. A robustness test matrix (3D parts, including a STEP file, × methods × constraints) measures the success rate and run time.
 - **Design export.** Optimized topology designs are exported as STEP (2D: extruded solid with B-spline edges; 3D: solid with smooth B-spline faces, or faceted) and as closed, consistently oriented STL for CAD and 3D printing, with a volume-preserving threshold and smoothing. Exported files can be meshed again and re-analysed.
-- **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: OSOP optimizes in the background and the design comes back as a solid (`osop freecad install`; see [FreeCAD workbench](docs/user-guide/freecad.md)).
+- **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: AdaptOSOP optimizes in the background and the design comes back as a solid (`adaptosop freecad install`; see [FreeCAD workbench](docs/user-guide/freecad.md)).
 - **Benchmark Hub.** Standard problems with pass/fail criteria and a reproducibility record for every run (versions, parameters, timings).
 - **Automation.** JSON project files with validation, a command-line interface and a Python API.
 - **AI-ready.** An MCP server lets AI assistants (Claude Desktop, Claude Code, IDE agents) set up, validate, run and inspect models through controlled tools.
@@ -55,7 +57,7 @@ OSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechanical 
 ## Installation
 
 ```bash
-git clone https://github.com/D-NguyenKien/OSOP.git osop && cd osop
+git clone https://github.com/D-NguyenKien/AdaptOSOP.git adaptosop && cd adaptosop
 pip install -e .                 # numpy, scipy, matplotlib, gmsh
 pip install -e ".[dev,mcp]"      # optional: tests and the MCP server
 pytest -q -m "not slow"          # fast test suite
@@ -69,49 +71,49 @@ CalculiX (`ccx`) is optional. It is only used by the solver cross-check benchmar
 ## Quick start
 
 ```bash
-osop about                                         # author and copyright notice
-osop validate examples/bracket_fem.json            # check a project without solving it
-osop run examples/bracket_fem.json                 # 2D FEM analysis of an automotive bracket
-osop run examples/bracket3d_fem.json               # 3D FEM analysis (tet4)
-osop run examples/bracket_topology_adaptive.json   # adaptive topology optimization + STEP/STL (~50 s)
-osop run examples/bracket_topology_heaviside.json      # SIMP + Heaviside projection: crisp 0/1 design
-osop run examples/bracket_topology_beso.json           # BESO: solid/void design
-osop run examples/bracket3d_quadratic.json        # 3D analysis with quadratic tetrahedra (tet10)
-osop run examples/plate_hole_3d_adaptive.json     # 3D error-driven adaptive analysis
-osop run examples/hole_shape_rbf.json              # RBF shape optimization
-osop run examples/truss10_sizing.json              # sizing of the classic 10-bar truss
-osop run examples/bracket_multiload.json           # topology optimization for two load cases
-osop run examples/lbracket_stress.json             # stress-based topology optimization (L-bracket)
-osop run examples/beam_frequency.json              # maximum fundamental frequency of a beam
-osop run examples/beam_modal.json                  # modal analysis (natural frequencies)
-osop run examples/portal_frame_sizing.json         # minimum-weight sizing of a portal frame
-osop run examples/lbracket_stress_mma.json         # hard stress constraint with OSOP's MMA, adaptive mesh (no extra dependency)
-osop run examples/lbracket_stress_ipopt.json       # the same with IPOPT on a uniform quad mesh (needs cyipopt)
-osop run examples/column_buckling.json             # linear buckling of a column (Euler load)
-osop run examples/column_buckling_ipopt.json       # buckling-constrained topology optimization (needs cyipopt)
-osop run examples/lbracket3d_stress.json           # 3D stress-based topology optimization
-osop run examples/lbracket3d_adaptive.json         # 3D topology optimization on the default adaptive mesh + STEP/STL (~4 min)
-osop run examples/bracket_topology_uniform.json --no-adaptive  # switch the adaptive mesh off
-osop run examples/beam_frequency_adaptive.json     # adaptive frequency topology optimization
-osop run examples/heat_sink_topology.json          # heat-sink design: topology optimization on heat conduction (~2 min)
-osop run examples/beam_thermoelastic_topology.json # topology optimization under a mechanical and a thermal load
-osop run examples/beam_nonlinear_topology.json     # large-deformation (hyperelastic) topology optimization (~3 min)
-mpiexec -n 2 osop run examples/mbb_distributed.json            # fully distributed optimizer (MPI), 2D
-mpiexec -n 4 osop run examples/cantilever3d_distributed.json   # fully distributed optimizer, 3D (~2 min)
-mpiexec -n 4 osop run examples/lbracket3d_mfem.json            # MFEM as FEM core, unstructured 3D mesh (needs PyMFEM)
-osop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
-osop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
-osop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
-osop bench list                                    # list the Benchmark Hub
-osop bench run -o benchmark_results                # run all benchmarks (~40 min)
+adaptosop about                                         # author and copyright notice
+adaptosop validate examples/bracket_fem.json            # check a project without solving it
+adaptosop run examples/bracket_fem.json                 # 2D FEM analysis of an automotive bracket
+adaptosop run examples/bracket3d_fem.json               # 3D FEM analysis (tet4)
+adaptosop run examples/bracket_topology_adaptive.json   # adaptive topology optimization + STEP/STL (~50 s)
+adaptosop run examples/bracket_topology_heaviside.json      # SIMP + Heaviside projection: crisp 0/1 design
+adaptosop run examples/bracket_topology_beso.json           # BESO: solid/void design
+adaptosop run examples/bracket3d_quadratic.json        # 3D analysis with quadratic tetrahedra (tet10)
+adaptosop run examples/plate_hole_3d_adaptive.json     # 3D error-driven adaptive analysis
+adaptosop run examples/hole_shape_rbf.json              # RBF shape optimization
+adaptosop run examples/truss10_sizing.json              # sizing of the classic 10-bar truss
+adaptosop run examples/bracket_multiload.json           # topology optimization for two load cases
+adaptosop run examples/lbracket_stress.json             # stress-based topology optimization (L-bracket)
+adaptosop run examples/beam_frequency.json              # maximum fundamental frequency of a beam
+adaptosop run examples/beam_modal.json                  # modal analysis (natural frequencies)
+adaptosop run examples/portal_frame_sizing.json         # minimum-weight sizing of a portal frame
+adaptosop run examples/lbracket_stress_mma.json         # hard stress constraint with AdaptOSOP's MMA, adaptive mesh (no extra dependency)
+adaptosop run examples/lbracket_stress_ipopt.json       # the same with IPOPT on a uniform quad mesh (needs cyipopt)
+adaptosop run examples/column_buckling.json             # linear buckling of a column (Euler load)
+adaptosop run examples/column_buckling_ipopt.json       # buckling-constrained topology optimization (needs cyipopt)
+adaptosop run examples/lbracket3d_stress.json           # 3D stress-based topology optimization
+adaptosop run examples/lbracket3d_adaptive.json         # 3D topology optimization on the default adaptive mesh + STEP/STL (~4 min)
+adaptosop run examples/bracket_topology_uniform.json --no-adaptive  # switch the adaptive mesh off
+adaptosop run examples/beam_frequency_adaptive.json     # adaptive frequency topology optimization
+adaptosop run examples/heat_sink_topology.json          # heat-sink design: topology optimization on heat conduction (~2 min)
+adaptosop run examples/beam_thermoelastic_topology.json # topology optimization under a mechanical and a thermal load
+adaptosop run examples/beam_nonlinear_topology.json     # large-deformation (hyperelastic) topology optimization (~3 min)
+mpiexec -n 2 adaptosop run examples/mbb_distributed.json            # fully distributed optimizer (MPI), 2D
+mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json   # fully distributed optimizer, 3D (~2 min)
+mpiexec -n 4 adaptosop run examples/lbracket3d_mfem.json            # MFEM as FEM core, unstructured 3D mesh (needs PyMFEM)
+adaptosop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
+adaptosop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
+adaptosop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
+adaptosop bench list                                    # list the Benchmark Hub
+adaptosop bench run -o benchmark_results                # run all benchmarks (~40 min)
 ```
 
-Every `osop run` writes a self-contained result folder:
+Every `adaptosop run` writes a self-contained result folder:
 
 | File | Content |
 |---|---|
 | `project.json` | the exact input of the run |
-| `results.json` | results, convergence history, log and provenance (OSOP and library versions, parameters, timings, author) |
+| `results.json` | results, convergence history, log and provenance (AdaptOSOP and library versions, parameters, timings, author) |
 | `results.vtu` | fields for visualisation in ParaView |
 | `*.png` | stress field, optimized design, final mesh |
 | `design.step`, `design.stl` | exported design (with `"export"` in the optimization) |
@@ -138,10 +140,10 @@ Every `osop run` writes a self-contained result folder:
 
 ```python
 import numpy as np
-from osop import mesh
-from osop.model import Material, LoadCase, DirichletBC, NodalLoad
-from osop.fem import solve
-from osop.opt.topology import TopologyProblem, SIMPOptions, run_simp
+from adaptosop import mesh
+from adaptosop.model import Material, LoadCase, DirichletBC, NodalLoad
+from adaptosop.fem import solve
+from adaptosop.opt.topology import TopologyProblem, SIMPOptions, run_simp
 
 m = mesh.generate({"type": "bracket"}, h=2.0)            # CAD (OpenCASCADE) + Gmsh
 mat = Material(E=70e3, nu=0.33, thickness=8.0)
@@ -166,16 +168,16 @@ mkdocs serve          # http://127.0.0.1:8000
 
 ```bash
 pip install -e ".[mcp]"
-claude mcp add osop -e OSOP_WORKSPACE=$HOME/osop_workspace -- osop-mcp   # Claude Code
+claude mcp add adaptosop -e ADAPTOSOP_WORKSPACE=$HOME/adaptosop_workspace -- adaptosop-mcp   # Claude Code
 ```
 
-Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, `mesh_geometry`, `run_project`, `list_runs`, `get_run_results`, `list_benchmarks`, `run_benchmark`, `about`. All output stays in the workspace, CAD files are read only from the workspace, and model size is limited by `OSOP_MCP_MAX_DOFS`. See [docs/ai-agents-mcp.md](docs/ai-agents-mcp.md).
+Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, `mesh_geometry`, `run_project`, `list_runs`, `get_run_results`, `list_benchmarks`, `run_benchmark`, `about`. All output stays in the workspace, CAD files are read only from the workspace, and model size is limited by `ADAPTOSOP_MCP_MAX_DOFS`. See [docs/ai-agents-mcp.md](docs/ai-agents-mcp.md).
 
 ## Verification (Benchmark Hub)
 
 All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
 
-| Benchmark | Reference | OSOP result |
+| Benchmark | Reference | AdaptOSOP result |
 |---|---|---|
 | Patch tests (all 10 solid elements) | exact linear / quadratic field | error ~1e-15 to 1e-13 |
 | Cantilever, Timoshenko–Goodier | exact elasticity solution | quad4 tip error 0.18%, energy rate 1.00; tri6 / quad8 / quad9 tip error ~1e-6, energy rate 1.91 / 2.00 / 2.00 (theory 2) |
@@ -201,7 +203,7 @@ All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and f
 | IPOPT, MBB beam | SIMP-OC on the same problem | compliance 209.4 vs 210.9 |
 | IPOPT, L-bracket with max von Mises ≤ 60 | same problem without stress constraint | peak 82.5 → 62.7 for +2.0% compliance; minimum volume at the limit 0.428 |
 | IPOPT, clamped beam, bound formulation | SIMP-OC on the same mesh | ω1 378.6 vs 337.1 (+12%) |
-| MMA / GCMMA (OSOP's own), Svanberg's test problems | analytic optimum; SLSQP | x error < 1e-6 |
+| MMA / GCMMA (AdaptOSOP's own), Svanberg's test problems | analytic optimum; SLSQP | x error < 1e-6 |
 | MMA / GCMMA, four topology problems (compliance, stress, frequency) | IPOPT on the same problems | within 0.9% of IPOPT, or better (GCMMA min. volume 0.393 vs 0.395) |
 | AMR, Kirsch problem | uniform refinement | 5.2× fewer DOF for the same exact error |
 | 3D AMR, thick plate with hole (exact plane-strain solution) | uniform tet4 refinement | 6.6× fewer DOF for the same exact error; effectivity 0.91–0.96 |
@@ -219,19 +221,19 @@ All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and f
 
 | Path | Content |
 |---|---|
-| `osop/model.py` | common data model: Mesh, Material, boundary conditions, loads |
-| `osop/geometry.py` | parametric OpenCASCADE geometry, CAD import/export, named boundary groups |
-| `osop/mesh.py` | Gmsh meshing, local refinement, background size fields |
-| `osop/fem/` | elements, sparse assembly, loads, solvers, post-processing, modal and buckling analysis, plane frames |
-| `osop/opt/` | topology (SIMP-OC, Heaviside projection; BESO; load cases; IPOPT/SLSQP with several constraints), stress, frequency and buckling topology, sizing (truss, frame), shape (RBF morphing, adjoint) |
-| `osop/amr/` | error estimation, marking, remeshing, field transfer, adaptive loops |
-| `osop/benchmarks/` | analytical solutions, benchmark definitions, provenance, robustness test matrix |
-| `osop/workflow.py`, `osop/cli.py` | project workflow, validation, automatic retries and command-line interface |
-| `osop/preflight.py`, `osop/diagnose.py` | pre-flight checks; plain-language diagnosis and fallbacks |
-| `osop/mcp_server.py` | MCP server for AI agents |
-| `osop/export.py`, `osop/export_smooth.py` | STEP/STL export of designs, smooth 3D STEP |
-| `osop/freecad_workbench/` | FreeCAD workbench (`osop freecad install`) |
-| `osop/io.py`, `osop/viz.py` | VTU/JSON/CalculiX export, plotting |
+| `adaptosop/model.py` | common data model: Mesh, Material, boundary conditions, loads |
+| `adaptosop/geometry.py` | parametric OpenCASCADE geometry, CAD import/export, named boundary groups |
+| `adaptosop/mesh.py` | Gmsh meshing, local refinement, background size fields |
+| `adaptosop/fem/` | elements, sparse assembly, loads, solvers, post-processing, modal and buckling analysis, plane frames |
+| `adaptosop/opt/` | topology (SIMP-OC, Heaviside projection; BESO; load cases; IPOPT/SLSQP with several constraints), stress, frequency and buckling topology, sizing (truss, frame), shape (RBF morphing, adjoint) |
+| `adaptosop/amr/` | error estimation, marking, remeshing, field transfer, adaptive loops |
+| `adaptosop/benchmarks/` | analytical solutions, benchmark definitions, provenance, robustness test matrix |
+| `adaptosop/workflow.py`, `adaptosop/cli.py` | project workflow, validation, automatic retries and command-line interface |
+| `adaptosop/preflight.py`, `adaptosop/diagnose.py` | pre-flight checks; plain-language diagnosis and fallbacks |
+| `adaptosop/mcp_server.py` | MCP server for AI agents |
+| `adaptosop/export.py`, `adaptosop/export_smooth.py` | STEP/STL export of designs, smooth 3D STEP |
+| `adaptosop/freecad_workbench/` | FreeCAD workbench (`adaptosop freecad install`) |
+| `adaptosop/io.py`, `adaptosop/viz.py` | VTU/JSON/CalculiX export, plotting |
 | `examples/` | ready-to-run project files |
 | `tests/` | automated tests (CAD/mesh, FEM, optimization, AMR, workflow, MCP) |
 | `docs/`, `mkdocs.yml` | user documentation, technical report, benchmark results and figures |
@@ -243,18 +245,18 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](ROADMAP.md).
 
 ## How to cite
 
-If you use OSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
+If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *OSOP – Open Structural Optimization Platform* (Version 0.17.0) [Computer software].
-> https://github.com/D-NguyenKien/OSOP
+> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.0) [Computer software].
+> https://github.com/D-NguyenKien/AdaptOSOP
 
 ```bibtex
-@software{NguyenKien_OSOP_2026,
+@software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
-  title   = {{OSOP - Open Structural Optimization Platform}},
-  version = {0.17.0},
+  title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
+  version = {0.22.0},
   year    = {2026},
-  url     = {https://github.com/D-NguyenKien/OSOP},
+  url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}
 }
 ```
@@ -265,7 +267,7 @@ Copyright © 2026 D. Nguyen Kien.
 
 The copyright belongs to the author, who is currently working at Hanoi University of Industry (HaUI), Hanoi, Vietnam.
 
-OSOP is released under the **MIT License**; see [LICENSE](LICENSE). Third-party components keep their own licenses: NumPy, SciPy, Matplotlib, Gmsh (GPL-2.0-or-later), OpenCASCADE and CalculiX.
+AdaptOSOP is released under the **MIT License**; see [LICENSE](LICENSE). Third-party components keep their own licenses: NumPy, SciPy, Matplotlib, Gmsh (GPL-2.0-or-later), OpenCASCADE and CalculiX.
 
 ## Contact
 

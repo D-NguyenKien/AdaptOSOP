@@ -1,9 +1,9 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """CAD geometry and meshing."""
 import numpy as np
 import pytest
 
-from osop import geometry, mesh as M
+from adaptosop import geometry, mesh as M
 
 
 @pytest.mark.parametrize("spec,dim", [

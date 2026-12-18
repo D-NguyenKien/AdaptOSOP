@@ -36,7 +36,7 @@ jobs:
           cache: pip
       - name: Install system packages
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_PACKAGES
-      - name: Install OSOP
+      - name: Install AdaptOSOP
         run: pip install -e ".[dev,mcp,ipopt,amg]" nlopt
       - name: Run tests
         run: pytest -q -m "not slow"
@@ -53,12 +53,12 @@ jobs:
           cache: pip
       - name: Install system packages
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_PACKAGES
-      - name: Install OSOP
+      - name: Install AdaptOSOP
         run: pip install -e ".[dev,mcp,ipopt,amg]" nlopt
       - name: Run slow tests
         run: pytest -q -m slow
       - name: Run all benchmarks (quick mode)
-        run: osop bench run --quick -o benchmark_results
+        run: adaptosop bench run --quick -o benchmark_results
       - name: Upload benchmark results
         if: always()
         uses: actions/upload-artifact@v4
@@ -77,7 +77,7 @@ jobs:
           cache: pip
       - name: Install system packages
         run: sudo apt-get update -q && sudo apt-get install -y -q $APT_PACKAGES
-      - name: Install OSOP with documentation tools
+      - name: Install AdaptOSOP with documentation tools
         run: pip install -e ".[docs]"
       - name: Build documentation (strict)
         run: mkdocs build --strict

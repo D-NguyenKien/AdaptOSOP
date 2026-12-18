@@ -1,10 +1,10 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Figure docs/figures/lbracket3d_adaptive.png: the 3D L-bracket optimized on the default
 adaptive mesh and on a uniform mesh, with the exported STL designs. Run the two examples first
 (about 4 minutes each):
 
-    osop run examples/lbracket3d_adaptive.json -o results/lbracket3d_adaptive
-    osop run examples/lbracket3d_uniform.json  -o results/lbracket3d_uniform
+    adaptosop run examples/lbracket3d_adaptive.json -o results/lbracket3d_adaptive
+    adaptosop run examples/lbracket3d_uniform.json  -o results/lbracket3d_uniform
     python examples/make_lbracket3d_figure.py results/lbracket3d_adaptive results/lbracket3d_uniform
 
 The same script draws docs/figures/lbracket3d_stress_ipopt.png from the runs of
@@ -19,8 +19,8 @@ import numpy as np
 from matplotlib.collections import PolyCollection
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from osop.export import read_stl
-from osop.io import read_vtu
+from adaptosop.export import read_stl
+from adaptosop.io import read_vtu
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "docs", "figures", "lbracket3d_adaptive.png")   # or the 3rd argument

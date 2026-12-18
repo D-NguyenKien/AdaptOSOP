@@ -1,6 +1,6 @@
 {
   "name": "cantilever3d_distributed",
-  "description": "Fully distributed 3D topology optimization (structured grid, every MPI rank holds its own block). Run with: mpiexec -n 4 osop run examples/cantilever3d_distributed.json. Make mesh.h smaller for a larger model.",
+  "description": "Fully distributed 3D topology optimization (structured grid, every MPI rank holds its own block). Run with: mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json. Make mesh.h smaller for a larger model.",
   "geometry": {
     "type": "box",
     "L": 96,

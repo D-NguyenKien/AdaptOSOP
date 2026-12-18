@@ -1,5 +1,5 @@
 # Adaptive refinement
 
-::: osop.amr.estimator
+::: adaptosop.amr.estimator
 
-::: osop.amr.adapt
+::: adaptosop.amr.adapt

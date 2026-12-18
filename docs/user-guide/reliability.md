@@ -1,10 +1,10 @@
 # Reliability: checks, retries and diagnosis
 
-A topology optimization can fail for reasons the user cannot see in the project file: a stress limit that no design with the allowed volume can meet, a stress singularity at a sharp corner, supports that leave the part free to move, or a run that needs more time or memory than expected. OSOP checks for these before it starts, retries automatically when a run fails, and explains the outcome in plain words.
+A topology optimization can fail for reasons the user cannot see in the project file: a stress limit that no design with the allowed volume can meet, a stress singularity at a sharp corner, supports that leave the part free to move, or a run that needs more time or memory than expected. AdaptOSOP checks for these before it starts, retries automatically when a run fails, and explains the outcome in plain words.
 
 ## Pre-flight checks
 
-Before every topology optimization, `osop run` analyses the solid part once (one factorization of the stiffness matrix) and, with a stress constraint, a short minimum-compliance design (30 SIMP iterations). It reports:
+Before every topology optimization, `adaptosop run` analyses the solid part once (one factorization of the stiffness matrix) and, with a stress constraint, a short minimum-compliance design (30 SIMP iterations). It reports:
 
 | Check | What it finds | Message |
 |---|---|---|
@@ -17,14 +17,14 @@ Before every topology optimization, `osop run` analyses the solid part once (one
 The checks never stop a run, except when the part is not held (the stiffness matrix would be singular). They are stored in `results.json` under `preflight`. To see them without running the optimization:
 
 ```bash
-osop validate project.json --preflight
+adaptosop validate project.json --preflight
 ```
 
 To skip them, set `"preflight": false` in `optimization`.
 
 ## Automatic retries
 
-When an attempt fails with an error, or ends with a violated constraint, OSOP tries a modified project, most promising first:
+When an attempt fails with an error, or ends with a violated constraint, AdaptOSOP tries a modified project, most promising first:
 
 1. a 1.5× coarser mesh (`mesh.h`), after a memory or time problem;
 2. method `mma`, if the method was `ipopt` or `slsqp`;
@@ -35,7 +35,7 @@ The number of retries is set by `"retry"` in `optimization` (default 2; `0` disa
 
 ## When the limits need more material
 
-A problem can be infeasible by construction: with a volume limit of 0.3, no design meets a stress limit that needs half of the material. Other optimizers or meshes cannot help, and "the design does not meet every constraint" is not enough to act on. When an attempt of a gradient-based run (`mma`, `gcmma`, `ipopt`, `slsqp`) with a volume limit and a stress or compliance limit ends infeasible, OSOP solves the companion problem
+A problem can be infeasible by construction: with a volume limit of 0.3, no design meets a stress limit that needs half of the material. Other optimizers or meshes cannot help, and "the design does not meet every constraint" is not enough to act on. When an attempt of a gradient-based run (`mma`, `gcmma`, `ipopt`, `slsqp`) with a volume limit and a stress or compliance limit ends infeasible, AdaptOSOP solves the companion problem
 
 > minimise the volume, subject to the same stress / compliance limits
 
@@ -53,7 +53,7 @@ Example (3D box, compliance at V = 0.3 with a stress limit of 32.2):
 attempt 1 (as specified): infeasible (largest violation 146.6%)
 infeasible: solving the minimum-volume problem with the same limits to find the material needed
 the limits need more material than allowed: other optimizers or meshes cannot help, no further retries
-advice: Raise the volume limit from 0.3 to about 0.466: the lightest design that meets the stress limit(s) uses 0.444 of the volume (...). Set "on_infeasible": "relax_volume" to let OSOP do this.
+advice: Raise the volume limit from 0.3 to about 0.466: the lightest design that meets the stress limit(s) uses 0.444 of the volume (...). Set "on_infeasible": "relax_volume" to let AdaptOSOP do this.
 advice: Or keep the volume limit 0.3 and raise the stress limit from 32.15 to about 83.26 (the best design found for this volume reaches 79.29).
 ```
 
@@ -61,10 +61,10 @@ With `"relax_volume"` the same project ends feasible at V = 0.466 (stress 33.0, 
 
 ## Plain-language diagnosis
 
-Solver messages such as *"Restoration phase failed"* or *"Factor is exactly singular"* are translated into an explanation and advice. If every attempt fails, `osop run` prints, for example:
+Solver messages such as *"Restoration phase failed"* or *"Factor is exactly singular"* are translated into an explanation and advice. If every attempt fails, `adaptosop run` prints, for example:
 
 ```text
-OSOP could not complete the run.
+AdaptOSOP could not complete the run.
 The stiffness matrix is singular: the part can move without deforming.
 What to do: Check that the supports fix every rigid-body motion ...
 ```
@@ -83,4 +83,4 @@ On the 3D L-bracket with a typical refinement pattern (a band refined 4×, the f
 
 ## Robustness test matrix
 
-`python -m osop.benchmarks.robustness OUTDIR` runs a matrix of 3D parts × methods × constraints, each case as a separate `osop run` with a time limit, and writes `robustness.json` and a table `robustness.md` (success rate and time). See the [technical report](../TECHNICAL_REPORT.md#robustness-test-matrix) for the results.
+`python -m adaptosop.benchmarks.robustness OUTDIR` runs a matrix of 3D parts × methods × constraints, each case as a separate `adaptosop run` with a time limit, and writes `robustness.json` and a table `robustness.md` (success rate and time). See the [technical report](../TECHNICAL_REPORT.md#robustness-test-matrix) for the results.

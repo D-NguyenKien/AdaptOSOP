@@ -1,6 +1,6 @@
 # Optimization
 
-OSOP has four structural optimization methods. They share the same FEM core and project-file format.
+AdaptOSOP has four structural optimization methods. They share the same FEM core and project-file format.
 
 | Method | Design variables | Objective / constraints | Algorithm |
 |---|---|---|---|
@@ -13,7 +13,7 @@ OSOP has four structural optimization methods. They share the same FEM core and 
 | **Frame sizing** (`frame_sizing`) | member section sizes | minimum weight / stress and displacement limits | SLSQP with analytic sensitivities |
 
 !!! tip "Adaptive mesh: on by default"
-    Topology optimization runs on an **adaptive mesh by default** (SIMP, frequency objective, MMA/GCMMA/IPOPT/SLSQP, on triangles and tetrahedra): fine along the design boundary, coarse in the void. Set `"adaptive": false` in `optimization`, or run `osop run project.json --no-adaptive`, for a uniform mesh. BESO and quadrilateral / hexahedral or quadratic meshes always use a uniform mesh. See [Adaptive topology optimization](adaptive.md#adaptive-topology-optimization).
+    Topology optimization runs on an **adaptive mesh by default** (SIMP, frequency objective, MMA/GCMMA/IPOPT/SLSQP, on triangles and tetrahedra): fine along the design boundary, coarse in the void. Set `"adaptive": false` in `optimization`, or run `adaptosop run project.json --no-adaptive`, for a uniform mesh. BESO and quadrilateral / hexahedral or quadratic meshes always use a uniform mesh. See [Adaptive topology optimization](adaptive.md#adaptive-topology-optimization).
 
 ## Topology optimization (SIMP)
 
@@ -34,7 +34,7 @@ $$
 \bar x = \frac{\tanh(\beta\eta) + \tanh(\beta(\tilde x - \eta))}{\tanh(\beta\eta) + \tanh(\beta(1 - \eta))}
 $$
 
-This pushes densities towards 0 or 1 as \(\beta\) grows. OSOP applies **continuation**: \(\beta\) starts at `beta` and doubles every `beta_interval` iterations, or earlier when the design has converged for the current \(\beta\), up to `beta_max`. The chain rule through the projection is exact: sensitivities agree with finite differences to < 1e-4 for β = 1, 8 and 32.
+This pushes densities towards 0 or 1 as \(\beta\) grows. AdaptOSOP applies **continuation**: \(\beta\) starts at `beta` and doubles every `beta_interval` iterations, or earlier when the design has converged for the current \(\beta\), up to `beta_max`. The chain rule through the projection is exact: sensitivities agree with finite differences to < 1e-4 for β = 1, 8 and 32.
 
 With projection, convergence is measured on the projected (physical) densities. At `beta_max` the OC move limit is halved, and the run also counts as converged when the compliance over the last 10 iterations varies by less than `ctol` (default 5e-4), so a few boundary elements switching back and forth do not keep it running.
 
@@ -109,7 +109,7 @@ Why weighted? Stress is a local quantity: the p-norm alone gives almost no infor
 ```
 
 !!! note
-    A point load gives a singular stress that would dominate the p-norm. OSOP protects point-like loads and supports automatically (see [Protected regions](#protected-regions-at-loads-and-supports)); a small solid pad (`l_bracket` with `pad`, plus `passive_solid: ["pad"]`) is still the better model of a real load introduction.
+    A point load gives a singular stress that would dominate the p-norm. AdaptOSOP protects point-like loads and supports automatically (see [Protected regions](#protected-regions-at-loads-and-supports)); a small solid pad (`l_bracket` with `pad`, plus `passive_solid: ["pad"]`) is still the better model of a real load introduction.
 
 On the L-bracket (6400 elements) the stress design has a 25.9% lower peak von Mises stress than the minimum-compliance BESO design, for only 3.6% more compliance (`opt_stress_lbracket`).
 
@@ -124,7 +124,7 @@ On the L-bracket (6400 elements) the stress design has a 25.9% lower peak von Mi
 
 ## Protected regions at loads and supports
 
-At a point load or a point support the linear-elastic stress is singular: it keeps growing when the mesh is refined. A stress limit that includes those elements cannot be met, and the run ends infeasible whatever the design. The usual remedy in stress-based topology optimization is to keep a small region around the load and the support solid and to check the stress outside it. OSOP does this by itself whenever a stress objective or constraint is used (`"protect": "auto"`, the default):
+At a point load or a point support the linear-elastic stress is singular: it keeps growing when the mesh is refined. A stress limit that includes those elements cannot be met, and the run ends infeasible whatever the design. The usual remedy in stress-based topology optimization is to keep a small region around the load and the support solid and to check the stress outside it. AdaptOSOP does this by itself whenever a stress objective or constraint is used (`"protect": "auto"`, the default):
 
 - **Which loads and supports:** only point-like ones (`"anchors": "point"`): a loaded face smaller than 4 h² in 3D (a loaded edge shorter than 4 h in 2D), or a node set that spans less than 2 h, where h is `mesh.h`.
 - **Region:** every element that touches a loaded or supported node, and every element whose centroid lies within `radius` of one (default 1.5 h). The radius is a length, so it does not shrink when the adaptive mesh is refined near the load.
@@ -197,7 +197,7 @@ is solved by a general nonlinear programming method, so any objective can be com
 
 | `method` | Optimizer | Notes |
 |---|---|---|
-| `"mma"` | Method of Moving Asymptotes (Svanberg 1987), OSOP's own implementation | no extra dependency; one FE solve per iteration; the default for problems with `constraints` |
+| `"mma"` | Method of Moving Asymptotes (Svanberg 1987), AdaptOSOP's own implementation | no extra dependency; one FE solve per iteration; the default for problems with `constraints` |
 | `"gcmma"` | globally convergent MMA (Svanberg 2002) | each iteration may repeat the FE solve until the approximations are conservative: more robust, 1.5-3× more solves |
 | `"ipopt"` | [IPOPT](https://github.com/coin-or/Ipopt), interior point with a limited-memory quasi-Newton Hessian | optional dependency, see [Installation](../installation.md#ipopt-optional); falls back to MMA when it fails |
 | `"slsqp"` | SciPy SLSQP | dense matrices: small meshes only |
@@ -232,7 +232,7 @@ is solved by a general nonlinear programming method, so any objective can be com
 
 ### MMA and GCMMA
 
-OSOP's MMA (`osop/opt/mma.py`) was written from Svanberg's publications (1987, 2002, and the 2007 note *MMA and GCMMA – two methods for nonlinear optimization*); it contains no code from other implementations and is MIT-licensed like the rest of OSOP.
+AdaptOSOP's MMA (`adaptosop/opt/mma.py`) was written from Svanberg's publications (1987, 2002, and the 2007 note *MMA and GCMMA – two methods for nonlinear optimization*); it contains no code from other implementations and is MIT-licensed like the rest of AdaptOSOP.
 
 - **Approximation:** at each iterate, every function is replaced by a convex separable approximation \(r_i + \sum_j p_{ij}/(U_j - x_j) + q_{ij}/(x_j - L_j)\) built from its value and gradient. The asymptotes \(L, U\) move closer when a variable oscillates and further apart when it moves monotonically.
 - **Subproblem:** solved through its dual: for given multipliers, each density has a closed-form minimizer, so the work per iteration grows with the number of elements, not with its square. Equality constraints (the volume of the frequency objective) are linearized and get a multiplier of either sign.
@@ -328,7 +328,7 @@ $$
 
 The mesh-motion derivatives \(dX/dd\) are exact (the RBF map is linear in \(d\)); the element-level terms are computed semi-analytically, by central differences of the element residual and stress at fixed \(u\). One factorization serves all control points, instead of one FE solve per control point with `"gradient": "fd"`. The result stores `gradient_check`, the relative difference against finite differences at the start point (< 1e-4 in the `opt_rbf_hole_shape` benchmark).
 
-`osop.opt.shape_rbf.RBFMorpher(centers, displacements)` can be used on its own to morph any mesh.
+`adaptosop.opt.shape_rbf.RBFMorpher(centers, displacements)` can be used on its own to morph any mesh.
 
 ## Truss sizing
 
@@ -364,23 +364,23 @@ For a stepped cantilever the optimizer reproduces the closed-form fully stressed
 
 ## Exporting the design
 
-Add `"export": true` to any topology optimization to write the design as `design.step` and `design.stl` (and `design_2d.step` in 2D), or run `osop export RESULT_DIR` on a finished run. See [Exporting designs](export.md).
+Add `"export": true` to any topology optimization to write the design as `design.step` and `design.stl` (and `design_2d.step` in 2D), or run `adaptosop export RESULT_DIR` on a finished run. See [Exporting designs](export.md).
 
 ## Python entry points
 
 ```python
-from osop.opt.topology import TopologyProblem, SIMPOptions, run_simp, heaviside
-from osop.opt.beso import BESOOptions, run_beso
-from osop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape, RBFMorpher
-from osop.opt.sizing import TrussSizingProblem, solve_sizing
-from osop.opt.stress import StressOptions, run_stress_beso
-from osop.opt.frequency import FrequencyOptions, run_frequency
-from osop.opt.frame_sizing import FrameSizingProblem, solve_frame_sizing
-from osop.opt.gradient import NLPOptions, run_nlp_topology, nlp_gradient_check, ipopt_available
-from osop.opt.mma import MMA, MMAOptions, mma_minimize   # general MMA / GCMMA
-from osop.opt.buckling import BucklingModel, buckling_and_gradient
-from osop.fem.buckling import linear_buckling
-from osop.export import ExportOptions, export_design
+from adaptosop.opt.topology import TopologyProblem, SIMPOptions, run_simp, heaviside
+from adaptosop.opt.beso import BESOOptions, run_beso
+from adaptosop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape, RBFMorpher
+from adaptosop.opt.sizing import TrussSizingProblem, solve_sizing
+from adaptosop.opt.stress import StressOptions, run_stress_beso
+from adaptosop.opt.frequency import FrequencyOptions, run_frequency
+from adaptosop.opt.frame_sizing import FrameSizingProblem, solve_frame_sizing
+from adaptosop.opt.gradient import NLPOptions, run_nlp_topology, nlp_gradient_check, ipopt_available
+from adaptosop.opt.mma import MMA, MMAOptions, mma_minimize   # general MMA / GCMMA
+from adaptosop.opt.buckling import BucklingModel, buckling_and_gradient
+from adaptosop.fem.buckling import linear_buckling
+from adaptosop.export import ExportOptions, export_design
 ```
 
 Several load cases: pass a list of `LoadCase` (and optional `weights`) to `TopologyProblem`.

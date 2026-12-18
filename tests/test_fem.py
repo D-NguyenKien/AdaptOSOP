@@ -1,13 +1,13 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """FEM verification (runs the Benchmark Hub entries in quick mode)."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.benchmarks import REGISTRY
-from osop.fem import solve
-from osop.io import ccx_available
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad
+from adaptosop import mesh as M
+from adaptosop.benchmarks import REGISTRY
+from adaptosop.fem import solve
+from adaptosop.io import ccx_available
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad
 
 
 @pytest.mark.parametrize("name", ["fem_patch_test", "fem_cantilever_timoshenko", "fem_kirsch_plate"])
@@ -37,7 +37,7 @@ def test_equilibrium_reactions():
 
 
 def test_bar_element_axial():
-    from osop.model import Mesh
+    from adaptosop.model import Mesh
     m = Mesh(np.array([[0.0, 0.0], [2.0, 0.0]]), np.array([[0, 1]]), "bar2")
     lc = LoadCase(bcs=[DirichletBC(np.array([0]), (0, 1)), DirichletBC(np.array([1]), (1,))],
                   loads=[NodalLoad(np.array([1]), np.array([10.0, 0.0]))])

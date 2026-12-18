@@ -1,19 +1,19 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Linear buckling, buckling / 3D / adaptive topology optimization and the exact IPOPT Hessian."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.amr.adapt import AdaptiveTopologyOptions, adaptive_topology
-from osop.benchmarks.opt_benchmarks import mbb_problem
-from osop.fem.buckling import GeometricStiffness, linear_buckling
-from osop.model import DirichletBC, LoadCase, Material, NodalLoad, TractionLoad
-from osop.opt.buckling import buckling_and_gradient
-from osop.opt.frequency import FrequencyOptions, eigenvalue_and_gradient, run_frequency
-from osop.opt.gradient import NLPOptions, _Responses, ipopt_available, nlp_gradient_check, run_nlp_topology
-from osop.opt.stress import stress_pnorm_and_gradient
-from osop.opt.topology import TopologyProblem
-from osop.workflow import run_project, validate_project
+from adaptosop import mesh as M
+from adaptosop.amr.adapt import AdaptiveTopologyOptions, adaptive_topology
+from adaptosop.benchmarks.opt_benchmarks import mbb_problem
+from adaptosop.fem.buckling import GeometricStiffness, linear_buckling
+from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad, TractionLoad
+from adaptosop.opt.buckling import buckling_and_gradient
+from adaptosop.opt.frequency import FrequencyOptions, eigenvalue_and_gradient, run_frequency
+from adaptosop.opt.gradient import NLPOptions, _Responses, ipopt_available, nlp_gradient_check, run_nlp_topology
+from adaptosop.opt.stress import stress_pnorm_and_gradient
+from adaptosop.opt.topology import TopologyProblem
+from adaptosop.workflow import run_project, validate_project
 
 needs_ipopt = pytest.mark.skipif(not ipopt_available(), reason="IPOPT (cyipopt) not installed")
 
@@ -44,7 +44,7 @@ def test_euler_column_quad8():
     assert abs(r.load_factors[1] / r.load_factors[0] / 9 - 1) < 0.03
     K = None
     phi = r.modes[:, 0]
-    from osop.fem.solver import Assembler
+    from adaptosop.fem.solver import Assembler
     K = Assembler(m, Material(E=1000.0, nu=0.0)).K()
     assert abs(phi @ K @ phi - 1) < 1e-8
 

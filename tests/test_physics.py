@@ -1,17 +1,17 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Heat conduction, thermal stress, dynamics, hyperelasticity, plasticity and large-model solvers."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.benchmarks import load_all
-from osop.fem.dynamics import harmonic_response, modal_reference, newmark, rayleigh_coefficients
-from osop.fem.nonlinear import NonlinearOptions, _assemble, _Hyperelastic, _Plastic, solve_hyperelastic, solve_plastic
-from osop.fem.solver import assemble_loads, petsc_available, pyamg_available, rigid_body_modes, solve
-from osop.fem.thermal import (Convection, FixedTemperature, HeatFlux, ThermalCase, solve_heat,
+from adaptosop import mesh as M
+from adaptosop.benchmarks import load_all
+from adaptosop.fem.dynamics import harmonic_response, modal_reference, newmark, rayleigh_coefficients
+from adaptosop.fem.nonlinear import NonlinearOptions, _assemble, _Hyperelastic, _Plastic, solve_hyperelastic, solve_plastic
+from adaptosop.fem.solver import assemble_loads, petsc_available, pyamg_available, rigid_body_modes, solve
+from adaptosop.fem.thermal import (Convection, FixedTemperature, HeatFlux, ThermalCase, solve_heat,
                               solve_heat_transient, solve_thermal_stress, thermal_element_stress)
-from osop.model import DirichletBC, LoadCase, Material, PressureLoad, TractionLoad
-from osop.workflow import run_project, validate_project
+from adaptosop.model import DirichletBC, LoadCase, Material, PressureLoad, TractionLoad
+from adaptosop.workflow import run_project, validate_project
 
 REG = load_all()
 
@@ -140,7 +140,7 @@ def test_amg_and_auto_solvers():
         assert np.abs(r.u - ud).max() < 1e-7 * np.abs(ud).max()
     assert solve(m, mat, lc, method="auto").stats["solver"]["method"] == "direct"
     B = rigid_body_modes(m.nodes)
-    from osop.fem.solver import Assembler
+    from adaptosop.fem.solver import Assembler
     assert np.abs(Assembler(m, mat).K() @ B).max() < 1e-9
     with pytest.raises(ValueError):
         solve(m, mat, lc, method="lu")

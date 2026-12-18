@@ -1,4 +1,4 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Regenerate docs/figures/export_adaptive.png (design export on an adaptive mesh), used in
 docs/user-guide/export.md. Runs examples/bracket_topology_adaptive.json (about a minute).
 
@@ -11,14 +11,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import PolyCollection
 
-from osop.export import ExportOptions, design_contours
-from osop.io import read_vtu
-from osop.workflow import load_project, run_project
+from adaptosop.export import ExportOptions, design_contours
+from adaptosop.io import read_vtu
+from adaptosop.workflow import load_project, run_project
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "docs", "figures", "export_adaptive.png")
 
-run = os.path.join(tempfile.mkdtemp(prefix="osop_"), "bracket_adaptive")
+run = os.path.join(tempfile.mkdtemp(prefix="adaptosop_"), "bracket_adaptive")
 res = run_project(load_project(os.path.join(HERE, "bracket_topology_adaptive.json")), run, verbose=False)
 ex = res["results"]["export"]
 m, _, cd = read_vtu(os.path.join(run, "results.vtu"))

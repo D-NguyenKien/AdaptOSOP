@@ -1,16 +1,16 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Optimisation (sizing, RBF shape, SIMP-OC) and adaptive mesh refinement."""
 import numpy as np
 import pytest
 
-from osop import mesh as M
-from osop.amr.adapt import preserve_volume, transfer_element_field
-from osop.amr.estimator import dorfler_mark, zz_estimator
-from osop.benchmarks import load_all
-from osop.fem import solve
-from osop.model import Material
-from osop.opt.shape_rbf import RBFMorpher
-from osop.opt.topology import filter_matrix
+from adaptosop import mesh as M
+from adaptosop.amr.adapt import preserve_volume, transfer_element_field
+from adaptosop.amr.estimator import dorfler_mark, zz_estimator
+from adaptosop.benchmarks import load_all
+from adaptosop.fem import solve
+from adaptosop.model import Material
+from adaptosop.opt.shape_rbf import RBFMorpher
+from adaptosop.opt.topology import filter_matrix
 
 REG = load_all()
 
@@ -60,7 +60,7 @@ def test_transfer_and_volume_preservation():
 
 def test_zz_estimator_zero_for_linear_field():
     m = M.generate({"type": "rectangle", "L": 2, "H": 1}, h=0.2)
-    from osop.model import DirichletBC, LoadCase
+    from adaptosop.model import DirichletBC, LoadCase
     bnodes = np.unique(np.concatenate(list(m.facet_sets.values())))
     lc = LoadCase(bcs=[DirichletBC(bnodes, (0, 1), value=lambda x: np.column_stack([1e-3 * x[:, 0], -3e-4 * x[:, 1]]))])
     r = solve(m, Material(1.0, 0.3), lc)
@@ -74,8 +74,8 @@ def test_dorfler_marking():
 
 
 def test_topology_3d_tet4_runs():
-    from osop.model import DirichletBC, LoadCase, TractionLoad
-    from osop.opt.topology import SIMPOptions, TopologyProblem, run_simp
+    from adaptosop.model import DirichletBC, LoadCase, TractionLoad
+    from adaptosop.opt.topology import SIMPOptions, TopologyProblem, run_simp
     m = M.generate({"type": "box", "L": 10, "W": 2, "H": 5}, h=1.0)
     lc = LoadCase(bcs=[DirichletBC(m.node_sets["xmin"], (0, 1, 2))],
                   loads=[TractionLoad(m.facet_sets["xmax"], np.array([0, 0, -1.0]))])

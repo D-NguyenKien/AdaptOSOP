@@ -6,7 +6,7 @@
 
 A plate with a circular hole is loaded by σx = 1 and σy = 2. The circle has a peak stress of 5. Elasticity theory says the best hole of the same area is an ellipse with axis ratio σy/σx = 2, where the boundary stress is uniform and equal to σx + σy = 3.
 
-## How OSOP does it
+## How AdaptOSOP does it
 
 1. A few **control points** on the hole boundary carry the design variables: radial offsets, interpolated by a smooth spline in the polar angle.
 2. The boundary motion is spread into the mesh with a **thin-plate-spline radial basis function (RBF)**. The outer edges stay fixed, and mirror symmetry keeps the symmetry edges straight.
@@ -18,9 +18,9 @@ The mesh topology never changes, so the objective is smooth in the design variab
 
 ```python
 import numpy as np
-from osop import mesh
-from osop.model import Material, LoadCase, DirichletBC, TractionLoad
-from osop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape
+from adaptosop import mesh
+from adaptosop.model import Material, LoadCase, DirichletBC, TractionLoad
+from adaptosop.opt.shape_rbf import HoleShapeProblem, solve_hole_shape
 
 m = mesh.generate({"type": "plate_with_hole", "W": 10, "H": 10, "R": 1}, h=1.0,
                   refine=[{"near": "hole", "size": 0.05, "dist": 3.0}])

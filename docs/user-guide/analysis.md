@@ -1,6 +1,6 @@
 # Finite element analysis
 
-OSOP solves linear elastostatics, \(K u = F\), with displacement-based elements and vectorized assembly. Heat conduction, thermal stress, dynamics and nonlinear statics are described in [Heat, dynamics and nonlinear analysis](physics.md).
+AdaptOSOP solves linear elastostatics, \(K u = F\), with displacement-based elements and vectorized assembly. Heat conduction, thermal stress, dynamics and nonlinear statics are described in [Heat, dynamics and nonlinear analysis](physics.md).
 
 ## Elements and integration
 
@@ -29,12 +29,12 @@ OSOP solves linear elastostatics, \(K u = F\), with displacement-based elements 
 
 ## Solver
 
-`osop.fem.solve(mesh, material, loadcase, method=...)` offers:
+`adaptosop.fem.solve(mesh, material, loadcase, method=...)` offers:
 
 | Method | Solver | Use |
 |---|---|---|
 | `direct` (default) | sparse LU (SuperLU) | 2D up to about 1e6 DOF, 3D up to about 5e4 DOF |
-| `amg` | conjugate gradients preconditioned by smoothed-aggregation algebraic multigrid (pyamg), with the rigid body modes as near-null space | large 3D models; optional dependency `pip install osop[amg]` |
+| `amg` | conjugate gradients preconditioned by smoothed-aggregation algebraic multigrid (pyamg), with the rigid body modes as near-null space | large 3D models; optional dependency `pip install adaptosop[amg]` |
 | `petsc` | PETSc CG + GAMG through petsc4py | very large models; optional (petsc4py) |
 | `cg` | CG with a Jacobi preconditioner | low memory, slow convergence |
 | `superlu`, `pardiso` | SuperLU; Intel MKL PARDISO (multithreaded, optional `pypardiso`) | `direct` is PARDISO above 2e4 free DOF when installed |
@@ -55,13 +55,13 @@ The result holds:
 ## Post-processing
 
 ```python
-from osop.fem import element_stress, von_mises, nodal_average
+from adaptosop.fem import element_stress, von_mises, nodal_average
 sig = element_stress(mesh, material, res.u)   # (n_elements, 3) in 2D or (n_elements, 6) in 3D, Voigt order
 vm = von_mises(sig)
 vm_nodes = nodal_average(mesh, vm)            # smoothed values for plotting
 ```
 
-`osop.io.write_vtu(path, mesh, point_data=..., cell_data=...)` writes VTU files for ParaView.
+`adaptosop.io.write_vtu(path, mesh, point_data=..., cell_data=...)` writes VTU files for ParaView.
 
 ## Modal analysis
 
@@ -76,7 +76,7 @@ vm_nodes = nodal_average(mesh, vm)            # smoothed values for plotting
 "analysis": {"type": "modal", "n_modes": 6}
 ```
 
-In Python: `osop.fem.modal.modal_analysis(mesh, material, loadcase, n_modes)`. For a cantilever the first frequency is within 1% of Euler–Bernoulli theory (`fem_modal_cantilever`).
+In Python: `adaptosop.fem.modal.modal_analysis(mesh, material, loadcase, n_modes)`. For a cantilever the first frequency is within 1% of Euler–Bernoulli theory (`fem_modal_cantilever`).
 
 ## Linear buckling
 
@@ -96,7 +96,7 @@ and the load factors solve \((K + \lambda K_\sigma)\phi = 0\). They are computed
 "analysis": {"type": "buckling", "n_modes": 4}
 ```
 
-In Python: `osop.fem.buckling.linear_buckling(mesh, material, loadcase, n_modes)`. For a cantilever column the first load factor agrees with Euler's \(P_{cr} = \pi^2EI/(4L^2)\) within 0.2% with quad8 and hex20 elements, and the second-to-first ratio is 8.9 (theory 9) (`fem_buckling_euler`). Linear hex8 elements lock in bending and overestimate \(P_{cr}\) by 12% on the same mesh; use quadratic elements or a finer mesh.
+In Python: `adaptosop.fem.buckling.linear_buckling(mesh, material, loadcase, n_modes)`. For a cantilever column the first load factor agrees with Euler's \(P_{cr} = \pi^2EI/(4L^2)\) within 0.2% with quad8 and hex20 elements, and the second-to-first ratio is 8.9 (theory 9) (`fem_buckling_euler`). Linear hex8 elements lock in bending and overestimate \(P_{cr}\) by 12% on the same mesh; use quadratic elements or a finer mesh.
 
 ## Plane frames
 

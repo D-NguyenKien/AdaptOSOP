@@ -1,10 +1,10 @@
-# Copyright (c) 2026 D. Nguyen Kien. Part of OSOP, released under the MIT License (see LICENSE).
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 """Figure docs/figures/step_files.png: exported design.step files read back with
 OpenCASCADE (through Gmsh) and drawn. Run the examples first:
 
-    osop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
-    osop run examples/lbracket3d_adaptive.json -o results/lbracket3d_adaptive
-    osop export results/lbracket3d_adaptive --faceted -o results/lbracket3d_adaptive/design_faceted
+    adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_adaptive
+    adaptosop run examples/lbracket3d_adaptive.json -o results/lbracket3d_adaptive
+    adaptosop export results/lbracket3d_adaptive --faceted -o results/lbracket3d_adaptive/design_faceted
     python examples/make_step_figure.py results/bracket_adaptive results/lbracket3d_adaptive
 """
 import os
