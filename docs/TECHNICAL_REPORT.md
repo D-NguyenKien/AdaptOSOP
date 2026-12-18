@@ -21,7 +21,7 @@ This report describes what AdaptOSOP 0.22.0 implements and how it was verified. 
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; AdaptOSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 294 tests (`pytest -q`): 288 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 297 tests (`pytest -q`): 291 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 

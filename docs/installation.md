@@ -2,24 +2,36 @@
 
 AdaptOSOP is a Python package. It needs **Python 3.10 or newer** and runs on Linux, Windows and macOS. Automated tests run on Linux with Python 3.10–3.13.
 
-## 1. Get the source code
-
-```bash
-git clone https://github.com/D-NguyenKien/AdaptOSOP.git
-cd AdaptOSOP
-```
-
-## 2. Install
+## 1. Install from PyPI
 
 A virtual environment is recommended:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e .
+pip install adaptosop
 ```
 
-This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib and Gmsh. The `-e` (editable) mode keeps the `examples/` folder usable from the installed package.
+This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib and Gmsh. The example projects come with the package; copy them into a folder of your own to run and edit them:
+
+```bash
+adaptosop examples my_examples
+adaptosop run my_examples/bracket_topology_adaptive.json -o results/
+```
+
+`adaptosop examples` without a folder prints where the examples are. Extras are installed the same way, e.g. `pip install "adaptosop[pardiso,mcp]"`.
+
+## 2. Install from the source code (development)
+
+For the tests, the Benchmark Hub, the documentation or changes to the code:
+
+```bash
+git clone https://github.com/D-NguyenKien/AdaptOSOP.git
+cd AdaptOSOP
+pip install -e ".[dev]"
+```
+
+The `-e` (editable) mode uses the files of the checkout directly; `examples/` is the folder of the examples.
 
 Optional extras:
 
@@ -33,7 +45,7 @@ Optional extras:
 | `petsc` | `pip install -e ".[petsc]"` | petsc4py: PETSc CG + GAMG solver (`"method": "petsc"`); builds PETSc from source when no wheel is available (about 20–30 minutes) |
 | `mfem` | `pip install -e ".[mfem]"` | PyMFEM with MPICH (BSD-3-Clause): MFEM as the FEM core of distributed topology optimization ([guide](user-guide/mfem-backend.md)). It brings its own MPI and mpi4py, so install it in a separate environment from `petsc` |
 
-Several extras can be combined, e.g. `pip install -e ".[dev,mcp]"`.
+Several extras can be combined, e.g. `pip install "adaptosop[mcp,pardiso]"` from PyPI or `pip install -e ".[dev,mcp]"` in a checkout.
 
 ### IPOPT (optional)
 

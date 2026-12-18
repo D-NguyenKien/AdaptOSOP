@@ -1,0 +1,5 @@
+# source distribution: the example projects (copied into the wheel by setup.py), tests and docs
+graft examples
+graft tests
+include CHANGELOG.md CITATION.cff ROADMAP.md AUTHORS.md LICENSE
+global-exclude __pycache__ *.py[cod]

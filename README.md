@@ -22,7 +22,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
 | **Version** | 0.22.0 |
 | **Copyright** | © 2026 D. Nguyen Kien |
-| **License** | MIT – see [LICENSE](LICENSE) |
+| **License** | MIT – see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE) |
 
 > The copyright of AdaptOSOP belongs to the author, D. Nguyen Kien, who is currently working at
 > Hanoi University of Industry (HaUI), Hanoi, Vietnam.
@@ -35,9 +35,9 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 - **CAD and meshing.** Parametric geometry on the OpenCASCADE kernel, STEP/IGES/BREP import and STEP export, and 2D/3D meshing with Gmsh: linear (tri3, quad4, tet4, hex8) and quadratic (tri6, tet10, quad8, quad9, hex20) elements, with curved mid-nodes on the CAD geometry. Supports local refinement and background size fields.
 - **Verified FEM.** Linear elastostatics with bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8 and hex20 elements (isoparametric), plane Euler–Bernoulli frames, and vectorised sparse assembly; modal analysis (consistent mass, shift-invert Lanczos) and linear buckling (geometric stiffness). Verified against analytical solutions (including higher-order patch tests and beam theory) and the CalculiX solver.
 - **Multiphysics and nonlinear analysis.** Steady and transient heat conduction (flux, convection, sources), thermal stress, structural dynamics (Newmark time integration, harmonic response with Rayleigh or structural damping), geometrically nonlinear hyperelasticity (total Lagrangian, neo-Hookean) and J2 plasticity (return mapping, consistent tangent), each verified against analytical solutions.
-- **Large models.** The optimization loops keep one linear solver for the whole run: factorizations are reused for adjoint solves and multigrid hierarchies across iterations. Solvers: SuperLU, Intel MKL PARDISO (multithreaded, optional), CG with algebraic multigrid (PETSc GAMG or pyamg, optional), chosen automatically by model size. With `mpiexec`, PETSc assembles and solves the stiffness matrix in parallel over MPI ranks. See [Linear solvers and large models](docs/user-guide/solvers.md).
-- **Fully distributed optimization.** With `"distributed": true`, every MPI rank holds only its block of a structured grid: densities, filter, part of the stiffness matrix (multigrid CG) and its share of the MMA update, as in TopOpt_in_PETSc. A 1.6 million DOF cantilever runs 3 times faster on 4 ranks than on one, and each rank needs less than half the memory. See [Distributed optimization](docs/user-guide/distributed-optimization.md).
-- **MFEM as the FEM core.** With `"distributed": {"backend": "mfem"}`, any geometry (CAD parts, shapes with holes) is optimized on an unstructured mesh that MFEM partitions and refines in parallel, with hypre AMG solves and a PDE filter. See [MFEM as the FEM core](docs/user-guide/mfem-backend.md).
+- **Large models.** The optimization loops keep one linear solver for the whole run: factorizations are reused for adjoint solves and multigrid hierarchies across iterations. Solvers: SuperLU, Intel MKL PARDISO (multithreaded, optional), CG with algebraic multigrid (PETSc GAMG or pyamg, optional), chosen automatically by model size. With `mpiexec`, PETSc assembles and solves the stiffness matrix in parallel over MPI ranks. See [Linear solvers and large models](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/user-guide/solvers.md).
+- **Fully distributed optimization.** With `"distributed": true`, every MPI rank holds only its block of a structured grid: densities, filter, part of the stiffness matrix (multigrid CG) and its share of the MMA update, as in TopOpt_in_PETSc. A 1.6 million DOF cantilever runs 3 times faster on 4 ranks than on one, and each rank needs less than half the memory. See [Distributed optimization](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/user-guide/distributed-optimization.md).
+- **MFEM as the FEM core.** With `"distributed": {"backend": "mfem"}`, any geometry (CAD parts, shapes with holes) is optimized on an unstructured mesh that MFEM partitions and refines in parallel, with hypre AMG solves and a PDE filter. See [MFEM as the FEM core](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/user-guide/mfem-backend.md).
 - **Optimization methods:**
   - topology optimization (SIMP + density filter, optional Heaviside projection with β-continuation) with the Optimality Criteria, and bi-directional evolutionary structural optimization (BESO, soft-kill), on any mesh, 2D or 3D, for one or **several load cases**;
   - **stress-based** topology optimization (BESO, p-norm von Mises stress with adjoint sensitivities) and **frequency** topology optimization (maximum fundamental eigenfrequency, SIMP), in 2D and 3D;
@@ -48,7 +48,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 - **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `adaptosop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
 - **Reliability.** Before a topology optimization starts, pre-flight checks warn about stress limits that cannot be met, stress singularities at sharp corners or point loads, supports that leave the part free to move, and the expected run time and memory. A failed or infeasible run is retried with fallbacks (MMA, uniform mesh, GCMMA, coarser mesh) and explained in plain words. Adaptive 3D remeshing limits the size gradation and optimises the element quality. A robustness test matrix (3D parts, including a STEP file, × methods × constraints) measures the success rate and run time.
 - **Design export.** Optimized topology designs are exported as STEP (2D: extruded solid with B-spline edges; 3D: solid with smooth B-spline faces, or faceted) and as closed, consistently oriented STL for CAD and 3D printing, with a volume-preserving threshold and smoothing. Exported files can be meshed again and re-analysed.
-- **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: AdaptOSOP optimizes in the background and the design comes back as a solid (`adaptosop freecad install`; see [FreeCAD workbench](docs/user-guide/freecad.md)).
+- **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: AdaptOSOP optimizes in the background and the design comes back as a solid (`adaptosop freecad install`; see [FreeCAD workbench](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/user-guide/freecad.md)).
 - **Benchmark Hub.** Standard problems with pass/fail criteria and a reproducibility record for every run (versions, parameters, timings).
 - **Automation.** JSON project files with validation, a command-line interface and a Python API.
 - **AI-ready.** An MCP server lets AI assistants (Claude Desktop, Claude Code, IDE agents) set up, validate, run and inspect models through controlled tools.
@@ -56,12 +56,21 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 
 ## Installation
 
+From PyPI:
+
+```bash
+pip install adaptosop                # numpy, scipy, matplotlib, gmsh
+pip install "adaptosop[pardiso,mcp]" # optional extras: faster direct solver, MCP server for AI agents
+adaptosop examples my_examples       # copy the example projects into ./my_examples
+```
+
+From the source code, for development (tests, benchmarks, documentation):
+
 ```bash
 git clone https://github.com/D-NguyenKien/AdaptOSOP.git adaptosop && cd adaptosop
-pip install -e .                 # numpy, scipy, matplotlib, gmsh
-pip install -e ".[dev,mcp]"      # optional: tests and the MCP server
+pip install -e ".[dev,mcp]"      # editable install with tests and the MCP server
 pytest -q -m "not slow"          # fast test suite
-pytest -q                        # all 100 tests, a few minutes
+pytest -q                        # all tests, a few minutes
 ```
 
 On Linux, Gmsh needs a few system libraries. On Ubuntu/Debian:
@@ -157,7 +166,7 @@ result = run_simp(TopologyProblem(m, mat, lc, passive_solid=m.element_sets["ring
 
 ## Documentation
 
-The user documentation is in [`docs/`](docs/index.md): installation, quick start, five tutorials, a user guide (project file, geometry and meshing, analysis, optimization, adaptive refinement, CLI, Python API), the MCP guide, the Benchmark Hub and an API reference generated from the source code. It reads directly on GitHub, or can be built as a website:
+The user documentation is in [`docs/`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/index.md): installation, quick start, five tutorials, a user guide (project file, geometry and meshing, analysis, optimization, adaptive refinement, CLI, Python API), the MCP guide, the Benchmark Hub and an API reference generated from the source code. It reads directly on GitHub, or can be built as a website:
 
 ```bash
 pip install -e ".[docs]"
@@ -171,11 +180,11 @@ pip install -e ".[mcp]"
 claude mcp add adaptosop -e ADAPTOSOP_WORKSPACE=$HOME/adaptosop_workspace -- adaptosop-mcp   # Claude Code
 ```
 
-Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, `mesh_geometry`, `run_project`, `list_runs`, `get_run_results`, `list_benchmarks`, `run_benchmark`, `about`. All output stays in the workspace, CAD files are read only from the workspace, and model size is limited by `ADAPTOSOP_MCP_MAX_DOFS`. See [docs/ai-agents-mcp.md](docs/ai-agents-mcp.md).
+Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, `mesh_geometry`, `run_project`, `list_runs`, `get_run_results`, `list_benchmarks`, `run_benchmark`, `about`. All output stays in the workspace, CAD files are read only from the workspace, and model size is limited by `ADAPTOSOP_MCP_MAX_DOFS`. See [docs/ai-agents-mcp.md](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/ai-agents-mcp.md).
 
 ## Verification (Benchmark Hub)
 
-All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and figures are in [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
+All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and figures are in [`docs/TECHNICAL_REPORT.md`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/TECHNICAL_REPORT.md).
 
 | Benchmark | Reference | AdaptOSOP result |
 |---|---|---|
@@ -241,11 +250,11 @@ All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and f
 
 ## Planned work
 
-The planned work, with a checkbox per item, is in [ROADMAP.md](ROADMAP.md).
+The planned work, with a checkbox per item, is in [ROADMAP.md](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/ROADMAP.md).
 
 ## How to cite
 
-If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
+If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
 > Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.0) [Computer software].
 > https://github.com/D-NguyenKien/AdaptOSOP
@@ -267,7 +276,7 @@ Copyright © 2026 D. Nguyen Kien.
 
 The copyright belongs to the author, who is currently working at Hanoi University of Industry (HaUI), Hanoi, Vietnam.
 
-AdaptOSOP is released under the **MIT License**; see [LICENSE](LICENSE). Third-party components keep their own licenses: NumPy, SciPy, Matplotlib, Gmsh (GPL-2.0-or-later), OpenCASCADE and CalculiX.
+AdaptOSOP is released under the **MIT License**; see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE). Third-party components keep their own licenses: NumPy, SciPy, Matplotlib, Gmsh (GPL-2.0-or-later), OpenCASCADE and CalculiX.
 
 ## Contact
 

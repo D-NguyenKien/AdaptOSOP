@@ -41,7 +41,11 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STEP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "examples", "cad", "angle_bracket.step")
+try:
+    from ..examples import examples_dir as _examples_dir
+    STEP = os.path.join(_examples_dir(), "cad", "angle_bracket.step")
+except FileNotFoundError:          # pragma: no cover
+    STEP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "examples", "cad", "angle_bracket.step")
 ALU = {"E": 70000.0, "nu": 0.33, "rho": 2.7e-9}
 
 SHAPES = {
