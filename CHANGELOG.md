@@ -18,6 +18,12 @@ All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Aut
 - The old variables `OSOP_COMMAND`, `OSOP_WORKSPACE`, `OSOP_MCP_MAX_DOFS` and the FreeCAD preference `Mod/OSOP/Command` are still read when the new ones are not set.
 - Project files are unchanged.
 
+### Fixed
+- Point location for the field transfer between adaptive meshes (`locate_points`) searches more candidate elements when a point lies in none of the 12 nearest: with Gmsh 5.0 meshes, a point next to slender tetrahedra was otherwise given a wrong element.
+- The buckling NLP gradient test uses the finite-difference step 1e-5, like the benchmark (round-off reached 1e-4 with 1e-6).
+- Benchmark `opt_ipopt_stress_lbracket`, quick level: the unconstrained design has to exceed the stress limit by 5 % (10 % at the full level). The coarser quick mesh of Gmsh 5.0 gives 8 %.
+- `pardiso_available()` is cached: where pypardiso is installed but MKL is not found, every solve searched for MKL again (seconds per solve).
+
 
 ## 0.21.0 – 2026-12-17
 

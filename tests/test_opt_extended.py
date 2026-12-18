@@ -101,7 +101,8 @@ def test_nlp_buckling_gradients():
               NLPOptions(objective="compliance", constraints=[{"type": "volume", "limit": 0.5},
                                                               {"type": "buckling", "limit": 0.1}],
                          rmin=0.6, projection=True, beta=4)):
-        assert nlp_gradient_check(prob, o, x) < 1e-4
+        # step 1e-5: with 1e-6 the round-off of the eigenvalue problem can reach 1e-4
+        assert nlp_gradient_check(prob, o, x, h=1e-5) < 1e-4
 
 
 # ------------------------------------------------------------------ 3D stress and frequency
