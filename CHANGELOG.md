@@ -11,6 +11,9 @@ First fixes after the release on PyPI, from a user's first run.
 - **Run-time estimate 100 times too long on a cold start.** The pre-flight check timed the import of the solver packages together with the first solve (5 s instead of 5 ms on the bracket example), so the example warned of "at most about 2.1 h" for a 40 s run. The imports are now outside the timed solve, and every solve under 30 s is timed a second time.
 - `adaptosop.about()` prints the notice (it returned the text, so a script showed nothing); `adaptosop.about_text()` returns it.
 
+### Documentation
+- README and About page: what the licenses of AdaptOSOP (MIT) and Gmsh (GPL; AGPL in the metadata of gmsh 5 on PyPI) mean for users and for anyone who redistributes AdaptOSOP with Gmsh, and the papers to cite with AdaptOSOP (Gmsh, SIMP, MMA, GCMMA, PDE filter, Heaviside projection).
+
 ### Changed
 - When an optimization ends at its iteration limit (`"converged": false` without a diagnosis), `adaptosop run` says so in plain words: not an error, the design is complete, and which setting to raise (`optimization.max_iter` or `optimization.adaptive.final_iters`).
 - `adaptive mesh: ON - requested in the project file` instead of `ON - on`.
