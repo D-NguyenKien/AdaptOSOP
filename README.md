@@ -20,7 +20,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.22.1 |
+| **Version** | 0.22.2 |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE) |
 
@@ -262,14 +262,14 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](https://github.co
 
 If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.1) [Computer software].
+> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.2) [Computer software].
 > https://github.com/D-NguyenKien/AdaptOSOP
 
 ```bibtex
 @software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
-  version = {0.22.1},
+  version = {0.22.2},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}

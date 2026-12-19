@@ -1,6 +1,6 @@
 # About
 
-**AdaptOSOP – Adaptive Open Structural Optimization Platform**, version 0.22.1.
+**AdaptOSOP – Adaptive Open Structural Optimization Platform**, version 0.22.2.
 
 | | |
 |---|---|
@@ -23,7 +23,7 @@ If you use AdaptOSOP in research, please cite it. The citation metadata is in `C
 @software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
-  version = {0.22.1},
+  version = {0.22.2},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}
