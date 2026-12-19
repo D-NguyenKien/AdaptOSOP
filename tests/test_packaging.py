@@ -49,11 +49,10 @@ def test_wheel_contains_examples_and_alias(tmp_path):
 
 def test_version_matches_pyproject():
     """The version in pyproject.toml (checked against the release tag) and adaptosop.__version__ agree."""
-    import tomllib
+    import re
     from pathlib import Path
 
     import adaptosop
 
-    root = Path(__file__).resolve().parents[1]
-    with open(root / "pyproject.toml", "rb") as f:
-        assert tomllib.load(f)["project"]["version"] == adaptosop.__version__
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    assert re.search(r'^version = "([^"]+)"$', text, re.M).group(1) == adaptosop.__version__
