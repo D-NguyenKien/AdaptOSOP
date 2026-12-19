@@ -12,7 +12,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install adaptosop
 ```
 
-This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib and Gmsh. The example projects come with the package; copy them into a folder of your own to run and edit them:
+On Linux, install Gmsh's system libraries first (step 3 below). This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib and Gmsh. The example projects come with the package; copy them into a folder of your own to run and edit them:
 
 ```bash
 adaptosop examples my_examples
@@ -68,13 +68,17 @@ Check with `python -c "from adaptosop.opt.gradient import ipopt_available; print
 
 ## 3. System libraries for Gmsh (Linux only)
 
-The Gmsh wheel needs a few graphics libraries, even when it runs without a window. On Ubuntu/Debian:
+The Gmsh package from PyPI needs graphics libraries of the operating system, even when it runs without a window, and pip does not install them. On Linux servers, in containers and on CI machines they are usually missing. Install them before the first run:
 
 ```bash
-sudo apt-get install libglu1-mesa libxcursor1 libxinerama1 libxft2 libxrender1
+# Ubuntu / Debian
+sudo apt-get install -y libglu1-mesa libxcursor1 libxinerama1 libxft2 libxrender1 libxfixes3 libgl1
+
+# Fedora / RHEL
+sudo dnf install -y mesa-libGLU libXcursor libXinerama libXft libXrender libXfixes mesa-libGL
 ```
 
-If `import gmsh` fails with `libGLU.so.1: cannot open shared object file`, these libraries are missing. Windows and macOS need nothing extra.
+Without them, every command that meshes stops with `libGLU.so.1: cannot open shared object file` (or another missing `lib*.so`), and AdaptOSOP prints these instructions. With conda, `conda install -c conda-forge gmsh python-gmsh` brings Gmsh with its libraries. Windows and macOS need nothing extra.
 
 ## 4. Optional: CalculiX
 

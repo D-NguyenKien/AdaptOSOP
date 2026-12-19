@@ -385,7 +385,7 @@ def adaptive_setting(project: dict) -> dict:
         o.setdefault("final_iters", opt["max_iter"])
     return {"used": True, "requested": requested,
             "reason": "on by default (set \"adaptive\": false for a uniform mesh)" if requested == "default"
-            else "on", "options": o}
+            else "requested in the project file", "options": o}
 
 
 def _h0(opt: dict) -> float:

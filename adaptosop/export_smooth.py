@@ -407,7 +407,7 @@ def _planar(P, tol):
 def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True) -> dict:
     """Build the smooth solid in the active Gmsh session (OCC kernel). Returns the volume tag,
     the number of faces and the patch statistics."""
-    import gmsh
+    from ._gmsh import gmsh
     opts = opts or SmoothOptions()
     occ = gmsh.model.occ
     V = np.asarray(V, float)
@@ -495,7 +495,7 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
 def _deviation(V, F, labels, faces, n_sample: int = 400) -> dict:
     """Distance of sampled surface vertices to the smooth face of their patch, in units of the
     mean edge length."""
-    import gmsh
+    from ._gmsh import gmsh
     h = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
     vt = {}
     for t, f in enumerate(F):
@@ -515,7 +515,7 @@ def _deviation(V, F, labels, faces, n_sample: int = 400) -> dict:
 def _remove_free(vols):
     """Remove the entities that bound no volume: the unsewn copies of the faces and the
     constraint points of the filling surfaces."""
-    import gmsh
+    from ._gmsh import gmsh
     occ = gmsh.model.occ
     used = set()
     front = [(d, abs(t)) for d, t in gmsh.model.getBoundary(vols, combined=False, oriented=False)]
@@ -535,7 +535,7 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
     """Write the closed triangle surface (V, F) as a STEP solid with smooth faces (in this
     process). ``boundary`` flags the vertices on the design-domain boundary. Raises
     RuntimeError if the solid fails a check (the caller writes a faceted STEP instead)."""
-    import gmsh
+    from ._gmsh import gmsh
 
     from .export import _components, _quiet, mesh_volume
     from .mesh import gmsh_session

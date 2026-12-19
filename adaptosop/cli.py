@@ -56,7 +56,25 @@ def cmd_run(a):
     from .io import NumpyEncoder
     short = {k: v for k, v in s["results"].items() if not isinstance(v, (list, dict, np.ndarray))}
     print(json.dumps(short, indent=2, cls=NumpyEncoder))
+    note = iteration_limit_note(r, ad)
+    if note:
+        print(note)
     print(f"results written to {out}/")
+
+
+def iteration_limit_note(r: dict, ad: dict | None = None) -> str:
+    """Plain-language note when an optimization ended at its iteration limit (``converged``
+    false without a diagnosis): not an error, the design is usable."""
+    if r.get("converged") is not False or r.get("diagnosis") or not r.get("iterations"):
+        return ""
+    hist = r.get("history") or []
+    last = hist[-1] if hist and isinstance(hist[-1], dict) else {}
+    ch = last.get("change")
+    key = "optimization.adaptive.final_iters" if (ad or {}).get("used") else "optimization.max_iter"
+    return (f"note: the optimizer stopped at its iteration limit ({r['iterations']} iterations)"
+            + (f" while the design still changed by up to {ch:.3g} per iteration" if isinstance(ch, float) else "")
+            + ', hence "converged": false. This is not an error: the design is complete and saved. '
+            f"For a more settled design, raise {key}.")
 
 
 def cmd_mesh(a):
@@ -291,7 +309,7 @@ def main(argv=None):
     mc = sub.add_parser("mcp", help="start the MCP server (stdio) for AI agents")
     mc.set_defaults(fn=cmd_mcp)
     ab = sub.add_parser("about", help="author and copyright notice")
-    ab.set_defaults(fn=lambda _a: print(about()))
+    ab.set_defaults(fn=lambda _a: about())
     ex = sub.add_parser("examples", help="copy the example projects into a folder (or show where they are)")
     ex.add_argument("dest", nargs="?", help="target folder; without it, print the folder of the examples")
     ex.set_defaults(fn=cmd_examples)
@@ -301,7 +319,13 @@ def main(argv=None):
     fc.add_argument("--copy", action="store_true", help="copy the files instead of a symbolic link")
     fc.set_defaults(fn=cmd_freecad)
     a = ap.parse_args(argv)
-    a.fn(a)
+    try:
+        a.fn(a)
+    except ImportError as exc:
+        if not str(exc).startswith("Gmsh"):
+            raise
+        print(f"\n{exc}", file=sys.stderr)          # missing system libraries of Gmsh: no traceback
+        sys.exit(3)
 
 
 if __name__ == "__main__":

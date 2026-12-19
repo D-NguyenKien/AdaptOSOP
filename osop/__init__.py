@@ -38,4 +38,4 @@ if not any(isinstance(f, _Alias) for f in sys.meta_path):
     sys.meta_path.insert(0, _Alias())
 
 from adaptosop import *  # noqa: E402,F401,F403
-from adaptosop import __version__, about  # noqa: E402,F401
+from adaptosop import __version__, about, about_text  # noqa: E402,F401

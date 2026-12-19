@@ -377,7 +377,7 @@ def _occ_faces_2d(V, rings, flags, keep, splines=True, lc=1.0):
     """Planar OCC faces (in the active Gmsh model) of the kept rings. Iso-line runs become cubic
     B-splines with the smoothed contour points as control points (no overshoot), domain-boundary
     runs straight lines. Returns the face tags."""
-    import gmsh
+    from ._gmsh import gmsh
     occ = gmsh.model.occ
     ptag: dict = {}
 
@@ -425,7 +425,7 @@ def _occ_faces_2d(V, rings, flags, keep, splines=True, lc=1.0):
 
 def _polyline(ids, V, run):
     """Straight segments; collinear interior points are skipped."""
-    import gmsh
+    from ._gmsh import gmsh
     occ = gmsh.model.occ
     keep = [0]
     for k in range(1, len(run) - 1):
@@ -701,7 +701,7 @@ def write_faceted_step(path: str, V: np.ndarray, F: np.ndarray, name: str = "ada
 
 def step_volume(path: str) -> float:
     """Volume of the solids in a STEP file (OpenCASCADE through Gmsh); a check of the export."""
-    import gmsh
+    from ._gmsh import gmsh
 
     from .mesh import gmsh_session
     with gmsh_session(), _quiet():
@@ -768,7 +768,7 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
     """Export the density design ``x`` (one value per element of ``mesh``). ``path`` is the
     file name without extension (e.g. 'out/design'): writes design.step / design.stl, and in
     2D also design_2d.step (planar face). ``thickness`` (2D) defaults to opts.thickness or 1."""
-    import gmsh
+    from ._gmsh import gmsh
 
     from .mesh import gmsh_session
     opts = opts or ExportOptions()

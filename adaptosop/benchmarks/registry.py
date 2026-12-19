@@ -45,7 +45,7 @@ def benchmark(name: str, group: str, description: str):
 
 
 def provenance(**params) -> dict:
-    import gmsh
+    from .._gmsh import gmsh
     import scipy
 
     from .. import __author__, __copyright__, __version__
