@@ -24,7 +24,7 @@ Work planned after 0.12.0 (7 December 2026). Tick an item when it is done and no
 
 ## Publication and users
 
-- [ ] **10. Packages on PyPI and conda-forge** (`pip install adaptosop`). *PyPI done in 0.22.0: the project is renamed AdaptOSOP (`osop` is taken on PyPI), the wheel carries the examples, and a published GitHub release uploads it to PyPI (Trusted Publishing). conda-forge: still to do (recipe from the PyPI sdist).*
+- [ ] **10. Packages on PyPI and conda-forge** (`pip install adaptosop`). *PyPI done in 0.22.0: the project is renamed AdaptOSOP (`osop` is taken on PyPI), the wheel carries the examples, and a published GitHub release uploads it to PyPI (Trusted Publishing). conda-forge is deferred on purpose: first collect feedback from users of the PyPI package, then submit a recipe (built from the PyPI sdist) to conda-forge.*
 - [ ] **11. Rerun the Benchmark Hub and the robustness matrix on a dedicated machine**, without other load, so that the timings are not noisy.
 - [ ] **12. Paper on AdaptOSOP** (for example JOSS or SoftwareX), using the verification results and the robustness matrix.
 
