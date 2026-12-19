@@ -186,8 +186,10 @@ def list_capabilities() -> dict:
                                      "on a 'box' or 'rectangle' structured grid; faces xmin..zmax or bbox groups; meant "
                                      "for 'mpiexec -n N adaptosop run', runs on one process here"),
         "load_types": {"force": "total force vector distributed over a node set",
-                       "traction": "surface traction (force per area) on a boundary",
-                       "pressure": "{set, value}: normal pressure on a boundary (positive into the body)"},
+                       "traction": "surface traction (force per area) on a boundary; in 2D the resultant is "
+                                   "traction x edge length x material.thickness",
+                       "pressure": "{set, value}: normal pressure on a boundary (positive into the body); in 2D "
+                                   "the resultant is p x edge length x material.thickness (validate reports it)"},
         "load_cases": "instead of 'loads' (topology optimization only): [{name, weight, loads, "
                       "boundary_conditions (optional)}]; the objective is the weighted sum of compliances",
         "analysis": {"static": "default", "modal": "natural frequencies and mode shapes; analysis "

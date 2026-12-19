@@ -36,7 +36,9 @@ $$
 
 This pushes densities towards 0 or 1 as \(\beta\) grows. AdaptOSOP applies **continuation**: \(\beta\) starts at `beta` and doubles every `beta_interval` iterations, or earlier when the design has converged for the current \(\beta\), up to `beta_max`. The chain rule through the projection is exact: sensitivities agree with finite differences to < 1e-4 for β = 1, 8 and 32.
 
-With projection, convergence is measured on the projected (physical) densities. At `beta_max` the OC move limit is halved, and the run also counts as converged when the compliance over the last 10 iterations varies by less than `ctol` (default 5e-4), so a few boundary elements switching back and forth do not keep it running.
+With projection, convergence is measured on the projected (physical) densities, and at `beta_max` the OC move limit is halved.
+
+A SIMP run stops when the largest density change falls below `tol`, or when the compliance over the last 10 iterations varies by less than `ctol` (default 5e-4; with projection, once `beta_max` is reached). The second test matters on fine unstructured meshes, where a few boundary elements keep switching back and forth and the largest density change may stay above `tol` long after the design has settled. `results.json` gives the reason as `stop_reason`: `"tol"`, `"ctol"` or `"max_iter"`.
 
 ```json
 "optimization": {"type": "topology", "volfrac": 0.5, "rmin": 2.4,

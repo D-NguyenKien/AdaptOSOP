@@ -99,6 +99,31 @@ def _single_loadcase_fn(bcs_spec, loads_spec):
     return fn
 
 
+def load_resultants(project: dict, mesh: Mesh) -> list:
+    """Total force of every load on the given mesh: [{"load_case", "type", "set", "resultant"}].
+    Tractions and pressures are integrated over their facets; in 2D the result includes the
+    thickness (resultant = traction x length x thickness)."""
+    from .fem.solver import assemble_loads
+    th = build_material(project).thickness
+    cases = project.get("load_cases") or [{"name": None, "loads": project.get("loads", [])}]
+    out = []
+    for lc in cases:
+        for ld in lc.get("loads", []):
+            one = _single_loadcase_fn([], [ld])(mesh)
+            F = assemble_loads(mesh, one, th).reshape(-1, mesh.dim).sum(axis=0)
+            rec = {"type": ld["type"], "set": ld["set"], "resultant": [float(v) for v in F]}
+            if lc.get("name") is not None:
+                rec["load_case"] = lc["name"]
+            out.append(rec)
+    return out
+
+
+def _resultant_text(r: dict) -> str:
+    vec = ", ".join(f"{v:.4g}" for v in r["resultant"])
+    return (f"load on '{r['set']}' ({r['type']}"
+            + (f", load case '{r['load_case']}'" if "load_case" in r else "") + f"): resultant ({vec})")
+
+
 def _stress_involved(opt: dict) -> bool:
     """Does the topology optimization use a stress measure (objective or constraint)?"""
     if opt.get("objective") == "stress":
@@ -452,6 +477,14 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     if project.get("geometry", {}).get("type") == "frame":
         summary = _validate_frame(project, errors, warnings)
         return {"valid": not errors, "errors": errors, "warnings": warnings, "mesh": summary}
+    try:
+        from .geometry import unused_keys
+        extra = unused_keys(project.get("geometry", {}))
+    except (OSError, TypeError):       # no source available (frozen install)
+        extra = []
+    if extra:
+        warnings.append(f"geometry type {project['geometry'].get('type')!r} does not use "
+                        + ", ".join(repr(k) for k in extra) + "; these keys are ignored")
     opt = project.get("optimization")
     if "loads" in project and "load_cases" in project:
         errors.append("give either 'loads' or 'load_cases', not both")
@@ -642,10 +675,45 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
             if "mass" not in pm:
                 errors.append("point mass needs 'mass'")
     out = {"valid": not errors, "errors": errors, "warnings": warnings, "mesh": mesh.summary()}
+    if not errors and mesh.etype != "bar2":
+        try:
+            out["load_resultants"] = load_resultants(project, mesh)
+        except Exception as exc:  # noqa: BLE001 - informative only
+            warnings.append(f"load resultants not computed: {exc}")
     if opt is not None and opt.get("type") == "topology":
         ad = adaptive_setting(project)
         out["adaptive_mesh"] = {k: ad[k] for k in ("used", "reason")}
     return out
+
+
+def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dict, point_data: dict):
+    """Von Mises stress of an optimized design, from the displacement of the final analysis:
+    the stress of the solid material (D0 B u) in the elements with density above 0.5, zero in
+    the others (where the strain of the soft material is meaningless). Adds ``von_mises_solid``
+    to the cell data, its average over the solid elements to the point data, and the maximum
+    and 99th percentile to the results."""
+    vm = von_mises(element_stress(mesh, material, u))
+    solid = np.asarray(xphys) > 0.5
+    if not solid.any():
+        return
+    cell_data["von_mises_solid"] = np.where(solid, vm, 0.0)
+    point_data["von_mises_solid_nodal"] = nodal_average(mesh, cell_data["von_mises_solid"],
+                                                        weights=mesh.measures() * solid + 1e-300)
+    results["max_von_mises_solid"] = float(vm[solid].max())
+    results["von_mises_solid_p99"] = float(np.percentile(vm[solid], 99))
+
+
+def _iteration_record(r, all_history=None, is_iteration=lambda h: True) -> dict:
+    """``history``, ``iterations`` and ``stop_reason`` of an optimization result. For an adaptive
+    run, ``history`` holds the iterations of every mesh cycle (each record with its ``cycle`` and
+    ``n_elements``), ``iterations`` counts them all and ``iterations_final_cycle`` those on the
+    final mesh."""
+    final = sum(1 for h in r.history if is_iteration(h))
+    reason = getattr(r, "stop_reason", "") or ("converged" if r.converged else "max_iter")
+    if all_history is None:
+        return {"iterations": final, "stop_reason": reason, "history": r.history}
+    return {"iterations": sum(1 for h in all_history if is_iteration(h)), "iterations_final_cycle": final,
+            "stop_reason": reason, "history": all_history}
 
 
 def _run_once(project: dict, outdir: str, verbose: bool = True) -> dict:
@@ -694,6 +762,14 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
 
     opt = project.get("optimization")
     results = {}
+    all_history = None          # adaptive topology: the iteration history of every mesh cycle
+    if mesh.etype != "bar2" and _all_loads(project):
+        try:
+            results["load_resultants"] = load_resultants(project, mesh)
+            for rr in results["load_resultants"]:
+                step(_resultant_text(rr))
+        except Exception as exc:  # noqa: BLE001 - informative only
+            step(f"load resultants not computed: {exc}")
     if opt is None and "adaptive" in project.get("mesh", {}):
         from .amr.adapt import AMROptions, adaptive_fem
         a = project["mesh"]["adaptive"]
@@ -792,6 +868,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                                         physics_fn=lambda m: build_physics(project, m))
                 r = out["result"]
                 results["cycles"] = out["cycles"]
+                all_history = out["history"]
             else:
                 s, v, ex = pf(mesh)
                 prob = TopologyProblem(mesh, mat, lcf(mesh), s, v, None if no.objective == "frequency" else weights,
@@ -799,9 +876,9 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                 r = run_nlp_topology(prob, no, point_masses=_point_masses(opt.get("point_masses"), mesh))
             results.update({"objective": no.objective, "objective_value": r.objective_value,
                             "constraints": r.constraints, "feasible": r.feasible, **r.responses,
-                            "volume_fraction": r.responses["volume_fraction"], "iterations":
-                            sum(1 for h in r.history if "iter" in h), "converged": r.converged,
-                            "grayness": r.grayness, "solver_messages": r.messages, "history": r.history})
+                            "volume_fraction": r.responses["volume_fraction"], "converged": r.converged,
+                            "grayness": r.grayness, "solver_messages": r.messages,
+                            **_iteration_record(r, all_history, lambda h: "iter" in h)})
             fm = r.mesh
             summary["final_mesh"] = fm.summary()
             title = f"{no.objective} {r.objective_value:.4g}, V = {r.responses['volume_fraction']:.3f}"
@@ -821,8 +898,21 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                         results["max_displacement"] = float(np.abs(ev["u"][0]).max())
                 except Exception as exc:       # noqa: BLE001 - the design is written anyway
                     step(f"final {coupled} analysis of the design failed: {exc}")
-            io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata,
-                         cell_data={"density": r.xphys, "design_variable": r.x})
+            cdata = {"density": r.xphys, "design_variable": r.x}
+            if coupled is None and no.objective != "frequency":
+                try:                           # displacement of the final design (linear elasticity)
+                    from .fem.solver import Assembler
+                    from .opt.topology import LoadStates
+                    lcs = lcf(fm)
+                    fprob = TopologyProblem(fm, mat, lcs, weights=weights if isinstance(lcs, list) else None)
+                    if fprob.loadcases[0].loads:
+                        K = Assembler(fm, mat).K(no.Emin + (1 - no.Emin) * r.xphys ** no.penal)
+                        _, us = LoadStates(fprob).solve(K)
+                        pdata["displacement"] = us[0].reshape(-1, fm.dim)
+                        _design_stress(fm, mat, r.xphys, us[0], results, cdata, pdata)
+                except Exception as exc:       # noqa: BLE001 - the design is written anyway
+                    step(f"stress of the final design not computed: {exc}")
+            io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             _export(opt, fm, r.xphys, outdir, mat, results, step)
@@ -849,6 +939,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                                         point_masses_fn=lambda m: _point_masses(opt.get("point_masses"), m))
                 r = out["result"]
                 results["cycles"] = out["cycles"]
+                all_history = out["history"]
             else:
                 s, v, _ = pf(mesh)
                 r = run_frequency(TopologyProblem(mesh, mat, lcf(mesh), s, v), fo,
@@ -869,15 +960,15 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                                     verbose=verbose, weights=weights)
             r = out["result"]
             results["cycles"] = out["cycles"]
+            all_history = out["history"]
         else:
             step("topology optimisation (SIMP-OC" + (", Heaviside projection)" if so.projection else ")"))
             s, v, _ = pf(mesh)
             r = run_simp(TopologyProblem(mesh, mat, lcf(mesh), s, v, weights), so)
         if objective != "frequency":
             results["compliance"] = r.compliance
-        results.update({"volume_fraction": r.volume_fraction,
-                        "iterations": len(r.history), "converged": r.converged, "grayness": r.grayness,
-                        "history": r.history})
+        results.update({"volume_fraction": r.volume_fraction, "converged": r.converged, "grayness": r.grayness,
+                        **_iteration_record(r, all_history)})
         fm = r.mesh
         summary["final_mesh"] = fm.summary()
         if objective == "frequency":
@@ -890,6 +981,8 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         cdata = {"density": r.xphys, "design_variable": r.x}
         if objective == "stress":
             cdata["von_mises"] = r.von_mises
+        if objective != "frequency":
+            _design_stress(fm, mat, r.xphys, r.u, results, cdata, pdata)
         io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
         if fm.dim == 2:
             viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
