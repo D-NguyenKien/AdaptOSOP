@@ -16,6 +16,7 @@ All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Aut
 - **Ready for PyPI** (ROADMAP item 10): `pip install adaptosop`.
   - The wheel carries the example projects; `adaptosop examples DIR` copies them into a folder (`adaptosop examples` prints where they are). The MCP server and the robustness matrix find them in an installation from PyPI too.
   - Workflow `.github/workflows/publish.yml`: a published GitHub release builds the sdist and wheel, checks them (`twine check`, a clean install that copies and validates an example) and uploads them to PyPI with Trusted Publishing; started by hand it uploads to TestPyPI.
+  - The smoke test of the publish workflow installs the system libraries that Gmsh needs (`libGLU`).
   - Package metadata: SPDX license, project links, classifiers; README links are absolute, so they work on PyPI.
 
 ### Kept for existing users (to be removed in a later version)

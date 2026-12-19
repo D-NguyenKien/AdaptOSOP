@@ -35,6 +35,8 @@ jobs:
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
+      - name: System libraries for Gmsh
+        run: sudo apt-get update -q && sudo apt-get install -y -q libglu1-mesa libxcursor1 libxinerama1 libxft2 libxrender1
       - name: Smoke test of the wheel
         run: |
           python -m venv /tmp/venv
