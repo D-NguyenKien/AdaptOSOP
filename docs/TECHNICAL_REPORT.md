@@ -1,11 +1,11 @@
 # AdaptOSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** AdaptOSOP 0.22.0 and the unreleased changes on `main` – Adaptive Open Structural Optimization Platform
+**Software:** AdaptOSOP 0.22.1 – Adaptive Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what AdaptOSOP implements on `main` (0.22.0 plus the unreleased changes in the changelog) and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what AdaptOSOP 0.22.1 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 

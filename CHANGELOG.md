@@ -2,9 +2,9 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
-## Unreleased
+## 0.22.1 – 2026-12-19
 
-Collected for the next release (planned as a 0.22.x patch release). Fixes after the first release on PyPI, from users' first runs.
+Fixes after the first release on PyPI, from users' first runs and the first GitHub issues (#1–#5).
 
 ### Fixed
 - **Missing system libraries of Gmsh** (Linux servers, containers, CI): instead of a traceback ending in `OSError: libGLU.so.1: cannot open shared object file`, every command prints which libraries are missing and the command that installs them (Ubuntu/Debian, Fedora/RHEL, conda), and exits with code 3. `import adaptosop.mesh` raises an `ImportError` with the same text. README and the installation guide list the libraries (now also `libxfixes3`, `libgl1`) before the first run.
@@ -16,7 +16,7 @@ Collected for the next release (planned as a 0.22.x patch release). Fixes after 
 
 ### Packaging
 - A test and the publish workflow check that `adaptosop.__version__` equals the version in `pyproject.toml`.
-- Releases now bundle several rounds of fixes; between releases `main` carries a `.dev0` version.
+- The publish workflow refuses development versions (`.devN`) for PyPI.
 
 ### Documentation
 - README and About page: what the licenses of AdaptOSOP (MIT) and Gmsh (GPL; AGPL in the metadata of gmsh 5 on PyPI) mean for users and for anyone who redistributes AdaptOSOP with Gmsh, and the papers to cite with AdaptOSOP (Gmsh, SIMP, MMA, GCMMA, PDE filter, Heaviside projection).

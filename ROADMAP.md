@@ -2,7 +2,7 @@
 
 Work planned after 0.12.0 (7 December 2026). Tick an item when it is done and note the version.
 
-**Releases.** Fixes and small changes are collected on `main` (changelog section "Unreleased") and published together every few rounds as one patch release (0.22.x), not one release per fix. Between releases, the version on `main` ends in `.dev0`.
+**Versions and releases.** Every round of fixes is committed to `main` with its own version number (0.22.1, 0.22.2, ...) and changelog entry. The author decides which of these versions to publish as a GitHub release, which also uploads it to PyPI; versions in between need not be published.
 
 ## High priority: speed and reliability of constrained 3D runs
 
