@@ -1,8 +1,10 @@
-# AdaptOSOP 0.22.1 – Release notes
+# Next release (draft)
 
-**Release date:** 19 December 2026 · **License:** MIT · **Author:** D. Nguyen Kien
+**Not released yet.** These changes are on `main` and will go out together in the next patch release (0.22.x), with any further fixes. To try them now: `pip install "adaptosop @ git+https://github.com/D-NguyenKien/AdaptOSOP"`.
 
-AdaptOSOP 0.22.1 fixes what a user met on the first run of the PyPI package. Results of the computations are unchanged.
+**License:** MIT · **Author:** D. Nguyen Kien
+
+The next release fixes what a user met on the first run of the PyPI package. Results of the computations are unchanged.
 
 ## Fixes
 

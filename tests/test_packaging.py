@@ -45,3 +45,15 @@ def test_wheel_contains_examples_and_alias(tmp_path):
     assert "osop/__init__.py" in names
     assert "adaptosop/freecad_workbench/AdaptOSOP/InitGui.py" in names
     assert not any(n.startswith("adaptosop/_examples/make_") for n in names)
+
+
+def test_version_matches_pyproject():
+    """The version in pyproject.toml (checked against the release tag) and adaptosop.__version__ agree."""
+    import tomllib
+    from pathlib import Path
+
+    import adaptosop
+
+    root = Path(__file__).resolve().parents[1]
+    with open(root / "pyproject.toml", "rb") as f:
+        assert tomllib.load(f)["project"]["version"] == adaptosop.__version__

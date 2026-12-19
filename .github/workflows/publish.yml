@@ -35,6 +35,12 @@ jobs:
         run: |
           version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           test "${GITHUB_REF_NAME}" = "v${version}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
+          grep -q "^__version__ = \"${version}\"$" adaptosop/__init__.py || { echo "adaptosop/__init__.py does not say ${version}"; exit 1; }
+      - name: No development versions on PyPI
+        if: github.event_name == 'release' || inputs.target == 'pypi'
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          case "${version}" in *dev*) echo "${version} is a development version; set the release version first"; exit 1;; esac
       - name: System libraries for Gmsh
         run: sudo apt-get update -q && sudo apt-get install -y -q libglu1-mesa libxcursor1 libxinerama1 libxft2 libxrender1
       - name: Smoke test of the wheel

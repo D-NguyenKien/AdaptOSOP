@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "adaptosop"
-version = "0.22.1"
+version = "0.22.1.dev0"
 description = "AdaptOSOP - Adaptive Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
 readme = "README.md"
 requires-python = ">=3.10"

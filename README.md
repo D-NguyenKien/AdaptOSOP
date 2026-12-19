@@ -4,7 +4,7 @@
 
 **An open, adaptive and AI-ready computational platform for structural optimization in mechanical and automotive engineering.**
 
-> Called **OSOP** up to version 0.21.0. Since 0.22.1 the package, the command and the FreeCAD workbench are named AdaptOSOP; `import osop` and the `osop` command still work for now and point to the new name.
+> Called **OSOP** up to version 0.21.0. Since 0.22.0 the package, the command and the FreeCAD workbench are named AdaptOSOP; `import osop` and the `osop` command still work for now and point to the new name.
 
 AdaptOSOP connects the whole design chain in one reproducible workflow:
 
@@ -20,7 +20,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.22.1 |
+| **Version** | 0.22.0 (latest release); `main` holds unreleased fixes, see the [changelog](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CHANGELOG.md) |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE) |
 
@@ -262,14 +262,14 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](https://github.co
 
 If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.1) [Computer software].
+> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.0) [Computer software].
 > https://github.com/D-NguyenKien/AdaptOSOP
 
 ```bibtex
 @software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
-  version = {0.22.1},
+  version = {0.22.0},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}

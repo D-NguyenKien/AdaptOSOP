@@ -2,6 +2,8 @@
 
 Work planned after 0.12.0 (7 December 2026). Tick an item when it is done and note the version.
 
+**Releases.** Fixes and small changes are collected on `main` (changelog section "Unreleased") and published together every few rounds as one patch release (0.22.x), not one release per fix. Between releases, the version on `main` ends in `.dev0`.
+
 ## High priority: speed and reliability of constrained 3D runs
 
 - [x] **1. Faster constrained 3D topology optimization (MMA/IPOPT).** *Done in 0.13.0: 30 → 7 timeouts in the robustness matrix (PARDISO analysis reuse, fixed-pattern assembly, faster contractions); fewer adaptive cycles was not needed.* In the robustness matrix (0.11.0 baseline), 30 of 48 cases at default mesh settings took longer than 10 minutes. Profile where the time goes (assembly, stress evaluation, adjoint solves), speed up assembly and stress evaluation (Numba or multithreading), and reduce the number of adaptive cycles.

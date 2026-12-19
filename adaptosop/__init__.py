@@ -3,10 +3,10 @@
 # School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam.
 """AdaptOSOP - Adaptive Open Structural Optimization Platform.
 
-CAD -> Mesh -> FEM -> Optimization -> Adaptive Mesh -> Results. Called OSOP before 0.22.1.
+CAD -> Mesh -> FEM -> Optimization -> Adaptive Mesh -> Results. Called OSOP before 0.22.0.
 """
 
-__version__ = "0.22.0"
+__version__ = "0.22.1.dev0"
 __author__ = "D. Nguyen Kien"
 __affiliation__ = ("School of Mechanical and Automotive Engineering, "
                    "Hanoi University of Industry (HaUI), Hanoi, Vietnam")
