@@ -70,6 +70,8 @@ A list of entries of the form `{"set": "left", "components": [0, 1], "value": 0.
 | `traction` | `set`, `vector` | a traction (force per unit area, or per unit length × thickness in 2D), integrated over a boundary facet set |
 | `pressure` | `set`, `value` | a pressure normal to a boundary facet set (positive into the body) |
 
+In 2D, tractions and pressures are forces per unit area: their resultant is value × edge length × `material.thickness`, so changing the thickness changes the total load (a `force` load does not change). `adaptosop validate` and the run log give the resultant of every load, e.g. `load on 'load' (pressure): resultant (0, -1000)`; `results.json` stores them as `load_resultants`.
+
 For a `frame`, `force` loads are `[Fx, Fy]` or `[Fx, Fy, Mz]` per node of the set (not divided).
 
 ## `load_cases`
@@ -124,13 +126,15 @@ The `thermal` section and each analysis are described in [Heat, dynamics and non
 | `beta`, `beta_max` | 1, 32 | initial and final projection sharpness |
 | `beta_interval` | 40 | iterations between doublings of `beta` (continuation) |
 | `eta` | 0.5 | projection threshold |
-| `ctol` | 5e-4 | with projection at `beta_max`: converged when the compliance over the last 10 iterations varies by less than this |
+| `ctol` | 5e-4 | also converged when the compliance over the last 10 iterations varies by less than this (with projection: at `beta_max`) |
 | `passive_solid` / `passive_void` | [] | element set names that stay solid or void |
 | `adaptive` | on | **adaptive mesh, on by default** (SIMP, frequency objective, `mma` / `gcmma` / `ipopt` / `slsqp`; triangles / tetrahedra). `false`: uniform mesh; `true` or `{cycles, iters_per_cycle, final_iters, h_min, h_max, ...}`: required / with options. BESO, `mesh.quad` and `mesh.order: 2` always use a uniform mesh. See [Adaptive mesh refinement](adaptive.md#adaptive-topology-optimization) |
 | `preflight` | true | checks before the run: stress limit attainable, stress singularities, supports, run time and memory (see [Reliability](reliability.md)) |
 | `retry` | 2 | automatic retries with fallbacks (coarser mesh, MMA, uniform mesh, GCMMA) after a failed or infeasible attempt; `0`: none |
 | `distributed` | false | `true` or `{grid, pc, smoother, rtol, low_memory, ...}`: the fully distributed optimizer for `mpiexec` runs (compliance and volume, MMA, `box` / `rectangle` on a structured grid); see [Distributed optimization](distributed-optimization.md) |
 | `export` | – | `true` or `{formats, iso, smooth, min_part, thickness, mesh_size, splines, step_surfaces, smooth_timeout}`: write the design as STEP / STL (all topology methods); see [Exporting designs](export.md) |
+
+Results of a topology run include `compliance`, `volume_fraction`, `converged`, `stop_reason` (`"tol"`, `"ctol"`, `"max_iter"`), `iterations` and `history`. For an adaptive run, `history` holds the iterations of every mesh cycle (each record with its `cycle` and `n_elements`), `iterations` counts them all, `iterations_final_cycle` counts those on the final mesh, and `cycles` summarizes each cycle. Except for frequency objectives, the run also writes the von Mises stress of the design: the stress of the solid material in the elements with density above 0.5 (`von_mises_solid` in `results.vtu`, as cell data and averaged to the nodes; zero in void elements), and its maximum and 99th percentile (`max_von_mises_solid`, `von_mises_solid_p99`) in `results.json`. Peaks at re-entrant corners and supports are singular and grow with mesh refinement; the 99th percentile is the more robust measure.
 
 With `"method": "beso"` the keys are:
 

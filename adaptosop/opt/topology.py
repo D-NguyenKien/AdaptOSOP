@@ -48,8 +48,8 @@ class SIMPOptions:
     beta_max: float = 32.0     # final projection sharpness
     beta_interval: int = 40    # iterations between beta doublings
     eta: float = 0.5           # projection threshold
-    ctol: float = 5e-4         # projection: also converged when the compliance spread over the last
-                               # 10 iterations at beta_max is below ctol (relative)
+    ctol: float = 5e-4         # also converged when the compliance spread over the last 10
+                               # iterations (at beta_max with projection) is below ctol (relative)
     verbose: bool = False
 
     def __post_init__(self):
@@ -128,6 +128,7 @@ class TopologyResult:
     history: list
     converged: bool
     runtime_s: float
+    stop_reason: str = ""    # "tol" (density change), "ctol" (stationary compliance) or "max_iter"
 
     @property
     def grayness(self) -> float:
@@ -224,7 +225,7 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
         x = np.clip(np.asarray(x0, float).copy(), 0, 1)
     x[solid], x[void] = 1.0, 0.0
 
-    history, converged = [], False
+    history, converged, stop_reason = [], False, "max_iter"
     p, Emin = opts.penal, opts.Emin
     since_beta = 0
     move = opts.move
@@ -259,13 +260,15 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
             callback(rec, x)
         since_beta += 1
         final_beta = dmap.beta is None or dmap.beta >= opts.beta_max
-        if final_beta and dmap.beta is not None and since_beta >= 10:
+        if final_beta and since_beta >= 10:
+            # stationary objective: on fine unstructured meshes a few boundary elements keep
+            # oscillating under OC, so the largest density change may never fall below tol
             last = np.array([h["compliance"] for h in history[-10:]])
-            if (last.max() - last.min()) / last.mean() < opts.ctol:  # stationary objective
-                converged = True
+            if (last.max() - last.min()) / last.mean() < opts.ctol:
+                converged, stop_reason = True, "ctol"
                 break
         if change < opts.tol and final_beta:
-            converged = True
+            converged, stop_reason = True, "tol"
             break
         if not final_beta and (since_beta >= opts.beta_interval or change < opts.tol):
             dmap.beta = min(2.0 * dmap.beta, opts.beta_max)  # continuation step
@@ -277,7 +280,8 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
     c, us = loads.solve(asm.K(scale))
     return TopologyResult(mesh=mesh, x=x, xphys=xp, u=us[0], compliance=c,
                           volume_fraction=float(v @ xp / Vtot), history=history,
-                          converged=converged, runtime_s=time.perf_counter() - t0)
+                          converged=converged, runtime_s=time.perf_counter() - t0,
+                          stop_reason=stop_reason)
 
 
 def compliance_and_gradient(problem: TopologyProblem, opts: SIMPOptions, x: np.ndarray,

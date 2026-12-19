@@ -12,7 +12,7 @@ AdaptOSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gm
 | `box` | `L`, `W`, `H` | `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax` | `domain` |
 | `bracket3d` | as `bracket`, plus `T`=8 | `bolt1`, `bolt2`, `load` | `domain` |
 | `plate_with_hole_3d` | `W`, `H`, `R`, `T`=1 (quarter plate, cylindrical hole) | `hole`, `left`, `bottom`, `right`, `top`, `front` (z = 0), `back` (z = T) | `domain` |
-| `cad_file` | `path`, `groups` | from `groups` | `domain` |
+| `cad_file` | `path`, `groups`, `split` (2D) | from `groups` | `domain` |
 | `stl_file` | `path` (closed STL surface, e.g. an exported design), `angle` (optional: split at sharp edges) | – (one surface; with `angle`, patches for `groups`) | `domain` (internal cavities kept) |
 | `l_bracket` | `L` (outer size), `a` (arm width), `pad`=0 (square load pad at the tip of the horizontal arm) | `top`, `right`, `left`, `bottom`, `inner_h`, `inner_v`, `load` (pad > 0) | `domain`; `pad`, `design` (pad > 0) |
 | `l_bracket_3d` | as `l_bracket`, plus `T`=10 (extruded in z) | as `l_bracket`, plus `front` (z = 0), `back` (z = T) | `domain`; `pad`, `design` (pad > 0) |
@@ -21,7 +21,7 @@ AdaptOSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gm
 
 The quarter `plate_with_hole` puts the hole centre at the origin, so `left` and `bottom` are symmetry edges.
 
-A `rectangle` can split its edges with `"split": [[x0, y0, x1, y1], ...]`: each segment on an edge becomes a separate boundary piece, which a bounding-box group then names. This puts a support, a load patch or a heat sink in the middle of an edge:
+A `rectangle` or a 2D `cad_file` can split its edges with `"split": [[x0, y0, x1, y1], ...]`: each segment on an edge becomes a separate boundary piece, which a bounding-box group then names. This puts a support, a load patch or a heat sink in the middle of an edge:
 
 ```json
 "geometry": {"type": "rectangle", "L": 200, "H": 100, "split": [[95, 0, 105, 0]],
@@ -36,7 +36,14 @@ Any geometry, not only `cad_file`, can take extra groups:
 "groups": {"clamp": {"bbox": [0, 0, 0, 0, 60, 0], "tol": 1e-3}}
 ```
 
-An entity of the boundary dimension (edges in 2D, faces in 3D) joins the group when its bounding box lies inside `[xmin, ymin, zmin, xmax, ymax, zmax]`, enlarged by `tol`.
+An entity of the boundary dimension (edges in 2D, faces in 3D) joins the group when its bounding box lies inside `[xmin, ymin, zmin, xmax, ymax, zmax]`, enlarged by `tol`. A box over part of an edge selects nothing; cut the edge with `split` first. A group that selects nothing is an error that names the group, and `adaptosop validate` warns about geometry keys that the geometry type does not use.
+
+To re-analyse an exported 2D design (`design_2d.step`) with the load of the original problem, split its edge in the same way:
+
+```json
+"geometry": {"type": "cad_file", "path": "result/design_2d.step", "split": [[150, 50, 160, 50]],
+             "groups": {"fixed": {"bbox": [0, 0, 0, 0, 50, 0]}, "load": {"bbox": [150, 50, 0, 160, 50, 0]}}}
+```
 
 A group can also name **points on its faces** (or edges in 2D): for each point, the face that contains it is selected. The FreeCAD workbench uses this; it does not depend on the face numbering of the CAD file:
 

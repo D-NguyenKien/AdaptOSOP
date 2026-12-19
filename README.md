@@ -223,7 +223,7 @@ All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and f
 | AMR, Kirsch problem | uniform refinement | 5.2× fewer DOF for the same exact error |
 | 3D AMR, thick plate with hole (exact plane-strain solution) | uniform tet4 refinement | 6.6× fewer DOF for the same exact error; effectivity 0.91–0.96 |
 | AMR with quadratic elements (SPR estimator) | uniform tri6 / tet10 refinement | 7.0× (2D) and 5.6× (3D) fewer DOF; effectivity 0.89–1.0 |
-| Adaptive topology optimization, bracket | uniform fine mesh | same compliance (+0.06%) with 60% of the DOF, 2.8× faster |
+| Adaptive topology optimization, bracket | uniform fine mesh | same compliance (+0.01%) with 66% of the DOF, 1.6× faster |
 | Euler buckling of a cantilever column | π²EI/(4L²) | quad8 −0.17%, hex20 −0.15%; λ2/λ1 = 8.9 (theory 9) |
 | IPOPT, column with buckling constraint λ ≥ 2λ1 | minimum-compliance column | λ1 0.308 → 0.618 for +40% compliance (braced frame) |
 | 3D stress-based L-bracket (13 356 tets) | minimum-compliance design | peak von Mises −24% for +2.2% compliance |

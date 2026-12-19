@@ -107,7 +107,7 @@ The adaptive design is as stiff with 21% fewer DOF. The gain is smaller than in 
 ![3D L-bracket on adaptive and uniform meshes](../figures/lbracket3d_adaptive.png)
 
 
-Benchmark `amr_topology_bracket`: compliance within 0.06% of a uniform design at the finest size, with 60% of its DOF and 2.8× faster.
+Benchmark `amr_topology_bracket`: compliance within 0.01% of a uniform design at the finest size, with 66% of its DOF and 1.6× faster.
 
 **Other objectives.** Adaptive refinement also works with the frequency objective and with the gradient-based optimizer (`"method": "ipopt"`), for example with stress constraints. The error indicator is computed from the displacements, or from the first mode shape for the frequency objective, plus the density gradient. In the benchmarks:
 

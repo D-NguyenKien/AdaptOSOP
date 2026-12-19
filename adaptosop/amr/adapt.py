@@ -291,12 +291,13 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
     stress or hyperelastic analysis; method 'nlp'). ``opts.method`` selects the optimizer of every stage: SIMP-OC for
     compliance, the frequency OC of adaptosop.opt.frequency, or the general NLP of
     adaptosop.opt.gradient (stress, frequency, compliance and volume objectives and constraints).
-    Returns dict with the final result, per-cycle records and timings.
+    Returns dict with the final result, per-cycle records, the iteration history of all cycles
+    (each record with its ``cycle`` and ``n_elements``) and timings.
     """
     t_start = time.perf_counter()
     mesh = M.generate(spec, h=h0)
     x0 = None
-    cycles = []
+    cycles, history = [], []
     for cyc in range(opts.cycles + 1):
         last = cyc == opts.cycles
         solid, void, *rest = passive_fn(mesh)
@@ -307,6 +308,7 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
                                physics=physics_fn(mesh) if physics_fn else None)
         pm = point_masses_fn(mesh) if point_masses_fn else None
         res, x, xphys, fld, energy, info, volfrac, mo = _optimise(prob, opts, x0, last, pm)
+        history += [{**h, "cycle": cyc, "n_elements": int(mesh.n_elements)} for h in res.history]
         scale = mo.Emin + xphys ** mo.penal * (1 - mo.Emin)
         eta = zz_estimator(mesh, material, fld, scale)[0] if fld is not None else np.zeros(mesh.n_elements)
         est = float(np.sqrt((eta**2).sum()))
@@ -343,4 +345,4 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
         x0 = preserve_volume(x_new, new.measures(), volfrac, fixed)
         rec["remesh_transfer_s"] = time.perf_counter() - t0
         mesh = new
-    return {"result": res, "cycles": cycles, "runtime_s": time.perf_counter() - t_start}
+    return {"result": res, "cycles": cycles, "history": history, "runtime_s": time.perf_counter() - t_start}

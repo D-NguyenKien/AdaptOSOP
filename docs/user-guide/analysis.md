@@ -26,6 +26,7 @@ AdaptOSOP solves linear elastostatics, \(K u = F\), with displacement-based elem
 - A **force** load is a total force divided equally over the nodes of a set.
 - A **traction** load is integrated over boundary facets (straight or curved, linear or quadratic) with Gauss quadrature, so it is consistent on graded meshes and quadratic elements.
 - A **pressure** load acts along the outward normal of the facets (p > 0 pushes into the body).
+- In 2D, the resultant of a traction or pressure is value × edge length × thickness. The run log and `adaptosop validate` print the resultant of every load.
 
 ## Solver
 

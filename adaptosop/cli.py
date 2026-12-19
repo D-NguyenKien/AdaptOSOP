@@ -67,11 +67,15 @@ def iteration_limit_note(r: dict, ad: dict | None = None) -> str:
     false without a diagnosis): not an error, the design is usable."""
     if r.get("converged") is not False or r.get("diagnosis") or not r.get("iterations"):
         return ""
+    if r.get("stop_reason") not in (None, "max_iter"):
+        return ""
     hist = r.get("history") or []
     last = hist[-1] if hist and isinstance(hist[-1], dict) else {}
     ch = last.get("change")
     key = "optimization.adaptive.final_iters" if (ad or {}).get("used") else "optimization.max_iter"
-    return (f"note: the optimizer stopped at its iteration limit ({r['iterations']} iterations)"
+    n = r.get("iterations_final_cycle", r["iterations"])
+    where = " on the final mesh" if "iterations_final_cycle" in r else ""
+    return (f"note: the optimizer stopped at its iteration limit ({n} iterations{where})"
             + (f" while the design still changed by up to {ch:.3g} per iteration" if isinstance(ch, float) else "")
             + ', hence "converged": false. This is not an error: the design is complete and saved. '
             f"For a more settled design, raise {key}.")

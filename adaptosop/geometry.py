@@ -57,20 +57,26 @@ def _param_samples(c, n=5):
     return [lo[0] + (hi[0] - lo[0]) * k / (n - 1) for k in range(n)]
 
 
+def _split_2d(segments):
+    """Cut the boundary of a 2D model at the segments [x0, y0, x1, y1] (OCC fragment), so that
+    a patch of an edge becomes a curve of its own that a bbox group can select."""
+    occ = gmsh.model.occ
+    segs = [(1, occ.addLine(occ.addPoint(x0, y0, 0), occ.addPoint(x1, y1, 0)))
+            for x0, y0, x1, y1 in segments]
+    if segs:
+        occ.synchronize()
+        occ.fragment(gmsh.model.getEntities(2), segs)
+    occ.synchronize()
+
+
 @builder("rectangle")
 def rectangle(spec):
     """L x H rectangle. ``split``: segments [x0, y0, x1, y1] on its edges that become separate
     boundary pieces (e.g. a heat sink or a load patch in the middle of an edge), to be named with
     a bbox group."""
     L, H = spec["L"], spec["H"]
-    occ = gmsh.model.occ
-    r = occ.addRectangle(0, 0, 0, L, H)
-    segs = []
-    for x0, y0, x1, y1 in spec.get("split", []):
-        segs.append((1, occ.addLine(occ.addPoint(x0, y0, 0), occ.addPoint(x1, y1, 0))))
-    if segs:
-        occ.fragment([(2, r)], segs)
-    occ.synchronize()
+    gmsh.model.occ.addRectangle(0, 0, 0, L, H)
+    _split_2d(spec.get("split", []))
     return {
         "boundaries": {
             "left": _bbox_entities(1, 0, 0, 0, 0, H, 0),
@@ -308,10 +314,16 @@ def plate_with_hole_3d(spec):
 
 @builder("cad_file")
 def cad_file(spec):
-    """Import STEP / IGES / BREP.  Named groups come from spec['groups'] (bounding boxes)."""
+    """Import STEP / IGES / BREP.  Named groups come from spec['groups'] (bounding boxes or
+    points). For a 2D model, ``split`` (segments [x0, y0, x1, y1]) cuts edges as for
+    ``rectangle``, e.g. to load a patch of an edge of an exported design."""
     gmsh.model.occ.importShapes(spec["path"])
     gmsh.model.occ.synchronize()
     dim = 3 if gmsh.model.getEntities(3) else 2
+    if spec.get("split"):
+        if dim == 3:
+            raise ValueError("'split' cuts edges of 2D models; for a 3D model, split the face in the CAD program")
+        _split_2d(spec["split"])
     return {"boundaries": {}, "regions": {"domain": [t for _, t in gmsh.model.getEntities(dim)]}}
 
 
@@ -375,6 +387,29 @@ def stl_file(spec):
     return {"boundaries": {}, "regions": {"domain": vols_out}}
 
 
+_COMMON_KEYS = {"type", "groups", "node_sets"}
+
+
+def used_keys(gtype: str) -> set | None:
+    """The spec keys a geometry type reads (from the source of its builder and the helpers it
+    calls), or None for a type that is not built here."""
+    import inspect
+    import re
+    fn = BUILDERS.get(gtype)
+    if fn is None:
+        return None
+    src = inspect.getsource(fn)
+    helpers = {n for n in re.findall(r"\b(_[a-z0-9_]+)\(", src) if callable(globals().get(n))}
+    src += "".join(inspect.getsource(globals()[n]) for n in helpers)
+    return _COMMON_KEYS | set(re.findall(r'spec(?:\.get\(|\[)"([A-Za-z_0-9]+)"', src))
+
+
+def unused_keys(spec: dict) -> list:
+    """Keys of a geometry spec that its type does not use (likely a mistake)."""
+    keys = used_keys(spec.get("type", ""))
+    return [] if keys is None else sorted(k for k in spec if k not in keys)
+
+
 def build(spec) -> dict:
     """Build geometry in the active Gmsh session; apply optional bbox group selectors."""
     if spec["type"] not in BUILDERS:
@@ -389,6 +424,11 @@ def build(spec) -> dict:
             ents += _point_entities(dim - 1, sel["points"], sel.get("tol"))
         if "bbox" not in sel and "points" not in sel:
             raise ValueError(f"group {name!r} needs 'bbox' or 'points'")
+        if not ents:
+            what = "curve" if dim == 2 else "face"
+            raise ValueError(f"group {name!r} matched no boundary {what}: a bbox selects only whole "
+                             f"{what}s lying inside it" + (" (use 'split' to cut a patch of an edge)"
+                                                          if dim == 2 else ""))
         groups["boundaries"][name] = sorted(set(ents))
     return groups
 

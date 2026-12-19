@@ -21,7 +21,7 @@ This report describes what AdaptOSOP implements on `main` (0.22.0 plus the unrel
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; AdaptOSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 301 tests (`pytest -q`): 295 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 307 tests (`pytest -q`): 301 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
@@ -112,7 +112,7 @@ Both nonlinear tangents are consistent (checked against finite differences in th
 ### 3.1 SIMP–OC topology optimization (`opt_mbb_simp`)
 SIMP with p = 3 and a linear density filter. The design is updated by Optimality Criteria, with bisection on the Lagrange multiplier. The method works on **any mesh**, including unstructured and 3D meshes, which is what allows remeshing between cycles.
 
-- MBB beam 60×20: compliance 1007 → **229**, volume 0.5000, converged in 116 iterations.
+- MBB beam 60×20: compliance 1007 → **229**, volume 0.5000, converged in 89 iterations (stationary compliance, `ctol`).
 - **Analytic sensitivities match finite differences**, with relative error 7.7e-9.
 
 ![MBB](benchmarks/mbb_simp.png)
@@ -140,7 +140,7 @@ Six control points define the hole boundary (a spline in the polar angle). The b
 
 | MBB 60×20, V = 0.5 | Compliance | Iterations | Grayness |
 |---|---|---|---|
-| SIMP + OC | 228.98 | 116 | 0.306 |
+| SIMP + OC | 229.11 | 89 | 0.307 |
 | **SIMP + OC + Heaviside** | **189.71** | 162 | **0.0004** |
 | **BESO (soft-kill)** | **190.04 (+0.17%)** | **61** | 0 |
 
@@ -153,7 +153,7 @@ Six control points define the hole boundary (a spline in the polar angle). The b
 ### 3.5 Several load cases (`opt_multiload_symmetry`)
 The objective is the weighted sum of compliances \(\sum_k w_k F_k^\mathsf{T}u_k\); its sensitivity is the weighted sum of the case sensitivities, with one solve per case. A cantilever 2 × 1 (80 × 40 quad4, V = 0.4) with two mirrored tip loads (up and down, equal weights) must give a design symmetric about the mid-plane, which a single combined load (zero resultant) cannot produce.
 
-- Asymmetry (max density difference to the mirrored design): **6.4e-10**; weighted compliance 191.9 after 163 iterations.
+- Asymmetry (max density difference to the mirrored design): **4.2e-10**; weighted compliance 192.3 after 89 iterations.
 - Sensitivities against finite differences: **6.1e-9**.
 
 ![Two load cases](benchmarks/multiload.png)
@@ -478,17 +478,17 @@ Each cycle of the loop:
 
 | | Compliance | DOF | Time |
 |---|---|---|---|
-| Uniform mesh h = 0.75 | 96.56 | 29 792 | 120 s |
-| **Adaptive (3 cycles)** | **96.62** (+0.06%) | **17 966** (60%) | **43 s** (2.8× faster) |
+| Uniform mesh h = 0.75 | 96.70 | 29 792 | 10.5 s |
+| **Adaptive (3 cycles)** | **96.71** (+0.01%) | **19 650** (66%) | **6.7 s** (1.6× faster) |
 
 The volume fraction stays at exactly 0.400 after each remeshing.
 
 ![amr bracket](benchmarks/amr_bracket.png)
 
 ### 4.3 Open research questions
-1. **Is the error lower at the same number of DOF?** Yes. For pure FEM at about 22k DOF, the error is 2.2× lower, and reaching the same error takes 5.2× fewer DOF. For topology optimization, the same compliance was reached with 60% of the DOF. In 3D (tet4), reaching the same exact error takes 6.6× fewer DOF.
+1. **Is the error lower at the same number of DOF?** Yes. For pure FEM at about 22k DOF, the error is 2.2× lower, and reaching the same error takes 5.2× fewer DOF. For topology optimization, the same compliance was reached with 66% of the DOF. In 3D (tet4), reaching the same exact error takes 6.6× fewer DOF.
 2. **How should the error indicator and the sensitivity be combined?** One scheme is implemented: each indicator marks elements independently (Dörfler marking for the error, a threshold for |∇ρ|), and void regions are coarsened. Weighted combinations, direct sensitivity use and goal-oriented indicators still need to be studied.
-3. **What is the effect on convergence and run time?** Run time was 2.8× shorter on the bracket. A wider study across problems and parameters is needed, including the stability of the convergence history after remeshing.
+3. **What is the effect on convergence and run time?** Run time was 1.6× shorter on the bracket (2.8× before SIMP runs also stopped on a stationary compliance, which shortened the uniform run more than the adaptive one). A wider study across problems and parameters is needed, including the stability of the convergence history after remeshing.
 
 These findings come from a small set of standard problems on one machine. The benchmark set should be extended before publication.
 
