@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 
-import gmsh
+from ._gmsh import gmsh
 import numpy as np
 
 EPS = 1e-6

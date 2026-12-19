@@ -275,14 +275,15 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
                      "are skipped")
         return {"warnings": warnings, "notes": notes, "estimate": {}, "stress": {},
                 "time_s": time.perf_counter() - t0}
-    ts = time.perf_counter()
     # solve with the solver the run will use (a direct factorization is out of reach for the
-    # largest models, so the check must not insist on one)
+    # largest models, so the check must not insist on one). The choice imports the solver
+    # packages (pypardiso can take seconds on a cold start): outside the timed solve.
     from .fem import linsolve
     sv = project.get("solver", {})
     lmethod = linsolve.resolve(sv.get("method", "auto"), len(free), mesh.dim, loop=True)
     if lmethod == "petsc-mpi":
         lmethod = "petsc"
+    ts = time.perf_counter()
     try:
         if lmethod == "superlu":
             lu = spla.splu(K[free][:, free].tocsc())
@@ -300,9 +301,10 @@ def preflight(project: dict, mesh=None, quick_design: bool = True, budget_s: flo
         return {"warnings": warnings, "notes": notes, "estimate": {}, "stress": {}, "singular": True,
                 "time_s": time.perf_counter() - t0}
     t_solve = time.perf_counter() - ts
-    if t_solve < 2.0:
+    if t_solve < 30.0:
         # the first solve includes start-up costs (imports, thread pools, symbolic analysis
-        # caches) that dominate on small models: time a second, fresh solve instead
+        # caches) that can dominate on small models (seconds on a cold start for a solve of
+        # milliseconds, which made the estimate 100 times too long): time a second, fresh solve
         ts = time.perf_counter()
         if lmethod == "superlu":
             spla.splu(K[free][:, free].tocsc()).solve(F[free])

@@ -4,7 +4,7 @@
 
 **An open, adaptive and AI-ready computational platform for structural optimization in mechanical and automotive engineering.**
 
-> Called **OSOP** up to version 0.21.0. Since 0.22.0 the package, the command and the FreeCAD workbench are named AdaptOSOP; `import osop` and the `osop` command still work for now and point to the new name.
+> Called **OSOP** up to version 0.21.0. Since 0.22.1 the package, the command and the FreeCAD workbench are named AdaptOSOP; `import osop` and the `osop` command still work for now and point to the new name.
 
 AdaptOSOP connects the whole design chain in one reproducible workflow:
 
@@ -20,7 +20,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.22.0 |
+| **Version** | 0.22.1 |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE) |
 
@@ -64,6 +64,14 @@ pip install "adaptosop[pardiso,mcp]" # optional extras: faster direct solver, MC
 adaptosop examples my_examples       # copy the example projects into ./my_examples
 ```
 
+**Linux: install Gmsh's system libraries before the first run.** The Gmsh package from PyPI needs graphics libraries of the operating system, which pip does not install, even on a server without a display. Without them every command that meshes stops with `libGLU.so.1: cannot open shared object file` (AdaptOSOP then prints these instructions). On Ubuntu/Debian:
+
+```bash
+sudo apt-get install -y libglu1-mesa libxcursor1 libxinerama1 libxft2 libxrender1 libxfixes3 libgl1
+```
+
+Fedora/RHEL: `sudo dnf install -y mesa-libGLU libXcursor libXinerama libXft libXrender libXfixes mesa-libGL`. Windows and macOS need nothing extra.
+
 From the source code, for development (tests, benchmarks, documentation):
 
 ```bash
@@ -73,8 +81,6 @@ pytest -q -m "not slow"          # fast test suite
 pytest -q                        # all tests, a few minutes
 ```
 
-On Linux, Gmsh needs a few system libraries. On Ubuntu/Debian:
-`apt-get install libglu1-mesa libxcursor1 libxinerama1 libxft2`.
 CalculiX (`ccx`) is optional. It is only used by the solver cross-check benchmark.
 
 ## Quick start
@@ -256,14 +262,14 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](https://github.co
 
 If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.0) [Computer software].
+> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.22.1) [Computer software].
 > https://github.com/D-NguyenKien/AdaptOSOP
 
 ```bibtex
 @software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
-  version = {0.22.0},
+  version = {0.22.1},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}

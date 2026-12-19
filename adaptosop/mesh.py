@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import contextlib
 
-import gmsh
+from ._gmsh import gmsh
 import numpy as np
 
 from . import geometry

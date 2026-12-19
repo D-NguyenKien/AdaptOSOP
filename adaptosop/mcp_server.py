@@ -26,7 +26,7 @@ import sys
 
 import anyio
 
-from . import __version__, about as _about
+from . import __version__, about_text as _about
 
 try:  # MCP Python SDK 2.x
     from mcp.server.mcpserver import MCPServer as _Server
