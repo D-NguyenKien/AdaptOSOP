@@ -43,3 +43,14 @@ def test_runtime_estimate_of_the_bracket_example_is_realistic():
     from adaptosop.workflow import load_project
     est = preflight(load_project(os.path.join(ROOT, "examples", "bracket_topology_adaptive.json")))["estimate"]
     assert est["time_s"] < 600          # the run takes about 40 s; the estimate is an upper bound
+
+
+def test_linux_library_list_is_the_same_everywhere():
+    """README, the installation guide, the error message and the CI workflows name the same
+    Gmsh libraries, so that CI checks the command users are given (issue #7)."""
+    from pathlib import Path
+
+    from adaptosop._gmsh import LINUX_PACKAGES
+    root = Path(__file__).resolve().parents[1]
+    for f in ("README.md", "docs/installation.md", ".github/workflows/ci.yml", ".github/workflows/publish.yml"):
+        assert LINUX_PACKAGES in (root / f).read_text(), f
