@@ -6,7 +6,7 @@
 CAD -> Mesh -> FEM -> Optimization -> Adaptive Mesh -> Results. Called OSOP before 0.22.0.
 """
 
-__version__ = "0.22.3"
+__version__ = "0.23.0"
 __author__ = "D. Nguyen Kien"
 __affiliation__ = ("School of Mechanical and Automotive Engineering, "
                    "Hanoi University of Industry (HaUI), Hanoi, Vietnam")

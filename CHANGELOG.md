@@ -2,6 +2,26 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## 0.23.0 – 2026-12-21
+
+Ways to look at results (GitHub issues #12, #13, #14), and fixes for #8, #11, #16 and the rest of #17.
+
+### Added
+- **`results.html`** ([#14](https://github.com/D-NguyenKien/AdaptOSOP/issues/14)): every run writes a self-contained page next to `results.vtu` that opens in any browser, without installing anything: field selection with a colour range up to the 99th percentile, density threshold, x/y/z sections, deformed shape, views, element edges, PNG pictures, the value under the cursor and a summary table. 2D and 3D, linear and quadratic elements; above 40 MB of data a 3D page keeps only the surface of the design. `"report_html": false` switches it off.
+- **`adaptosop view`** ([#13](https://github.com/D-NguyenKien/AdaptOSOP/issues/13)): a PyVista viewer for a result folder or `.vtu` file, with threshold and deformation sliders, a movable section plane, plots along a line, and, without a window, pictures (`--screenshot`, `--section`, `--view`) and GIF animations of the deformation (`--gif`). PyVista and ImageIO are now required dependencies. An animation of the optimization history is not available, because the densities of the iterations are not stored.
+- **Results in FreeCAD** ([#12](https://github.com/D-NguyenKien/AdaptOSOP/issues/12)): after *Run*, the workbench loads `results.vtu` into a FEM results pipeline coloured by the von Mises stress of the design, with the toolbar *AdaptOSOP results*: Stress, Deformed shape, Section, Density threshold, Plot along line and Advanced view (starts `adaptosop view`). The study summary adds the maximum and 99th percentile stress and the largest displacement; the study property `ImportResults` switches the pipeline off.
+- `results.vtu` of topology runs has the nodal density `density_nodal`, and `results.json` the largest displacement `max_displacement`.
+- **Fillets at supports and loads** ([#8](https://github.com/D-NguyenKien/AdaptOSOP/issues/8)): `export.fillet` (a radius or `"auto"`, twice the element size) rounds the sharp corners of a 2D design where it meets a support or load. The run log lists the sharp corners, and `results.json` up to five `stress_hot_spots`, each marked as next to a support or load or free. A fillet does not remove the singular stress at a clamped edge (−2.6 % with a radius of 10 on a 160 × 50 cantilever, for +2.4 % compliance); the guide says so.
+- **The smooth 3D STEP is meshed once before it is written** ([#17](https://github.com/D-NguyenKien/AdaptOSOP/issues/17), part 2): `export.step_mesh_check` (default 300 s, in a child process limited to half the RAM). If Gmsh cannot mesh the solid, the faceted STEP is written instead and `results.json` says why. The `cad_export_reanalysis` benchmark now re-meshes and re-analyses the 3D STEP as well (compliance ratio 0.932 to the optimized model).
+
+### Fixed
+- **MMA stalled at low volume fractions in 3D** ([#11](https://github.com/D-NguyenKien/AdaptOSOP/issues/11)): the initial asymptotes were 0.5 wide for a start design of 0.15. They are now at most twice the mean start density; the cantilever of the issue ends 2.3 % above OC instead of 34 %.
+- **Faceted look of the 3D STL/STEP** ([#16](https://github.com/D-NguyenKien/AdaptOSOP/issues/16)): the Taubin smoothing projected every vertex back onto its mesh edge, which kept the facets. Vertices inside the design domain now move freely (at most half an edge), vertices on its boundary slide along their edges, folded facets are undone and the volume is restored by a normal offset. On a test cylinder the median angle between neighbouring facets drops from 9.5° to 3.8°.
+- An invalid setting in a project is diagnosed as such, not as a time limit.
+
+### Known issues
+- The finite-difference gradient checks of the `opt_stress_lbracket_3d` and `opt_ipopt_stress_lbracket` benchmarks are just above their limit (1.0e-4 and 1.2e-4 for 1e-4) with the current library versions; the optimization results are unchanged ([#18](https://github.com/D-NguyenKien/AdaptOSOP/issues/18)).
+
 ## 0.22.3 – 2026-12-21
 
 Fixes for GitHub issues #6, #7, #9, #10 and #15, and the first part of #17.
