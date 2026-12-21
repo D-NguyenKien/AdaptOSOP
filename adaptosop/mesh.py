@@ -159,7 +159,7 @@ def _set_background_view(bg_mesh: Mesh, node_sizes: np.ndarray):
 def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = None,
              size_field: tuple[Mesh, np.ndarray] | None = None, h_min: float | None = None,
              algorithm: int | None = None, order: int = 1, serendipity: bool = True,
-             verbose: bool = False, save: str | None = None) -> Mesh:
+             verbose: bool = False, save: str | None = None, timeout: float | None = None) -> Mesh:
     """Mesh the geometry described by `spec`.
 
     h           : global target element size
@@ -172,9 +172,17 @@ def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = 
     refine      : [{"near": boundary_name, "size": h_local, "dist": d}] local refinement
     size_field  : (old_mesh, nodal_sizes) background size field (AMR)
     save        : optional path to also write the native Gmsh .msh file
+    timeout     : run Gmsh in a child process and stop it after this many seconds. Default
+                  for ``cad_file``: ``spec["mesh_timeout"]`` or 600 s; other types: no limit
     """
     if order not in (1, 2):
         raise ValueError("order must be 1 or 2")
+    if timeout is None and spec.get("type") == "cad_file":
+        timeout = spec.get("mesh_timeout", DEFAULT_CAD_TIMEOUT)
+    if timeout and _can_isolate():
+        kw = dict(quad=quad, refine=refine, size_field=size_field, h_min=h_min, algorithm=algorithm,
+                  order=order, serendipity=serendipity, verbose=verbose, save=save)
+        return _generate_isolated(spec, h, kw, float(timeout))
     with gmsh_session(verbose):
         groups = geometry.build(spec)
         dim = geometry.model_dim()
@@ -257,10 +265,77 @@ def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = 
         return _extract(groups, dim)
 
 
+DEFAULT_CAD_TIMEOUT = 600.0
+
+
+def _can_isolate() -> bool:
+    """A child Python process can be started (not when embedded, e.g. inside FreeCAD)."""
+    import os
+    import sys
+    exe = os.path.basename(sys.executable or "").lower()
+    return exe.startswith("python") or exe.startswith("pypy")
+
+
+def _generate_isolated(spec: dict, h: float, kw: dict, timeout: float) -> Mesh:
+    """:func:`generate` in a child process (``python -m adaptosop.mesh``) with a time limit."""
+    import os
+    import pickle
+    import subprocess
+    import sys
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="adaptosop_mesh_") as tmp:
+        inp, out = os.path.join(tmp, "in.pkl"), os.path.join(tmp, "out.pkl")
+        with open(inp, "wb") as f:
+            pickle.dump((spec, h, kw), f)
+        cmd = [sys.executable, "-m", "adaptosop.mesh", inp, out]
+        try:
+            r = subprocess.run(cmd, capture_output=not kw.get("verbose"), text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(
+                f"Gmsh did not finish meshing {spec.get('path', 'the CAD file')!r} within "
+                f"{timeout:.0f} s (stalled on a difficult surface?). Try a coarser 'h', simplify "
+                "the faces in the CAD program, mesh the STL export instead, or raise "
+                "'mesh_timeout' in the geometry.") from None
+        if not os.path.exists(out):
+            tail = (r.stderr or "").strip().splitlines()[-1:] or [f"exit code {r.returncode}"]
+            raise RuntimeError(f"Gmsh stopped while meshing the CAD file ({tail[0]}); "
+                               "it may have run out of memory")
+        with open(out, "rb") as f:
+            ok, value = pickle.load(f)
+    if not ok:
+        raise value
+    return value
+
+
+def _main(argv) -> int:
+    import pickle
+    inp, out = argv
+    with open(inp, "rb") as f:
+        spec, h, kw = pickle.load(f)
+    try:
+        res = (True, generate(spec, h, timeout=0, **kw))
+    except Exception as e:                           # noqa: BLE001 - re-raised in the parent
+        res = (False, e)
+    try:
+        data = pickle.dumps(res)
+    except Exception:                                # noqa: BLE001 - exception not picklable
+        data = pickle.dumps((False, RuntimeError(f"{type(res[1]).__name__}: {res[1]}")))
+    with open(out, "wb") as f:
+        f.write(data)
+    return 0
+
+
 def _extract(groups: dict, dim: int) -> Mesh:
     node_tags, coords, _ = gmsh.model.mesh.getNodes()
     coords = coords.reshape(-1, 3)
     types, el_tags, el_nodes = gmsh.model.mesh.getElements(dim)
+    if len(types) == 0:
+        what = "volume (3D)" if dim == 3 else "surface (2D)"
+        raise RuntimeError(
+            f"Gmsh produced no {what} elements. The geometry is probably not a closed "
+            f"{'solid' if dim == 3 else 'face'}, or its boundary mesh could not be built "
+            "(very small faces, self-intersections, or a tessellated/smoothed surface). "
+            "Check the file in a CAD program, try a coarser 'h', or export it again as a solid.")
     if len(types) != 1:
         names = [gmsh.model.mesh.getElementProperties(t)[0] for t in types]
         raise RuntimeError(f"mixed element types {names}; mesh must contain one element type")
@@ -416,3 +491,8 @@ def quadratic(mesh: Mesh, serendipity: bool = True) -> Mesh:
             node_sets[name] = np.unique(np.concatenate([ids, nn + np.flatnonzero(inside)]))
     return Mesh(all_nodes, np.hstack(conn), new_type, node_sets=node_sets, facet_sets=facet_sets,
                 element_sets=dict(mesh.element_sets))
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(_main(sys.argv[1:]))

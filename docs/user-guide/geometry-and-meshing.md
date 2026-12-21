@@ -12,7 +12,7 @@ AdaptOSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gm
 | `box` | `L`, `W`, `H` | `xmin`, `xmax`, `ymin`, `ymax`, `zmin`, `zmax` | `domain` |
 | `bracket3d` | as `bracket`, plus `T`=8 | `bolt1`, `bolt2`, `load` | `domain` |
 | `plate_with_hole_3d` | `W`, `H`, `R`, `T`=1 (quarter plate, cylindrical hole) | `hole`, `left`, `bottom`, `right`, `top`, `front` (z = 0), `back` (z = T) | `domain` |
-| `cad_file` | `path`, `groups`, `split` (2D) | from `groups` | `domain` |
+| `cad_file` | `path`, `groups`, `split` (2D), `mesh_timeout` | from `groups` | `domain` |
 | `stl_file` | `path` (closed STL surface, e.g. an exported design), `angle` (optional: split at sharp edges) | – (one surface; with `angle`, patches for `groups`) | `domain` (internal cavities kept) |
 | `l_bracket` | `L` (outer size), `a` (arm width), `pad`=0 (square load pad at the tip of the horizontal arm) | `top`, `right`, `left`, `bottom`, `inner_h`, `inner_v`, `load` (pad > 0) | `domain`; `pad`, `design` (pad > 0) |
 | `l_bracket_3d` | as `l_bracket`, plus `T`=10 (extruded in z) | as `l_bracket`, plus `front` (z = 0), `back` (z = T) | `domain`; `pad`, `design` (pad > 0) |
@@ -20,6 +20,8 @@ AdaptOSOP builds geometry with the Gmsh OpenCASCADE kernel and meshes it with Gm
 | `frame` | `nodes`, `members`, `node_sets`, `section`, `sizes` | from `node_sets` | – |
 
 The quarter `plate_with_hole` puts the hole centre at the origin, so `left` and `bottom` are symmetry edges.
+
+Gmsh meshes an imported `cad_file` in a separate process with a time limit of `mesh_timeout` seconds (default 600). Some surfaces, for example the B-spline faces of a smoothed STEP export, can make Gmsh stall or use a lot of memory; the run then stops with an error message instead of hanging. Raise the limit for very large models, or set `"mesh_timeout": 0` to mesh in the same process without a limit. If Gmsh produces no volume elements, the error says so: the solid is usually not closed. For re-analysing an exported 3D design, the STL file (`stl_file`) meshes more reliably than the smoothed STEP file.
 
 A `rectangle` or a 2D `cad_file` can split its edges with `"split": [[x0, y0, x1, y1], ...]`: each segment on an edge becomes a separate boundary piece, which a bounding-box group then names. This puts a support, a load patch or a heat sink in the middle of an edge:
 

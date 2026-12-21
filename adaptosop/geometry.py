@@ -316,7 +316,11 @@ def plate_with_hole_3d(spec):
 def cad_file(spec):
     """Import STEP / IGES / BREP.  Named groups come from spec['groups'] (bounding boxes or
     points). For a 2D model, ``split`` (segments [x0, y0, x1, y1]) cuts edges as for
-    ``rectangle``, e.g. to load a patch of an edge of an exported design."""
+    ``rectangle``, e.g. to load a patch of an edge of an exported design.
+
+    Meshing an imported file runs in a separate process with a time limit of
+    ``mesh_timeout`` seconds (default 600; 0 meshes in this process without a limit), so a
+    stall in Gmsh on a difficult surface ends with an error instead of hanging."""
     gmsh.model.occ.importShapes(spec["path"])
     gmsh.model.occ.synchronize()
     dim = 3 if gmsh.model.getEntities(3) else 2
@@ -388,6 +392,7 @@ def stl_file(spec):
 
 
 _COMMON_KEYS = {"type", "groups", "node_sets"}
+_MESH_KEYS = {"cad_file": {"mesh_timeout"}}   # read by mesh.generate, not by the builder
 
 
 def used_keys(gtype: str) -> set | None:
@@ -401,7 +406,7 @@ def used_keys(gtype: str) -> set | None:
     src = inspect.getsource(fn)
     helpers = {n for n in re.findall(r"\b(_[a-z0-9_]+)\(", src) if callable(globals().get(n))}
     src += "".join(inspect.getsource(globals()[n]) for n in helpers)
-    return _COMMON_KEYS | set(re.findall(r'spec(?:\.get\(|\[)"([A-Za-z_0-9]+)"', src))
+    return _COMMON_KEYS | _MESH_KEYS.get(gtype, set()) | set(re.findall(r'spec(?:\.get\(|\[)"([A-Za-z_0-9]+)"', src))
 
 
 def unused_keys(spec: dict) -> list:
