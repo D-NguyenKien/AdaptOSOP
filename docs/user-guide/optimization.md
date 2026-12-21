@@ -139,7 +139,7 @@ At a point load or a point support the linear-elastic stress is singular: it kee
                  "protect": {"radius": 4.0, "anchors": "point"}}
 ```
 
-`"protect": false` switches it off; `true` or a dict switches it on also without a stress measure (the region is then only kept solid). Options: `radius` (length), `factor` (radius in units of h, 1.5), `anchors` (`"point"` or `"all"`), `loads`, `supports` (both true), `exclude_stress` (true), `max_fraction` (0.3).
+`"protect": false` switches it off; `true` or a dict switches it on also without a stress measure (the region is then only kept solid). For a compliance problem, `{"anchors": "all", "radius": r}` makes the design wider where it meets a support or a load face, instead of ending in a sharp chord ([#8](https://github.com/D-NguyenKien/AdaptOSOP/issues/8)). Options: `radius` (length), `factor` (radius in units of h, 1.5), `anchors` (`"point"` or `"all"`), `loads`, `supports` (both true), `exclude_stress` (true), `max_fraction` (0.3).
 
 Measured on the 2D L-bracket with the force on a 1 mm edge (minimum volume, stress limit 60, MMA):
 

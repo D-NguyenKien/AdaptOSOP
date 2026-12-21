@@ -75,3 +75,52 @@ def test_mma_at_low_volume_fraction_in_3d():
     assert r.responses["volume_fraction"] <= 0.1502
     assert r.responses["compliance"] < 1.1 * oc.compliance     # 0.22: 2.7 x after 300 iterations
 
+
+
+def _cantilever_design():
+    m = M.structured_quad(32, 10, 160.0, 50.0)
+    c = m.centroids()
+    # two chords from the clamped edge to the tip (a crude cantilever design)
+    up = np.abs(c[:, 1] - (45 - 0.12 * c[:, 0])) < 6
+    lo = np.abs(c[:, 1] - (5 + 0.12 * c[:, 0])) < 6
+    return m, np.where(up | lo, 1.0, 1e-3)
+
+
+def test_fillets_at_supports_only():
+    # issue 8: sharp corners where the design meets a support are rounded; free edges are not
+    from adaptosop.export import ExportOptions, design_contours
+    m, x = _cantilever_design()
+    X = m.nodes
+    anchors = X[X[:, 0] < 1e-9]
+    _, _, _, _, plain = design_contours(m, x, ExportOptions(iso=0.5))
+    _, _, _, _, fil = design_contours(m, x, ExportOptions(iso=0.5, fillet=5.0), anchors=anchors)
+    at_clamp = [c for c in fil["corners"] if c["x"] < 1e-6]
+    assert at_clamp and all(c["fillet"] > 0 and c["anchored"] for c in at_clamp)
+    assert all(c["fillet"] == 0 for c in fil["corners"] if c["x"] > 1e-6)
+    assert fil["area"] > plain["area"]                # material added in the notches
+
+
+def test_export_reports_sharp_corners_and_hot_spots(tmp_path):
+    import json
+
+    from adaptosop.workflow import run_project
+    project = {"name": "c", "geometry": {"type": "rectangle", "L": 160, "H": 50},
+               "mesh": {"h": 5.0}, "material": {"E": 70000, "nu": 0.3},
+               "boundary_conditions": [{"set": "left", "components": [0, 1]}],
+               "loads": [{"type": "traction", "set": "right", "vector": [0, -20]}],
+               "optimization": {"type": "topology", "volfrac": 0.4, "rmin": 12, "max_iter": 60,
+                                "adaptive": False, "export": {"formats": ["step"]}}}
+    run_project(project, str(tmp_path), verbose=False)
+    r = json.load(open(tmp_path / "results.json"))["results"]
+    spots = r["stress_hot_spots"]
+    assert spots and spots[0]["near"] == "support 'left'" and spots[0]["ratio_to_median"] >= 2
+    assert r["export"]["sharp_corners"] >= 1
+    assert any(c.get("at") == "support 'left'" for c in r["export"]["corners"])
+    log = json.dumps(json.load(open(tmp_path / "results.json"))["log"])
+    assert "export.fillet" in log and "stress hot spots" in log
+
+
+def test_invalid_setting_is_not_reported_as_time_limit():
+    from adaptosop.diagnose import explain_error
+    e = ValueError("unknown export options ['x']; allowed: ['iso', 'smooth_timeout']")
+    assert explain_error(e)["code"] == "settings"

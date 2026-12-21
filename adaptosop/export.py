@@ -47,6 +47,8 @@ class ExportOptions:
     splines: bool = True        # 2D: iso-line parts as B-splines (else polylines)
     step_surfaces: str = "smooth"   # 3D STEP: "smooth" (B-spline faces, faceted if that fails) or "faceted"
     smooth_timeout: float = 300.0   # 3D: time limit (s) of the smooth STEP construction
+    fillet: float | str | None = None   # 2D: radius of fillets at sharp corners where the iso-line
+                                        # meets the domain boundary ("auto": 2 element sizes)
     step_mesh_check: float = 300.0  # 3D smooth STEP: mesh it again with Gmsh within this time (s);
                                     # if that fails, the faceted STEP is written (0: no check)
 
@@ -57,6 +59,9 @@ class ExportOptions:
             raise ValueError(f"unknown export formats {sorted(bad)}; use 'step' and/or 'stl'")
         if self.step_surfaces not in ("smooth", "faceted"):
             raise ValueError("step_surfaces must be 'smooth' or 'faceted'")
+        if self.fillet is not None and self.fillet != "auto" and not (
+                isinstance(self.fillet, (int, float)) and self.fillet >= 0):
+            raise ValueError("fillet must be a radius >= 0 or 'auto'")
         if self.iso != "volume" and not (isinstance(self.iso, (int, float)) and 0 < self.iso < 1):
             raise ValueError("iso must be between 0 and 1, or 'volume'")
 
@@ -77,6 +82,8 @@ class ExportResult:
     curves: str = ""             # 2D: "splines" / "polylines"; 3D STEP faces: "smooth" / "faceted"
     iso: float = 0.5             # threshold used
     step_info: dict = field(default_factory=dict)   # 3D smooth STEP: patches, checks, or why it fell back
+    corners: list = field(default_factory=list)      # 2D: corners where the iso-line meets the domain
+                                                     # boundary {x, y, angle (void side), fillet, anchored}
 
     def summary(self) -> dict:
         return {k: v for k, v in self.__dict__.items()}
@@ -361,10 +368,13 @@ def _shoelace(Q):
     return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
 
 
-def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0):
+def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0,
+                    anchors: np.ndarray | None = None):
     """2D: rings of the region rho >= iso. Returns (V, rings, iso_segment flags, info);
     rings are lists of vertex ids, counter-clockwise for outer boundaries and clockwise for
-    holes; ``flags[r][k]`` is True when the segment from vertex k to k+1 lies on the iso-line."""
+    holes; ``flags[r][k]`` is True when the segment from vertex k to k+1 lies on the iso-line.
+    ``anchors``: coordinates of supported and loaded nodes; fillets (``opts.fillet``) are made
+    only where the domain-boundary run at a corner touches one of them (all corners if None)."""
     opts = opts or ExportOptions()
     if mesh.dim != 2:
         raise ValueError("design_contours is for 2D meshes")
@@ -421,6 +431,11 @@ def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None
     ends = np.array(vs.ends)
     V = _offset(_taubin(V, nbrs, movable, opts.smooth, ends, P), movable, ends, P, vals, iso, offset)
     flags = [[bool(is_edge[r[k]] and is_edge[r[(k + 1) % len(r)]]) for k in range(len(r))] for r in rings]
+    radius = opts.fillet
+    if radius == "auto":
+        radius = FILLET_AUTO * float(np.median(mesh.element_size()))
+    V, rings, flags, corners = _fillet_corners(V, rings, flags, _domain_segments(P, tris), radius or 0.0,
+                                               anchors=anchors)
     areas = np.array([_shoelace(V[r]) for r in rings])
     # nesting: each hole belongs to the smallest outer ring containing it; drop small pieces
     from matplotlib.path import Path
@@ -442,7 +457,156 @@ def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None
         keep.append((i, [h for h in holes if owner.get(h) == i and -areas[h] >= 1e-3 * opts.min_part * total]))
     info = {"area": float(sum(net[i] for i, _ in keep)), "n_parts": len(keep), "iso": iso,
             "n_removed": len(outer) - len(keep), "n_holes": sum(len(h) for _, h in keep)}
+    kept = {i for o, hs in keep for i in [o] + hs}
+    info["corners"] = [c for c in corners if c["ring"] in kept]
+    for c in info["corners"]:
+        del c["ring"]
     return V, rings, flags, keep, info
+
+
+SHARP_CORNER = 120.0    # degrees: a void-side angle below this at an iso-line / boundary corner is sharp
+FILLET_AUTO = 2.0       # fillet "auto": this many element sizes
+
+
+def _domain_segments(P, tris):
+    """Boundary segments (n, 2, 2) of the design domain (triangle edges used once)."""
+    E = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+    u, c = np.unique(E, axis=0, return_counts=True)
+    b = u[c == 1]
+    return np.stack([P[b[:, 0]], P[b[:, 1]]], axis=1)
+
+
+def _seg_dist(q, S):
+    """Distance from point q to the nearest segment of S (n, 2, 2)."""
+    a, d = S[:, 0], S[:, 1] - S[:, 0]
+    t = np.clip(np.einsum("ij,ij->i", q - a, d) / np.maximum(np.einsum("ij,ij->i", d, d), 1e-300), 0, 1)
+    return float(np.min(np.linalg.norm(a + t[:, None] * d - q, axis=1)))
+
+
+def _point_along(V, ids, dist):
+    """Point at arc length ``dist`` along the polyline V[ids], and the index of the first vertex
+    beyond it (None if the polyline is shorter)."""
+    acc = 0.0
+    for k in range(1, len(ids)):
+        a, b = V[ids[k - 1]], V[ids[k]]
+        L = float(np.linalg.norm(b - a))
+        if acc + L >= dist:
+            return a + (dist - acc) / max(L, 1e-300) * (b - a), k
+        acc += L
+    return None, None
+
+
+def _fillet_corners(V, rings, flags, segs, radius, n_arc=8, anchors=None):
+    """Find the corners where an iso-line run meets a domain-boundary run and measure the
+    void-side angle between the iso-line and the continuation of the boundary. With
+    ``radius`` > 0, sharp corners (< SHARP_CORNER) get a circular fillet on the void side:
+    the boundary run is extended along the domain boundary and joined to the iso-line by an
+    arc tangent to both, which removes the notch (material is added). Returns the new
+    (V, rings, flags) and the corner list [{x, y, angle, fillet, anchored, ring}]. With
+    ``anchors`` (points), only corners whose boundary run starts at an anchor are filleted:
+    at a free edge the void beyond the corner is not part of the part, and a fillet there
+    only adds a flange."""
+    h = float(np.median(np.linalg.norm(segs[:, 1] - segs[:, 0], axis=1))) if len(segs) else 1.0
+    tree = None
+    if anchors is not None and len(anchors):
+        from scipy.spatial import cKDTree
+        tree = cKDTree(np.asarray(anchors, float)[:, :2])
+    V = [tuple(v) for v in V]
+    corners = []
+    new_rings, new_flags = [], []
+    for ri, (r, fl) in enumerate(zip(rings, flags)):
+        r, fl = list(r), list(fl)
+        m = len(r)
+        Va = np.array(V)
+        trans = [k for k in range(m) if fl[k] != fl[k - 1]]
+        edits = []
+        for k in trans:
+            c = Va[r[k]]
+            to_iso = fl[k]                         # boundary run -> iso run at vertex k
+            if to_iso:
+                prev = Va[r[k - 1]]
+                eb = c - prev
+                nb_pt = prev
+                n_iso = next((j for j in range(1, m) if not fl[(k + j) % m]), m)
+                iso_ids = [r[(k + j) % m] for j in range(n_iso + 1)]
+            else:
+                nxt = Va[r[(k + 1) % m]]
+                eb = c - nxt
+                nb_pt = nxt
+                n_iso = next((j for j in range(1, m) if not fl[(k - j - 1) % m]), m)
+                iso_ids = [r[(k - j) % m] for j in range(n_iso + 1)]
+            nb = np.linalg.norm(eb)
+            if nb < 1e-300 or len(iso_ids) < 2:
+                continue
+            eb /= nb
+            probe, _ = _point_along(Va, iso_ids, min(h, 0.3 * _length(Va, iso_ids)))
+            if probe is None:
+                continue
+            ei = probe - c
+            ei /= max(np.linalg.norm(ei), 1e-300)
+            ang = float(np.degrees(np.arccos(np.clip(eb @ ei, -1, 1))))
+            anchored = None if tree is None else bool(tree.query(nb_pt)[0] < 1e-6 * max(h, 1.0))
+            rec = {"x": float(c[0]), "y": float(c[1]), "angle": round(ang, 1), "fillet": 0.0,
+                   "anchored": anchored, "ring": ri}
+            corners.append(rec)
+            if radius <= 0 or ang >= SHARP_CORNER or ang < 5 or anchored is False:
+                continue
+            th = np.radians(ang)
+            for rr in (radius, radius / 2, radius / 4):
+                t = rr / np.tan(th / 2)
+                tb = c + t * eb
+                ti, j = _point_along(Va, iso_ids, t)
+                if ti is None or j > 0.5 * len(iso_ids) or _seg_dist(tb, segs) > 1e-6 * max(h, 1.0):
+                    continue
+                if _seg_dist(c + 0.5 * t * eb, segs) > 1e-6 * max(h, 1.0):
+                    continue
+                bis = eb + ei
+                bis /= max(np.linalg.norm(bis), 1e-300)
+                ctr = c + rr / np.sin(th / 2) * bis
+                a0, a1 = np.arctan2(*(tb - ctr)[::-1]), np.arctan2(*(ti - ctr)[::-1])
+                da = (a1 - a0 + np.pi) % (2 * np.pi) - np.pi
+                arc = [ctr + rr * np.array([np.cos(a0 + da * s), np.sin(a0 + da * s)])
+                       for s in np.linspace(0, 1, n_arc + 1)[1:-1]]
+                edits.append((k, to_iso, j, [tb] + arc + [ti]))
+                rec["fillet"] = float(rr)
+                break
+        if not edits:
+            new_rings.append(r)
+            new_flags.append(fl)
+            continue
+        # rebuild the ring: replace vertex k and the first j-1 iso vertices by the fillet points
+        drop, insert = set(), {}
+        for k, to_iso, j, pts in edits:
+            ids = []
+            for p in pts:
+                V.append(tuple(p))
+                ids.append(len(V) - 1)
+            if to_iso:
+                drop.update((k + q) % m for q in range(j))
+                insert[(k + j) % m] = ("before", ids)
+            else:
+                drop.update((k - q) % m for q in range(j))
+                insert[(k + 1) % m] = ("before", ids[::-1])
+        nr = []
+        for idx in range(m):
+            if idx in insert:
+                for q, vid in enumerate(insert[idx][1]):
+                    nr.append(vid)
+            if idx not in drop:
+                nr.append(r[idx])
+        # flags: a segment is on the iso-line unless both ends are on the domain boundary
+        Vn = np.array(V)
+        onb = [_seg_dist(Vn[v], segs) < 1e-6 * max(h, 1.0) for v in nr]
+        mm = len(nr)
+        nf = [not (onb[q] and onb[(q + 1) % mm] and _seg_dist(0.5 * (Vn[nr[q]] + Vn[nr[(q + 1) % mm]]), segs)
+                   < 1e-6 * max(h, 1.0)) for q in range(mm)]
+        new_rings.append(nr)
+        new_flags.append(nf)
+    return np.array(V), new_rings, new_flags, corners
+
+
+def _length(V, ids):
+    return float(np.linalg.norm(np.diff(V[ids], axis=0), axis=1).sum())
 
 
 def _occ_faces_2d(V, rings, flags, keep, splines=True, lc=1.0):
@@ -858,7 +1022,7 @@ def step_mesh_check(path: str, h: float, timeout: float, memory_gb: float | None
 
 
 def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | None = None,
-                  thickness: float | None = None) -> ExportResult:
+                  thickness: float | None = None, anchors: np.ndarray | None = None) -> ExportResult:
     """Export the density design ``x`` (one value per element of ``mesh``). ``path`` is the
     file name without extension (e.g. 'out/design'): writes design.step / design.stl, and in
     2D also design_2d.step (planar face). ``thickness`` (2D) defaults to opts.thickness or 1."""
@@ -906,13 +1070,14 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
                 write_faceted_step(res.files["step"], V, F)
         return res
     T = thickness if thickness is not None else (opts.thickness if opts.thickness is not None else 1.0)
-    V, rings, flags, keep, info = _volume_matched(lambda o, d: design_contours(mesh, x, o, d),
+    V, rings, flags, keep, info = _volume_matched(lambda o, d: design_contours(mesh, x, o, d, anchors),
                                                   lambda r: r[-1]["area"], float(np.dot(x, v)), opts, h)
     res.area = info["area"]
     res.volume = res.area * T
     res.volume_fraction = res.area / float(v.sum())
     res.n_parts, res.n_removed, res.n_holes = info["n_parts"], info["n_removed"], info["n_holes"]
     res.iso = info["iso"]
+    res.corners = info.get("corners", [])
     lc = opts.mesh_size or float(np.median(mesh.element_size()))
     res.curves = "splines" if opts.splines else "polylines"
     for attempt in ((opts.splines,) if not opts.splines else (True, False)):

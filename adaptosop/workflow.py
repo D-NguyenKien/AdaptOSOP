@@ -186,12 +186,12 @@ def _point_masses(spec: list, mesh: Mesh) -> list:
 
 
 EXPORT_KEYS = ("iso", "smooth", "min_part", "thickness", "formats", "mesh_size", "splines", "step_surfaces",
-               "smooth_timeout", "step_mesh_check")
+               "smooth_timeout", "step_mesh_check", "fillet")
 
 
 def _export_options(spec):
     """optimization.export: true or {iso, smooth, min_part, thickness, formats, mesh_size, splines,
-    step_surfaces, smooth_timeout, step_mesh_check}."""
+    step_surfaces, smooth_timeout, step_mesh_check, fillet}."""
     from .export import ExportOptions
     if spec is True:
         return ExportOptions()
@@ -203,18 +203,79 @@ def _export_options(spec):
     return ExportOptions(**spec)
 
 
-def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, step):
-    """Write design.step / design.stl (and design_2d.step in 2D) when optimization.export is set."""
+def _anchor_sets(project: dict, mesh: Mesh) -> list:
+    """[(kind, set name, node indices)] of the supports and loads of the project (all load cases)."""
+    bcs = list(project.get("boundary_conditions", []))
+    loads = _all_loads(project)
+    for lc in project.get("load_cases", []) or []:
+        bcs += lc.get("boundary_conditions", [])
+    out, seen = [], set()
+    for kind, items in (("support", bcs), ("load", loads)):
+        for it in items:
+            for name in (it.get("set") if isinstance(it.get("set"), list) else [it.get("set")]):
+                if name is None or (kind, name) in seen:
+                    continue
+                seen.add((kind, name))
+                if name in mesh.node_sets:
+                    nodes = mesh.node_sets[name]
+                elif name in mesh.facet_sets:
+                    nodes = np.unique(np.asarray(mesh.facet_sets[name]).ravel())
+                else:
+                    continue
+                out.append((kind, name, np.asarray(nodes, int)))
+    return out
+
+
+def _nearest_anchor(points, mesh: Mesh, anchor_sets, tol: float) -> list:
+    """For each point, "support 'name'" / "load 'name'" of the nearest anchor set within tol, or None."""
+    from scipy.spatial import cKDTree
+    if not anchor_sets:
+        return [None] * len(points)
+    X = mesh.nodes
+    idx = np.concatenate([a[2] for a in anchor_sets])
+    lab = np.concatenate([[i] * len(a[2]) for i, a in enumerate(anchor_sets)])
+    d, j = cKDTree(X[idx]).query(np.asarray(points, float)[:, :mesh.dim])
+    return [f"{anchor_sets[lab[k]][0]} '{anchor_sets[lab[k]][1]}'" if dd <= tol else None for dd, k in zip(d, j)]
+
+
+def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, step, project=None):
+    """Write design.step / design.stl (and design_2d.step in 2D) when optimization.export is set.
+    In 2D, sharp corners where the design meets a support or a load are reported (and filleted
+    with export.fillet)."""
     if not opt.get("export"):
         return
-    from .export import export_design
+    from .export import SHARP_CORNER, export_design
     eo = _export_options(opt["export"])
     step("export design (" + ", ".join(eo.formats) + ")")
     thick = eo.thickness if eo.thickness is not None else material.thickness
-    r = export_design(mesh, np.asarray(xphys, float), os.path.join(outdir, "design"), eo, thickness=thick)
+    sets = _anchor_sets(project, mesh) if project is not None else []
+    anchors = mesh.nodes[np.unique(np.concatenate([a[2] for a in sets]))] if sets else None
+    r = export_design(mesh, np.asarray(xphys, float), os.path.join(outdir, "design"), eo, thickness=thick,
+                      anchors=anchors)
     s = r.summary()
     s["files"] = {k: os.path.basename(v) for k, v in s["files"].items()}
     results["export"] = s
+    if mesh.dim == 2 and r.corners:
+        h = float(np.median(mesh.element_size()))
+        where = _nearest_anchor([[c["x"], c["y"]] for c in r.corners], mesh, sets, 1.5 * h)
+        sharp = []
+        for c, w in zip(r.corners, where):
+            c["at"] = w
+            if w is not None and c["angle"] < SHARP_CORNER:
+                sharp.append(c)
+        filleted = [c for c in sharp if c["fillet"] > 0]
+        left = [c for c in sharp if c["fillet"] == 0]
+        if filleted:
+            step(f"exported design: {len(filleted)} sharp corner(s) at supports / loads rounded "
+                 f"(fillet radius {max(c['fillet'] for c in filleted):.3g})")
+        if left:
+            by = {}
+            for c in left:
+                by.setdefault(c["at"], []).append(f"({c['x']:.4g}, {c['y']:.4g}), {c['angle']:.0f} deg")
+            txt = "; ".join(f"{len(v)} at {k}: " + ", ".join(v) for k, v in by.items())
+            step(f"exported design: sharp corner(s) where the design meets a support or load ({txt}); "
+                 "consider fillets (export.fillet) or a protected region (optimization.protect)")
+        s["sharp_corners"] = len(sharp)
 
 
 # ----------------------------------------------------------------------------- plane frames
@@ -622,7 +683,8 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 _remedy_mode(opt)
             if "protect" in opt and opt["protect"] != "auto":
                 po = _protect_options(opt)
-                if po is not None and not _stress_involved(opt) and po.exclude_stress:
+                if po is not None and not _stress_involved(opt) and isinstance(opt["protect"], dict) \
+                        and opt["protect"].get("exclude_stress"):
                     warnings.append("optimization.protect keeps the regions at loads and supports solid; "
                                     "no stress measure is used, so exclude_stress has no effect")
         except (TypeError, ValueError) as exc:
@@ -686,7 +748,35 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     return out
 
 
-def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dict, point_data: dict):
+HOT_SPOTS = 5            # stress hot spots reported per design
+HOT_SPOT_RATIO = 2.0     # ... with a von Mises stress at least this many times the median of the solid
+
+
+def _hot_spots(mesh: Mesh, vm, solid, anchor_sets) -> list:
+    """Stress concentrations of the solid material: the highest von Mises stresses, at least
+    HOT_SPOT_RATIO x the median of the solid elements, one per region of radius 3 h. Each is
+    marked with the support or load next to it (where the linear-elastic stress of an ideal
+    support or load is singular), or as a free corner (a real concentration)."""
+    c = mesh.centroids()
+    h = float(np.median(mesh.element_size()))
+    med = float(np.median(vm[solid]))
+    order = np.flatnonzero(solid)[np.argsort(-vm[solid])]
+    spots = []
+    for e in order:
+        if vm[e] < HOT_SPOT_RATIO * med or len(spots) >= HOT_SPOTS:
+            break
+        if any(np.linalg.norm(c[e] - np.asarray(sp["at"])) < 3 * h for sp in spots):
+            continue
+        spots.append({"at": [float(v) for v in c[e]], "von_mises": float(vm[e]),
+                      "ratio_to_median": float(vm[e] / med)})
+    near = _nearest_anchor([sp["at"] for sp in spots], mesh, anchor_sets, 2.5 * h)
+    for sp, w in zip(spots, near):
+        sp["near"] = w or "free"
+    return spots
+
+
+def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dict, point_data: dict,
+                   anchor_sets=None, step=None):
     """Von Mises stress of an optimized design, from the displacement of the final analysis:
     the stress of the solid material (D0 B u) in the elements with density above 0.5, zero in
     the others (where the strain of the soft material is meaningless). Adds ``von_mises_solid``
@@ -701,6 +791,18 @@ def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dic
                                                         weights=mesh.measures() * solid + 1e-300)
     results["max_von_mises_solid"] = float(vm[solid].max())
     results["von_mises_solid_p99"] = float(np.percentile(vm[solid], 99))
+    spots = results["stress_hot_spots"] = _hot_spots(mesh, vm, solid, anchor_sets or [])
+    if step is not None and spots:
+        at = [sp for sp in spots if sp["near"] != "free"]
+        free = [sp for sp in spots if sp["near"] == "free"]
+        txt = []
+        if at:
+            txt.append(f"{len(at)} next to supports / loads (" + ", ".join(sorted({sp['near'] for sp in at}))
+                       + "; the stress of an ideal support or load is mesh-dependent there)")
+        if free:
+            txt.append(f"{len(free)} away from them, up to {max(sp['ratio_to_median'] for sp in free):.1f} x "
+                       "the median stress (check these corners)")
+        step("stress hot spots of the design: " + "; ".join(txt))
 
 
 def _iteration_record(r, all_history=None, is_iteration=lambda h: True) -> dict:
@@ -909,13 +1011,14 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                         K = Assembler(fm, mat).K(no.Emin + (1 - no.Emin) * r.xphys ** no.penal)
                         _, us = LoadStates(fprob).solve(K)
                         pdata["displacement"] = us[0].reshape(-1, fm.dim)
-                        _design_stress(fm, mat, r.xphys, us[0], results, cdata, pdata)
+                        _design_stress(fm, mat, r.xphys, us[0], results, cdata, pdata,
+                                       _anchor_sets(project, fm), step)
                 except Exception as exc:       # noqa: BLE001 - the design is written anyway
                     step(f"stress of the final design not computed: {exc}")
             io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
-            _export(opt, fm, r.xphys, outdir, mat, results, step)
+            _export(opt, fm, r.xphys, outdir, mat, results, step, project)
             return _finish(project, outdir, summary, results, log, t0, step)
         if objective == "stress":
             from .opt.stress import StressOptions, run_stress_beso
@@ -982,12 +1085,12 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         if objective == "stress":
             cdata["von_mises"] = r.von_mises
         if objective != "frequency":
-            _design_stress(fm, mat, r.xphys, r.u, results, cdata, pdata)
+            _design_stress(fm, mat, r.xphys, r.u, results, cdata, pdata, _anchor_sets(project, fm), step)
         io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
         if fm.dim == 2:
             viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             viz.save(viz.plot_mesh(fm, lw=0.1), os.path.join(outdir, "final_mesh.png"))
-        _export(opt, fm, r.xphys, outdir, mat, results, step)
+        _export(opt, fm, r.xphys, outdir, mat, results, step, project)
     elif opt["type"] == "shape_rbf":
         from .opt.shape_rbf import HoleShapeProblem, solve_hole_shape
         step("RBF shape optimisation")

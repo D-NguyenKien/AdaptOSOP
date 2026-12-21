@@ -49,6 +49,7 @@ or with options:
 | `splines` | true | 2D: B-spline iso-lines (false: straight segments) |
 | `step_surfaces` | `"smooth"` | 3D STEP: `"smooth"` (B-spline faces; faceted when a check fails) or `"faceted"` |
 | `smooth_timeout` | 300 | 3D: time limit in seconds for the smooth STEP; after it the faceted STEP is written |
+| `fillet` | none | 2D: radius of fillets at sharp corners where the design meets a support or a load (`"auto"`: 2 element sizes); see [Corners at supports and loads](#corners-at-supports-and-loads) |
 | `step_mesh_check` | 300 | 3D: the smooth STEP is meshed once with Gmsh within this time (seconds, and half the RAM); if that fails, the faceted STEP is written. 0 skips the check |
 
 The files are written to the result folder, and `results.json` gets an `export` entry: files, exported area or volume, volume fraction, threshold, number of parts and holes, and whether the STL surface is closed and consistently oriented. In 3D, `curves` is `"smooth"` or `"faceted"`, and `step_info` gives the number of faces, the volume difference and the largest and mean distance of the triangle surface to the smooth faces (in mesh edge lengths), or, under `fallback`, why the faceted STEP was written. Export works with every topology method (SIMP, BESO, frequency, stress, IPOPT) and with adaptive meshes.
@@ -136,6 +137,21 @@ The exported design is slightly stiffer than the density design, because the den
 
 !!! warning "One-node hinges"
     With a small filter radius (about 2 elements or less), SIMP designs can contain diagonal members that are one element thick and joined only at element corners. The finite element model transfers load through such a shared node, but the shape has no material there, so the exported members are cut apart. In a 40 × 20 cantilever with `rmin` = 2 elements this made the exported design 13 times more compliant. Use `rmin` of 3 elements or more for designs you want to export.
+
+## Corners at supports and loads
+
+Where the density iso-line meets the edge of the design domain at a support or a load, the exported shape has a corner, often a sharp one ([#8](https://github.com/D-NguyenKien/AdaptOSOP/issues/8)). In the real part the support or load is usually a mounting face or another part, so such a corner is a notch. Since 0.23.0, in 2D:
+
+- `results.json` lists the corners where the iso-line meets the domain boundary (`export.corners`: position, angle on the void side, `at` the support or load next to it, `fillet`), and `export.sharp_corners` counts those below 120° at a support or load. The run log names them and suggests `export.fillet` or `optimization.protect`.
+- With `"fillet": r` (or `"auto"`, 2 element sizes) these corners are rounded on the void side: the boundary is continued along the support or load face and joined to the iso-line by a circular arc of radius r. Corners on free edges are left as they are; a fillet there would only add a flange. The volume is matched afterwards as usual, so the members become slightly thinner.
+
+```json
+"export": {"formats": ["step", "stl"], "fillet": "auto"}
+```
+
+A fillet does not remove the stress peak at an ideal clamp: the linear-elastic stress at the end of a clamped edge is singular, and grows with mesh refinement whatever the shape next to it. On a 160 × 50 cantilever (volume fraction 0.4, clamped left edge, exported and analysed again with h = 0.5), fillets of radius 2.5, 5 and 10 changed the largest stress at the clamp by +0%, −0.2% and −2.6%, and raised the compliance by 0.3%, 1.0% and 2.4%. Use fillets for a shape that can be made and drawn; to give the design more material where it meets the support, keep a region there solid during the optimization with `"protect": {"anchors": "all", "radius": ...}`, which works for compliance problems as well.
+
+Every topology run (except frequency objectives) also reports the **stress hot spots** of the density design (`stress_hot_spots` in `results.json`): up to five places where the von Mises stress of the solid material is at least twice its median, each with its position, stress, ratio to the median and `near`: the support or load next to it, or `"free"`. Hot spots at supports and loads are usually the singular stress of the idealised support; a free hot spot is a real stress concentration of the design. The hot spots come from the analysis of the density design, not of the exported shape. 3D exports do not get fillets yet.
 
 ## Re-analysing an exported design
 

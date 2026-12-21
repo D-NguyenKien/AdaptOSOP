@@ -12,6 +12,9 @@ import copy
 
 _PATTERNS = [
     # (code, substrings (lower case), message, advice)
+    ("settings", ("unknown export options", "unknown options", "; allowed: ["),
+     "A setting in the project file is not valid.",
+     "Run 'adaptosop validate' on the project and correct the setting named in the detail below."),
     ("ipopt_restoration", ("restoration phase failed", "restoration failed"),
      "IPOPT could not find a step that reduces the constraint violation (its restoration phase failed).",
      "AdaptOSOP retries with MMA; if that also fails, the constraints may be too strict for the volume allowed."),
