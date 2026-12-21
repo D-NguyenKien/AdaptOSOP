@@ -159,7 +159,8 @@ def _set_background_view(bg_mesh: Mesh, node_sizes: np.ndarray):
 def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = None,
              size_field: tuple[Mesh, np.ndarray] | None = None, h_min: float | None = None,
              algorithm: int | None = None, order: int = 1, serendipity: bool = True,
-             verbose: bool = False, save: str | None = None, timeout: float | None = None) -> Mesh:
+             verbose: bool = False, save: str | None = None, timeout: float | None = None,
+             memory_gb: float | None = None) -> Mesh:
     """Mesh the geometry described by `spec`.
 
     h           : global target element size
@@ -174,6 +175,7 @@ def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = 
     save        : optional path to also write the native Gmsh .msh file
     timeout     : run Gmsh in a child process and stop it after this many seconds. Default
                   for ``cad_file``: ``spec["mesh_timeout"]`` or 600 s; other types: no limit
+    memory_gb   : with a child process (Linux): stop it when it uses more memory than this
     """
     if order not in (1, 2):
         raise ValueError("order must be 1 or 2")
@@ -182,7 +184,7 @@ def generate(spec: dict, h: float, *, quad: bool = False, refine: list | None = 
     if timeout and _can_isolate():
         kw = dict(quad=quad, refine=refine, size_field=size_field, h_min=h_min, algorithm=algorithm,
                   order=order, serendipity=serendipity, verbose=verbose, save=save)
-        return _generate_isolated(spec, h, kw, float(timeout))
+        return _generate_isolated(spec, h, kw, float(timeout), memory_gb)
     with gmsh_session(verbose):
         groups = geometry.build(spec)
         dim = geometry.model_dim()
@@ -276,29 +278,54 @@ def _can_isolate() -> bool:
     return exe.startswith("python") or exe.startswith("pypy")
 
 
-def _generate_isolated(spec: dict, h: float, kw: dict, timeout: float) -> Mesh:
-    """:func:`generate` in a child process (``python -m adaptosop.mesh``) with a time limit."""
+def _rss_gb(pid: int) -> float:
+    """Resident memory of a process in GB (Linux; 0 elsewhere)."""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024 ** 2
+    except OSError:
+        pass
+    return 0.0
+
+
+def _generate_isolated(spec: dict, h: float, kw: dict, timeout: float, memory_gb: float | None = None) -> Mesh:
+    """:func:`generate` in a child process (``python -m adaptosop.mesh``) with a time limit
+    and, on Linux, an optional memory limit."""
     import os
     import pickle
     import subprocess
     import sys
     import tempfile
+    import time
     with tempfile.TemporaryDirectory(prefix="adaptosop_mesh_") as tmp:
-        inp, out = os.path.join(tmp, "in.pkl"), os.path.join(tmp, "out.pkl")
+        inp, out, log = (os.path.join(tmp, n) for n in ("in.pkl", "out.pkl", "log.txt"))
         with open(inp, "wb") as f:
             pickle.dump((spec, h, kw), f)
         cmd = [sys.executable, "-m", "adaptosop.mesh", inp, out]
-        try:
-            r = subprocess.run(cmd, capture_output=not kw.get("verbose"), text=True, timeout=timeout)
-        except subprocess.TimeoutExpired:
-            raise RuntimeError(
-                f"Gmsh did not finish meshing {spec.get('path', 'the CAD file')!r} within "
-                f"{timeout:.0f} s (stalled on a difficult surface?). Try a coarser 'h', simplify "
-                "the faces in the CAD program, mesh the STL export instead, or raise "
-                "'mesh_timeout' in the geometry.") from None
+        what = repr(spec.get("path", "the CAD file"))
+        with open(log, "w") as lf:
+            p = subprocess.Popen(cmd, stdout=None if kw.get("verbose") else lf, stderr=lf)
+            t_end = time.monotonic() + timeout
+            reason = None
+            while p.poll() is None:
+                if time.monotonic() > t_end:
+                    reason = (f"Gmsh did not finish meshing {what} within {timeout:.0f} s "
+                              "(stalled on a difficult surface?)")
+                elif memory_gb and _rss_gb(p.pid) > memory_gb:
+                    reason = f"Gmsh used more than {memory_gb:.1f} GB of memory while meshing {what}"
+                if reason:
+                    p.kill()
+                    p.wait()
+                    raise RuntimeError(reason + ". Try a coarser 'h', simplify the faces in the CAD "
+                                       "program, mesh the STL export instead, or raise 'mesh_timeout' "
+                                       "in the geometry.")
+                time.sleep(0.05)
         if not os.path.exists(out):
-            tail = (r.stderr or "").strip().splitlines()[-1:] or [f"exit code {r.returncode}"]
-            raise RuntimeError(f"Gmsh stopped while meshing the CAD file ({tail[0]}); "
+            with open(log) as lf:
+                tail = lf.read().strip().splitlines()[-1:] or [f"exit code {p.returncode}"]
+            raise RuntimeError(f"Gmsh stopped while meshing {what} ({tail[0]}); "
                                "it may have run out of memory")
         with open(out, "rb") as f:
             ok, value = pickle.load(f)

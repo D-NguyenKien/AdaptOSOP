@@ -91,18 +91,11 @@
     "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of OSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
   },
   {
-    "name": "opt_mfem",
-    "group": "OPT",
-    "status": "PASS",
-    "runtime_s": 81.83,
-    "criterion": "OSOP's serial re-analysis of the MFEM design within 1e-6; volume 0.4; compliance within 8% of OSOP's serial MMA optimizer (PDE filter against density filter); 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
-  },
-  {
     "name": "cad_export_reanalysis",
     "group": "CAD",
     "status": "PASS",
-    "runtime_s": 56.632,
-    "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) within 1% of the exported area / volume, 3D STEP solid volume within 2% (smooth B-spline faces; faceted fallback: < 1e-6) (full run); re-analysed compliance within 5% of the design in 2D (quick 10%) and within 10% in 3D (full run; the quick 3D mesh is too coarse, see the documentation)"
+    "runtime_s": 181.793,
+    "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) within 1% of the exported area / volume, 3D STEP solid volume within 2% (smooth B-spline faces; faceted fallback: < 1e-6) and meshed again (full run); re-analysed compliance within 5% of the design in 2D (quick 10%) and within 10% in 3D, for the STL and the STEP solid (full run; the quick 3D mesh is too coarse, see the documentation)"
   },
   {
     "name": "opt_mbb_simp",
@@ -180,6 +173,13 @@
     "status": "PASS",
     "runtime_s": 137.971,
     "criterion": "IPOPT omega1 at least 95% of SIMP-OC on the same mesh; volume 0.5; NLP gradient FD error < 1e-4"
+  },
+  {
+    "name": "opt_mfem",
+    "group": "OPT",
+    "status": "PASS",
+    "runtime_s": 81.83,
+    "criterion": "OSOP's serial re-analysis of the MFEM design within 1e-6; volume 0.4; compliance within 8% of OSOP's serial MMA optimizer (PDE filter against density filter); 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)"
   },
   {
     "name": "opt_mma_svanberg",

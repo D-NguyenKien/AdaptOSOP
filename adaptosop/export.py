@@ -47,6 +47,8 @@ class ExportOptions:
     splines: bool = True        # 2D: iso-line parts as B-splines (else polylines)
     step_surfaces: str = "smooth"   # 3D STEP: "smooth" (B-spline faces, faceted if that fails) or "faceted"
     smooth_timeout: float = 300.0   # 3D: time limit (s) of the smooth STEP construction
+    step_mesh_check: float = 300.0  # 3D smooth STEP: mesh it again with Gmsh within this time (s);
+                                    # if that fails, the faceted STEP is written (0: no check)
 
     def __post_init__(self):
         self.formats = tuple(self.formats)
@@ -835,6 +837,26 @@ def _volume_matched(extract, measure, target, opts, h, tol=1e-3, max_iter=30):
     return best[1]
 
 
+def step_mesh_check(path: str, h: float, timeout: float, memory_gb: float | None = None) -> dict:
+    """Mesh a STEP solid into tetrahedra once, in a child process with a time and memory limit
+    (default memory limit: half the RAM). Smooth B-spline faces can make Gmsh stall or use a lot
+    of memory; an exported file that fails here is not usable as ``cad_file`` geometry."""
+    import time
+    from . import mesh as M
+    if memory_gb is None:
+        try:
+            memory_gb = 0.5 * os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
+        except (ValueError, OSError, AttributeError):
+            memory_gb = None
+    t0 = time.perf_counter()
+    try:
+        mm = M.generate({"type": "cad_file", "path": path}, h=h, timeout=timeout, memory_gb=memory_gb)
+    except Exception as e:                       # noqa: BLE001 - reported, then the faceted fallback
+        return {"ok": False, "error": str(e).split(". Try")[0], "h": h,
+                "time": round(time.perf_counter() - t0, 1)}
+    return {"ok": True, "n_elements": int(mm.n_elements), "h": h, "time": round(time.perf_counter() - t0, 1)}
+
+
 def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | None = None,
                   thickness: float | None = None) -> ExportResult:
     """Export the density design ``x`` (one value per element of ``mesh``). ``path`` is the
@@ -872,6 +894,14 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
                     res.curves = "smooth"
                 except RuntimeError as e:
                     res.step_info = {"fallback": f"faceted STEP written: {e}"}
+                if res.curves == "smooth" and opts.step_mesh_check > 0:
+                    chk = step_mesh_check(res.files["step"], opts.mesh_size or float(np.median(mesh.element_size())),
+                                          opts.step_mesh_check)
+                    res.step_info["mesh_check"] = chk
+                    if not chk["ok"]:
+                        res.curves = "faceted"
+                        res.step_info["fallback"] = ("faceted STEP written: the smooth STEP could not be "
+                                                     f"meshed again ({chk['error']})")
             if res.curves == "faceted":
                 write_faceted_step(res.files["step"], V, F)
         return res

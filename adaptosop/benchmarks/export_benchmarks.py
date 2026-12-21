@@ -82,6 +82,13 @@ def _case(dim: int, n: int, outdir: str, check_step: bool):
     if check_step and dim == 3:   # read the STEP solid back with OpenCASCADE
         out["step_volume_error"] = abs(step_volume(res.files["step"]) - res.volume) / res.volume
         out["step_info"] = res.step_info
+        # the STEP solid meshed again (smooth faces, or the faceted fallback when Gmsh cannot
+        # mesh them) and re-analysed like the STL
+        ms = M.generate({"type": "cad_file", "path": res.files["step"]}, h=h, order=2)
+        c_step = solve(ms, mat, cantilever_loadcase(ms, L)).compliance
+        out["step_remesh_elements"] = int(ms.n_elements)
+        out["step_remesh_volume_fraction"] = float(ms.measures().sum() / prob.mesh.measures().sum())
+        out["step_compliance_ratio"] = c_step / r.compliance
     return out, prob, r, (V, F)
 
 
@@ -118,7 +125,7 @@ def _plot(path, cases):
 @benchmark("cad_export_reanalysis", group="CAD", description=(
     "Export of topology designs to STEP and STL: SIMP cantilevers in 2D (quad4) and 3D (hex8) are "
     "exported (iso-contour / iso-surface at the volume-preserving threshold), the exported geometry is "
-    "meshed again from the file (2D STEP face with tri6, STL with tet10) and re-analysed with the same "
+    "meshed again from the file (2D STEP face with tri6, 3D STL and STEP solid with tet10) and re-analysed with the same "
     "supports and load; the STEP solids are read back with OpenCASCADE."))
 def export_reanalysis(level: str = "full", outdir=None):
     full = level == "full"
@@ -138,11 +145,12 @@ def export_reanalysis(level: str = "full", outdir=None):
         # smooth STEP: B-spline faces fitted to the surface; faceted fallback: the same surface
         ok &= o3["step_volume_error"] < (0.02 if o3["curves"] == "smooth" else 1e-6)
         ok &= abs(o3["compliance_ratio"] - 1) < 0.10
+        ok &= abs(o3["step_compliance_ratio"] - 1) < 0.10
     return {"metrics": {"2d": o2, "3d": o3}, "figures": [path] if path else [], "passed": bool(ok),
             "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; "
                          "files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) "
                          "within 1% of the exported area / volume, 3D STEP solid volume within 2% (smooth "
-                         "B-spline faces; faceted fallback: < 1e-6) (full run); re-analysed "
+                         "B-spline faces; faceted fallback: < 1e-6) and meshed again (full run); re-analysed "
                          "compliance "
-                         "within 5% of the design in 2D (quick 10%) and within 10% in 3D (full run; the "
+                         "within 5% of the design in 2D (quick 10%) and within 10% in 3D, for the STL and the STEP solid (full run; the "
                          "quick 3D mesh is too coarse, see the documentation)"}

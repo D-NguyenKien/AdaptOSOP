@@ -33,3 +33,27 @@ def test_3d_smoothing_makes_the_surface_smoother():
         assert np.all(V[:, 0] > -1e-9) and np.all(V[:, 0] < 20 + 1e-9)   # stays in the domain
     assert stats[10][0] < 0.6 * stats[0][0]
     assert stats[10][1] < stats[0][1]
+
+
+def test_step_mesh_check(tmp_path):
+    # issue 17: an exported STEP solid is meshed once; a failure is reported, not raised
+    from adaptosop import geometry
+    from adaptosop.export import step_mesh_check
+    p = str(tmp_path / "bracket.step")
+    geometry.export_step({"type": "bracket3d"}, p)
+    ok = step_mesh_check(p, h=8.0, timeout=120)
+    assert ok["ok"] and ok["n_elements"] > 0
+    bad = step_mesh_check(p, h=2.0, timeout=0.05)
+    assert not bad["ok"] and "did not finish" in bad["error"]
+
+
+def test_export_falls_back_to_faceted_step_when_not_meshable(tmp_path, monkeypatch):
+    from adaptosop import export as E
+    m = M.structured_hex(8, 4, 4, 2.0, 1.0, 1.0)
+    x = (m.centroids()[:, 1] < 0.6).astype(float)
+    monkeypatch.setattr(E, "step_mesh_check", lambda *a, **k: {"ok": False, "error": "stalled"})
+    monkeypatch.setattr("adaptosop.export_smooth.smooth_step_isolated", lambda *a, **k: {"n_faces": 6})
+    r = E.export_design(m, x, str(tmp_path / "d"), E.ExportOptions(formats=("step",)))
+    assert r.curves == "faceted" and "stalled" in r.step_info["fallback"]
+    assert open(r.files["step"]).read().count("FACETED_BREP") >= 1
+

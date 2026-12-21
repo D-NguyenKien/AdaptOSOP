@@ -49,6 +49,7 @@ or with options:
 | `splines` | true | 2D: B-spline iso-lines (false: straight segments) |
 | `step_surfaces` | `"smooth"` | 3D STEP: `"smooth"` (B-spline faces; faceted when a check fails) or `"faceted"` |
 | `smooth_timeout` | 300 | 3D: time limit in seconds for the smooth STEP; after it the faceted STEP is written |
+| `step_mesh_check` | 300 | 3D: the smooth STEP is meshed once with Gmsh within this time (seconds, and half the RAM); if that fails, the faceted STEP is written. 0 skips the check |
 
 The files are written to the result folder, and `results.json` gets an `export` entry: files, exported area or volume, volume fraction, threshold, number of parts and holes, and whether the STL surface is closed and consistently oriented. In 3D, `curves` is `"smooth"` or `"faceted"`, and `step_info` gives the number of faces, the volume difference and the largest and mean distance of the triangle surface to the smooth faces (in mesh edge lengths), or, under `fallback`, why the faceted STEP was written. Export works with every topology method (SIMP, BESO, frequency, stress, IPOPT) and with adaptive meshes.
 
@@ -95,6 +96,8 @@ The triangle surface is turned into a solid with a few hundred smooth faces (`ad
 
 OpenCASCADE's filling algorithm can fail, crash or stall on an unlucky patch, so the construction runs in a separate process with a time limit (`smooth_timeout`); a failure never stops the export.
 
+Since 0.23.0 the smooth solid is then meshed once into tetrahedra, as a `cad_file` geometry would be ([#17](https://github.com/D-NguyenKien/AdaptOSOP/issues/17)). On some designs Gmsh could not mesh the B-spline faces: it produced no volume mesh, stalled for an hour, or used more than 13 GB of memory. If the check does not succeed within `step_mesh_check` seconds and half the RAM, the faceted STEP is written instead, and `step_info` gives the reason (`mesh_check`, `fallback`). For re-analysing a 3D design in AdaptOSOP, the STL file remains the quicker route.
+
 | Design | Triangles | Faces (B-spline + planar) | Volume difference | Distance to the surface, max / mean | Time |
 |---|---|---|---|---|---|
 | `lbracket3d_adaptive` (adaptive tet4) | 14 942 | 86 + 54 | 0.3% | 0.62 / 0.05 edge lengths | 4 s |
@@ -123,9 +126,10 @@ The `cad_export_reanalysis` benchmark exports SIMP cantilevers and analyses the 
 | Case | Exported volume / design | Re-analysis compliance / design compliance |
 |---|---|---|
 | 2D, 80 × 40 quad4 → STEP face meshed with tri6 | 1.000 | **0.98** |
-| 3D, 32 × 8 × 8 hex8 → STL filled with tet10 | 0.999 | **0.95** (0.96 against the thresholded design on hex20) |
+| 3D, 32 × 8 × 8 hex8 → STL filled with tet10 | 0.999 | **0.93** (0.95 against the thresholded design on hex20) |
+| 3D, the same → STEP solid filled with tet10 | 0.999 | **0.93** |
 
-The exported design is slightly stiffer than the density design, because the density design still contains some intermediate densities, which SIMP penalizes. The files read back with the exported geometry: the re-meshed 2D STEP face within 0.1% of the exported area, the STL of the extruded 2D solid within 0.3% of its volume, the 3D faceted STEP solid exactly and the smooth 3D STEP solid (127 faces) within 0.5%.
+The exported design is slightly stiffer than the density design, because the density design still contains some intermediate densities, which SIMP penalizes. The files read back with the exported geometry: the re-meshed 2D STEP face within 0.1% of the exported area, the STL of the extruded 2D solid within 0.3% of its volume, and the 3D STEP solid exactly. For this design the smooth 3D STEP solid could not be meshed by Gmsh, so the export wrote the faceted solid (see `step_mesh_check`).
 
 !!! warning "Resolution"
     The exported shape is only as good as the density field. Members must be **about three elements thick or more**. In a coarse 3D study, 24 × 6 × 6 elements with members one or two elements thick, the exported design was 54% more compliant than the density design, because the averaging to nodes thins these members; on 32 × 8 × 8 elements the difference was within 5%. Check the exported design: re-analyse it (below), and inspect thin members.
