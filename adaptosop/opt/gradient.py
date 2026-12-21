@@ -536,6 +536,11 @@ MMA_KKT_STEP = 1e-3     # an MMA loop stops when no variable moves more than thi
 # IPOPT with the stress constraint (26.30). Smaller initial asymptote distances (0.2-0.3)
 # improved the first problem but cost 4% compliance in the second.
 MMA_MOVE, MMA_ASYINIT = 0.25, 0.5
+# At low volume fractions the initial asymptotes 0.5 from a start design of 0.15 are far too
+# wide: on a 3D cantilever at V = 0.15, MMA stalled 34% above OC after 300 iterations (#11).
+# The initial asymptote distance is therefore at most MMA_ASYINIT_RHO x the mean density of the
+# start design; this leaves the calibrated value for start designs of 0.25 and above.
+MMA_ASYINIT_RHO = 2.0
 
 
 def _solve_mma(resp, z0, lb, ub, opts, history, outer, warm=None):
@@ -554,7 +559,8 @@ def _solve_mma(resp, z0, lb, ub, opts, history, outer, warm=None):
     eq = resp.equality.copy()
     free = lb < ub
     fs = 10.0 / max(abs(e["f"]), 1e-12)
-    o = MMAOptions(move=MMA_MOVE, asyinit=MMA_ASYINIT)
+    rho0 = float(np.mean(z[:resp.ne][free[:resp.ne]])) if free[:resp.ne].any() else 0.5
+    o = MMAOptions(move=MMA_MOVE, asyinit=min(MMA_ASYINIT, max(MMA_ASYINIT_RHO * rho0, 0.05)))
     solver = MMA(lb[free], ub[free], int((~eq).sum()), gcmma=opts.solver == "gcmma", opts=o, meq=int(eq.sum()))
 
     def values(zf):

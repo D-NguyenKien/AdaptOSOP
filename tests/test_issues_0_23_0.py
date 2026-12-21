@@ -57,3 +57,21 @@ def test_export_falls_back_to_faceted_step_when_not_meshable(tmp_path, monkeypat
     assert r.curves == "faceted" and "stalled" in r.step_info["fallback"]
     assert open(r.files["step"]).read().count("FACETED_BREP") >= 1
 
+
+
+def test_mma_at_low_volume_fraction_in_3d():
+    # issue 11: MMA stalled far above OC at V = 0.15 (initial asymptotes too wide)
+    from adaptosop.model import DirichletBC, LoadCase, Material, NodalLoad
+    from adaptosop.opt.gradient import NLPOptions, run_nlp_topology
+    from adaptosop.opt.topology import SIMPOptions, TopologyProblem, run_simp
+    m = M.structured_hex(36, 12, 6, 3.0, 1.0, 0.5)
+    X = m.nodes
+    lc = LoadCase([DirichletBC(np.flatnonzero(X[:, 0] < 1e-9), (0, 1, 2))],
+                  [NodalLoad(np.flatnonzero((X[:, 0] > 3 - 1e-9) & (X[:, 1] < 1e-9)), np.array([0, -1.0, 0]))])
+    p = TopologyProblem(m, Material(E=1.0, nu=0.3), lc)
+    r = run_nlp_topology(p, NLPOptions(solver="mma", rmin=0.125, outer=1, inner_iter=150,
+                                       constraints=[{"type": "volume", "limit": 0.15}]))
+    oc = run_simp(p, SIMPOptions(volfrac=0.15, rmin=0.125, max_iter=300))
+    assert r.responses["volume_fraction"] <= 0.1502
+    assert r.responses["compliance"] < 1.1 * oc.compliance     # 0.22: 2.7 x after 300 iterations
+
