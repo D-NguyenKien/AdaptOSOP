@@ -2,6 +2,20 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## 0.22.3 – 2026-12-21
+
+Fixes for GitHub issues #6, #7, #9, #10 and #15, and the first part of #17.
+
+### Fixed
+- **Slow linear solves after a large change of the matrix** ([#15](https://github.com/D-NguyenKien/AdaptOSOP/issues/15)). With `amg` or `petsc`, a multigrid hierarchy kept from an earlier matrix could need thousands of CG iterations (up to 108 s per solve in the issue). CG now stops at the iteration count that triggers a rebuild, rebuilds the hierarchy for the current matrix and continues from where it stopped (`stats["early_rebuilds"]`). On an 85 794-DOF 3D test the slowest solve dropped from 124 s to 18 s and five solves from 195 s to 74 s.
+- **Slow OC update on large meshes without projection** ([#10](https://github.com/D-NguyenKien/AdaptOSOP/issues/10)). Without Heaviside projection the volume is affine in the design variables, so the bisection of the OC update now uses a precomputed vector instead of filtering the design at every step. On a 47 700-element L-bracket, 20 iterations take 7.0 s instead of 20.2 s, with the same compliance to 10 digits.
+- **FreeCAD workbench: Windows paths in the command setting** ([#9](https://github.com/D-NguyenKien/AdaptOSOP/issues/9)). The command was split with POSIX rules, which removed the backslashes of `C:\...\adaptosop.exe`. It is now split with Windows rules on Windows, and a path to an existing file is used as it is.
+- **Missing libraries in the CI and publish workflows** ([#7](https://github.com/D-NguyenKien/AdaptOSOP/issues/7)): `libxfixes3` and `libgl1` are installed as in the installation guide; a test checks that README, the installation guide and both workflows list the same libraries.
+- **Meshing of imported CAD files** ([#17](https://github.com/D-NguyenKien/AdaptOSOP/issues/17), part 1). An empty volume mesh is reported as such ("Gmsh produced no volume (3D) elements …") instead of "mixed element types []". `cad_file` geometries are meshed in a child process with a time limit (`mesh_timeout`, default 600 s; 0 for no limit), so a stall of Gmsh on a B-spline face ends with an error message instead of hanging.
+
+### Changed
+- **Progress of adaptive topology runs** ([#6](https://github.com/D-NguyenKien/AdaptOSOP/issues/6)): `adaptosop run` prints one line per mesh cycle with the element count, iterations, objective, volume, estimated error and minimum element quality.
+
 ## 0.22.2 – 2026-12-19
 
 Fixes for the first GitHub issues (#1–#5).

@@ -5,3 +5,4 @@ results/
 benchmark_results/
 *.msh
 /dist/
+build/

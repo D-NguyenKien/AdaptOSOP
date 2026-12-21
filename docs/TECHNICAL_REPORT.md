@@ -1,11 +1,11 @@
 # AdaptOSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** AdaptOSOP 0.22.2 – Adaptive Open Structural Optimization Platform
+**Software:** AdaptOSOP 0.22.3 – Adaptive Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what AdaptOSOP 0.22.2 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what AdaptOSOP 0.22.3 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
 
 ---
 
@@ -21,7 +21,7 @@ This report describes what AdaptOSOP 0.22.2 implements and how it was verified. 
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; AdaptOSOP run in the background; design imported as a solid; faces passed as points on them | 6 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 307 tests (`pytest -q`): 301 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
+**Test suite:** 314 tests (`pytest -q`): 308 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, and FreeCAD for one test; the 7 MFEM tests pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44/44 benchmarks pass (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only).
 
 ---
 
