@@ -115,3 +115,26 @@ json.dump({{"lines": lines, "status": st.Status, "design": st.Design.Shape.Volum
     subprocess.run([FREECADCMD, str(script)], capture_output=True, text=True, timeout=900)
     out = json.loads((tmp_path / "out.json").read_text())
     assert out["status"] == "finished" and out["design"] > 0
+
+
+def test_command_setting_with_windows_paths(tmp_path):
+    """Issue #9: a Windows path in the command setting keeps its backslashes."""
+    import importlib.util
+    from pathlib import Path
+
+    import adaptosop.freecad_workbench as fw
+    spec = importlib.util.spec_from_file_location(
+        "adaptosop_fc_command", Path(fw.WORKBENCH) / "adaptosop_fc" / "command.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    split = mod.split_command
+    win = r"C:\Users\me\AppData\Local\Programs\Python\Python312\Scripts\adaptosop.exe"
+    assert split(win, windows=True) == [win]
+    assert split('"' + win + '"', windows=True) == [win]
+    assert split(r'"C:\Program Files\Python312\python.exe" -m adaptosop', windows=True) == \
+        [r"C:\Program Files\Python312\python.exe", "-m", "adaptosop"]
+    assert split("python3 -m adaptosop", windows=False) == ["python3", "-m", "adaptosop"]
+    exe = tmp_path / "my tools" / "adaptosop"
+    exe.parent.mkdir()
+    exe.write_text("")
+    assert split(str(exe), windows=False) == [str(exe)]       # an existing file with a space

@@ -8,13 +8,13 @@ command is found in this order: the preference ``Mod/AdaptOSOP/Command`` (e.g.
 """
 import json
 import os
-import shlex
 import shutil
 import tempfile
 
 import FreeCAD as App
 
 from . import objects
+from .command import split_command
 from .project import build_project, check_study, summary
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/AdaptOSOP"
@@ -27,7 +27,7 @@ def adaptosop_command():
     cmd = (App.ParamGet(PARAMS).GetString("Command", "") or App.ParamGet(OLD_PARAMS).GetString("Command", "")
            or os.environ.get("ADAPTOSOP_COMMAND", "") or os.environ.get("OSOP_COMMAND", ""))
     if cmd:
-        return shlex.split(cmd)
+        return split_command(cmd)
     exe = shutil.which("adaptosop")
     return [exe] if exe else None
 

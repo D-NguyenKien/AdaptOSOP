@@ -16,7 +16,7 @@ The **AdaptOSOP workbench** runs topology optimization from FreeCAD. You pick th
     This links the workbench folder into FreeCAD's user `Mod` folders (`~/.local/share/FreeCAD/Mod` and the versioned `~/.local/share/FreeCAD/v*/Mod` on Linux, `%APPDATA%\FreeCAD\Mod` on Windows, `~/Library/Application Support/FreeCAD/Mod` on macOS). Use `--copy` to copy the files instead of a link, and `--mod-dir DIR` for another folder. `adaptosop freecad path` prints where the workbench is.
 
 3. Restart FreeCAD and choose **AdaptOSOP** in the workbench list.
-4. If FreeCAD does not find the `adaptosop` command (for example when AdaptOSOP is installed in a virtual environment), set it in **AdaptOSOP → Settings**, e.g. `/home/me/venv/bin/adaptosop` or `python3 -m adaptosop`. The environment variable `ADAPTOSOP_COMMAND` works too.
+4. If FreeCAD does not find the `adaptosop` command (for example when AdaptOSOP is installed in a virtual environment), set it in **AdaptOSOP → Settings**, e.g. `/home/me/venv/bin/adaptosop` or `python3 -m adaptosop`. The environment variable `ADAPTOSOP_COMMAND` works too. On Windows the path can be typed as it is, with backslashes (e.g. `C:\Users\me\venv\Scripts\adaptosop.exe`); put it in double quotes if it contains spaces.
 
 FreeCAD 1.0 or later is needed. AdaptOSOP runs as a separate program with its own Python, so it does not need to be installed into FreeCAD's Python, and FreeCAD's Python version does not matter.
 
