@@ -9,6 +9,7 @@ After installation the `adaptosop` command is on your PATH. `adaptosop --help` l
 | `adaptosop mesh SPEC [-s SIZE] [--quad] [-o FILE]` | mesh a geometry spec (a JSON string or file); `FILE` ending in `.vtu` or `.png` |
 | `adaptosop cad SPEC -o part.step` | export a parametric geometry to STEP or BREP |
 | `adaptosop export RESULT_DIR [-f step stl] [--iso V] [--smooth N] [--faceted] [-o BASE]` | export the topology design of a finished run to STEP / STL (see [Exporting designs](export.md)) |
+| `adaptosop view RESULT_DIR [--screenshot PNG] [--gif GIF] [--html] [--field F] [--section x\|y\|z] …` | look at the results: a PyVista window, a picture, a deformation animation, or `results.html` again (see [Viewing results](viewing-results.md)) |
 | `adaptosop freecad install [--mod-dir DIR] [--copy]` / `adaptosop freecad path` | install the FreeCAD workbench (see [FreeCAD workbench](freecad.md)) |
 | `adaptosop examples [DIR]` | copy the example projects (and their CAD files) into `DIR`; without `DIR`, print the folder of the examples. An installation from PyPI carries them in the package |
 | `adaptosop bench list` | list the verification benchmarks |
@@ -24,6 +25,8 @@ adaptosop run examples/bracket_topology_adaptive.json -o results/adaptive
 adaptosop mesh '{"type": "bracket"}' -s 2 -o bracket.png
 adaptosop cad '{"type": "bracket3d"}' -o bracket.step
 adaptosop export results/adaptive -f stl    # printable STL of the optimized design
+adaptosop view results/adaptive             # rotate, slice and threshold the result
+adaptosop view results/adaptive --screenshot design.png --section y
 adaptosop run examples/bracket_topology_adaptive.json --no-adaptive   # same project on a uniform mesh
 adaptosop bench run fem_patch_test opt_sizing_10bar -o bench
 adaptosop bench run --quick          # all benchmarks, reduced sizes (as in CI)

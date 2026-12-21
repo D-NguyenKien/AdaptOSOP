@@ -124,3 +124,135 @@ def test_invalid_setting_is_not_reported_as_time_limit():
     from adaptosop.diagnose import explain_error
     e = ValueError("unknown export options ['x']; allowed: ['iso', 'smooth_timeout']")
     assert explain_error(e)["code"] == "settings"
+
+
+# --- #14: results.html, #13: adaptosop view, #12: FreeCAD results --------------------------------
+
+def _fields(m):
+    c = m.cell_centers() if hasattr(m, "cell_centers") else m.nodes[m.corner_elements].mean(axis=1)
+    rho = (c[:, 0] < 0.6 * c[:, 0].max()).astype(float) * 0.9 + 0.05
+    u = np.zeros((len(m.nodes), m.dim))
+    u[:, -1] = -0.01 * m.nodes[:, 0]
+    return {"density": rho, "von_mises_solid": rho * (1 + c[:, 0])}, {"displacement": u}
+
+
+@pytest.mark.parametrize("make", [
+    lambda: M.structured_tri(6, 3, 2.0, 1.0), lambda: M.structured_quad(6, 3, 2.0, 1.0),
+    lambda: M.quadratic(M.structured_quad(4, 2, 2.0, 1.0)), lambda: M.structured_hex(4, 2, 2, 2.0, 1.0, 1.0),
+    lambda: M.quadratic(M.structured_hex(3, 2, 2, 2.0, 1.0, 1.0))])
+def test_results_page_for_element_types(make, tmp_path):
+    import base64
+    import json
+
+    from adaptosop.report_html import write_results_html
+    m = make()
+    cd, pd = _fields(m)
+    path = write_results_html(str(tmp_path / "r.html"), m, cd, pd, {"compliance": 1.0}, "test")
+    text = open(path, encoding="utf-8").read()
+    data = json.loads(text.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0])
+    assert data["mode"] == "full" and data["n_nodes"] == len(m.nodes) and data["n_cells"] == m.n_elements
+    cells = np.frombuffer(base64.b64decode(data["cells"]), np.int32)
+    assert cells.size == m.n_elements * data["nen"] and cells.max() < len(m.nodes)
+    assert data["nen"] == m.corner_elements.shape[1]        # quadratic elements drawn by their corners
+    assert {f["name"] for f in data["fields"]} >= {"von_mises_solid", "displacement"}
+
+
+def test_results_page_keeps_only_the_design_surface_for_large_3d_models(tmp_path):
+    from adaptosop.report_html import results_payload
+    m = M.structured_hex(6, 3, 3, 2.0, 1.0, 1.0)
+    cd, pd = _fields(m)
+    full = results_payload(m, cd, pd)
+    small = results_payload(m, cd, pd, max_bytes=1)
+    assert full["mode"] == "full" and small["mode"] == "surface" and small["kind"] == "tri"
+    assert 0 < small["n_nodes"] < full["n_nodes"]
+    # only the material with density >= 0.5 (x < 0.6 L) is drawn
+    X = np.frombuffer(__import__("base64").b64decode(small["nodes"]), np.float32).reshape(-1, 3)
+    assert X[:, 0].max() <= 1.2 + 1e-6
+
+
+def _small_project(**extra):
+    return {"name": "cant", "geometry": {"type": "rectangle", "L": 2.0, "H": 1.0}, "mesh": {"h": 0.1},
+            "material": {"E": 1.0, "nu": 0.3}, "boundary_conditions": [{"set": "left"}],
+            "loads": [{"type": "traction", "set": "right", "vector": [0.0, -1.0]}],
+            "optimization": {"type": "topology", "volfrac": 0.4, "rmin": 0.15, "max_iter": 10, "adaptive": False},
+            **extra}
+
+
+def test_run_writes_results_page_and_viewer_inputs(tmp_path):
+    from adaptosop.cli import main
+    from adaptosop.io import read_vtu
+    from adaptosop.workflow import run_project
+    run_project(_small_project(), str(tmp_path / "a"), verbose=False)
+    assert (tmp_path / "a" / "results.html").stat().st_size > 1000
+    _, pdata, _ = read_vtu(str(tmp_path / "a" / "results.vtu"))
+    assert "density_nodal" in pdata and pdata["density_nodal"].max() <= 1.0 + 1e-9
+    import json
+    r = json.loads((tmp_path / "a" / "results.json").read_text())["results"]
+    assert r["max_displacement"] > 0
+    run_project(_small_project(report_html=False), str(tmp_path / "b"), verbose=False)
+    assert not (tmp_path / "b" / "results.html").exists()
+    main(["view", str(tmp_path / "b"), "--html"])               # written on request
+    assert (tmp_path / "b" / "results.html").exists()
+
+
+def test_viewer_builds_the_shown_model(tmp_path):
+    pytest.importorskip("pyvista")
+    from adaptosop import io, viewer
+    m = M.structured_hex(6, 3, 3, 2.0, 1.0, 1.0)
+    cd, pd = _fields(m)
+    io.write_vtu(str(tmp_path / "results.vtu"), m, point_data=pd, cell_data=cd)
+    grid, fields = viewer.load(str(tmp_path))
+    assert fields[0] == "von_mises_solid"
+    design = viewer.build_mesh(grid, threshold=0.5)
+    assert design.n_cells == int((cd["density"] >= 0.5).sum())
+    cut = viewer.build_mesh(grid, threshold=None, section="x", section_pos=0.25)
+    assert cut.bounds[1] <= 0.5 + 1e-9 or cut.bounds[0] >= 0.5 - 1e-9
+    assert viewer.auto_scale(grid) == pytest.approx(0.1 * grid.length / 0.02)
+    lo, hi = viewer.field_range(grid, "von_mises_solid")
+    assert lo < hi <= cd["von_mises_solid"].max() * (1 + 1e-6)
+    with pytest.raises(FileNotFoundError):
+        viewer.load(str(tmp_path / "nothing"))
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("DISPLAY"), reason="needs a display (or xvfb-run)")
+def test_viewer_screenshot(tmp_path):
+    pytest.importorskip("pyvista")
+    from adaptosop import io, viewer
+    m = M.structured_hex(4, 2, 2, 2.0, 1.0, 1.0)
+    cd, pd = _fields(m)
+    io.write_vtu(str(tmp_path / "results.vtu"), m, point_data=pd, cell_data=cd)
+    out = viewer.screenshot(str(tmp_path), str(tmp_path / "v.png"), size=(400, 300), section="y")
+    assert __import__("os").path.getsize(out) > 1000
+
+
+def test_results_page_renders_in_a_browser(tmp_path):
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None or subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode:
+        pytest.skip("needs node and playwright")
+    from adaptosop.report_html import write_results_html
+    m = M.structured_hex(4, 2, 2, 2.0, 1.0, 1.0)
+    cd, pd = _fields(m)
+    page = write_results_html(str(tmp_path / "r.html"), m, cd, pd, {}, "test")
+    script = tmp_path / "shot.js"
+    script.write_text("""
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
+  const p = await b.newPage({viewport: {width: 900, height: 600}});
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('file://' + process.argv[2]); await p.waitForTimeout(1000);
+  const all = await p.evaluate(() => window.adaptosopViewer.triangles());
+  await p.selectOption('#sec_axis', '1'); await p.waitForTimeout(300);
+  const cut = await p.evaluate(() => window.adaptosopViewer.triangles());
+  console.log(JSON.stringify({all, cut, errs})); await b.close();
+})();
+""")
+    import json
+    r = subprocess.run([node, str(script), page], capture_output=True, text=True, timeout=120,
+                       cwd=str(tmp_path))
+    if r.returncode:
+        pytest.skip(f"browser not available: {r.stderr[-300:]}")
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["errs"] == [] and out["all"] > 0 and 0 < out["cut"] != out["all"]

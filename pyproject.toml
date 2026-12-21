@@ -31,7 +31,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Mathematics",
   "Topic :: Scientific/Engineering :: Physics",
 ]
-dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7", "gmsh>=4.11"]
+dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7", "gmsh>=4.11", "pyvista>=0.43", "imageio>=2.30"]
 
 [project.urls]
 Homepage = "https://github.com/D-NguyenKien/AdaptOSOP"

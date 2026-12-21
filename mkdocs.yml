@@ -76,6 +76,7 @@ nav:
       - MFEM as the FEM core: user-guide/mfem-backend.md
       - Reliability (checks and retries): user-guide/reliability.md
       - Exporting designs (STEP, STL): user-guide/export.md
+      - Viewing results: user-guide/viewing-results.md
       - FreeCAD workbench: user-guide/freecad.md
       - Command-line interface: user-guide/cli.md
       - Python API: user-guide/python-api.md

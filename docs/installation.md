@@ -12,7 +12,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install adaptosop
 ```
 
-On Linux, install Gmsh's system libraries first (step 3 below). This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib and Gmsh. The example projects come with the package; copy them into a folder of your own to run and edit them:
+On Linux, install Gmsh's system libraries first (step 3 below). This installs AdaptOSOP with its required dependencies: NumPy, SciPy, Matplotlib, Gmsh, and PyVista with ImageIO for [viewing results](user-guide/viewing-results.md) (PyVista brings VTK, about 100 MB). The example projects come with the package; copy them into a folder of your own to run and edit them:
 
 ```bash
 adaptosop examples my_examples

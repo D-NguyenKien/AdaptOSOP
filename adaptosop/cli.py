@@ -238,6 +238,27 @@ def _run_distributed(argv) -> int:
     return 0
 
 
+def cmd_view(a):
+    from . import viewer
+    sec = a.section
+    if a.html:
+        from .report_html import write_report
+        src = a.source if os.path.isdir(a.source) else os.path.dirname(os.path.abspath(a.source))
+        print(f"written: {write_report(src)}")
+        return
+    if a.screenshot:
+        out = viewer.screenshot(a.source, a.screenshot, field=a.field, threshold=a.threshold,
+                                scale=None if a.scale == "auto" else float(a.scale), section=sec,
+                                section_pos=a.section_pos, size=tuple(a.size), transparent=a.transparent,
+                                view=a.view)
+        print(f"picture written: {out}")
+        return
+    if a.gif:
+        print(f"animation written: {viewer.animate(a.source, a.gif, field=a.field, threshold=a.threshold)}")
+        return
+    viewer.show(a.source, field=a.field, threshold=a.threshold)
+
+
 def cmd_examples(a):
     from .examples import copy_examples, examples_dir
     if not a.dest:
@@ -314,6 +335,20 @@ def main(argv=None):
     mc.set_defaults(fn=cmd_mcp)
     ab = sub.add_parser("about", help="author and copyright notice")
     ab.set_defaults(fn=lambda _a: about())
+    vw = sub.add_parser("view", help="interactive 3D view of the results (PyVista), or a picture / animation")
+    vw.add_argument("source", help="result folder of 'adaptosop run' or a .vtu file")
+    vw.add_argument("--field", help="field to colour by (default: von Mises stress of the design, if present)")
+    vw.add_argument("--threshold", type=float, default=0.5, help="density threshold (default 0.5)")
+    vw.add_argument("--scale", default="0", help="deformation scale factor, or 'auto' (pictures only)")
+    vw.add_argument("--section", choices=["x", "y", "z"], help="cut the model with a plane normal to this axis")
+    vw.add_argument("--section-pos", type=float, default=0.5, help="plane position, fraction of the model size")
+    vw.add_argument("--view", default="iso", choices=["iso", "x", "y", "z"])
+    vw.add_argument("--screenshot", metavar="PNG", help="write a picture without opening a window")
+    vw.add_argument("--size", type=int, nargs=2, default=[1600, 1000], metavar=("W", "H"))
+    vw.add_argument("--transparent", action="store_true", help="transparent background (pictures)")
+    vw.add_argument("--gif", metavar="GIF", help="write an animation of the deformation")
+    vw.add_argument("--html", action="store_true", help="(re)write results.html in the result folder")
+    vw.set_defaults(fn=cmd_view)
     ex = sub.add_parser("examples", help="copy the example projects into a folder (or show where they are)")
     ex.add_argument("dest", nargs="?", help="target folder; without it, print the folder of the examples")
     ex.set_defaults(fn=cmd_examples)

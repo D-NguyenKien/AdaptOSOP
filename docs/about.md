@@ -43,7 +43,7 @@ The [technical report](TECHNICAL_REPORT.md) names the source of every method it 
 
 ## Third-party software
 
-AdaptOSOP needs NumPy, SciPy and Matplotlib (BSD-style licenses) and Gmsh. The AdaptOSOP package contains none of their code: pip installs each of them as a separate package from its own project. Gmsh is free software under the GNU General Public License: its LICENSE file states GPL version 2 or later, with exceptions, while the metadata of the gmsh 5 package on PyPI declares the GNU Affero GPL version 3 or later; see [gmsh.info](https://gmsh.info) for the current terms. Gmsh includes OpenCASCADE (LGPL). Optional components, each under its own license, are CalculiX (GPL, run as a separate program), NLopt, IPOPT, pyamg, PETSc, PyMFEM, pypardiso, FreeCAD and the MCP Python SDK.
+AdaptOSOP needs NumPy, SciPy, Matplotlib, PyVista, VTK and ImageIO (BSD-style or MIT licenses) and Gmsh. The AdaptOSOP package contains none of their code: pip installs each of them as a separate package from its own project. Gmsh is free software under the GNU General Public License: its LICENSE file states GPL version 2 or later, with exceptions, while the metadata of the gmsh 5 package on PyPI declares the GNU Affero GPL version 3 or later; see [gmsh.info](https://gmsh.info) for the current terms. Gmsh includes OpenCASCADE (LGPL). Optional components, each under its own license, are CalculiX (GPL, run as a separate program), NLopt, IPOPT, pyamg, PETSc, PyMFEM, pypardiso, FreeCAD and the MCP Python SDK.
 
 What this means in practice:
 

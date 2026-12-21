@@ -118,6 +118,7 @@ mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json   # fully dist
 mpiexec -n 4 adaptosop run examples/lbracket3d_mfem.json            # MFEM as FEM core, unstructured 3D mesh (needs PyMFEM)
 adaptosop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
 adaptosop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
+adaptosop view results/bracket_topology_heaviside       # look at it: sections, thresholds, pictures
 adaptosop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
 adaptosop bench list                                    # list the Benchmark Hub
 adaptosop bench run -o benchmark_results                # run all benchmarks (~40 min)
@@ -129,7 +130,8 @@ Every `adaptosop run` writes a self-contained result folder:
 |---|---|
 | `project.json` | the exact input of the run |
 | `results.json` | results, convergence history, log and provenance (AdaptOSOP and library versions, parameters, timings, author) |
-| `results.vtu` | fields for visualisation in ParaView |
+| `results.vtu` | fields for `adaptosop view` and ParaView |
+| `results.html` | interactive 3D view of the results in any browser (one file, nothing to install) |
 | `*.png` | stress field, optimized design, final mesh |
 | `design.step`, `design.stl` | exported design (with `"export"` in the optimization) |
 
@@ -295,7 +297,7 @@ The copyright belongs to the author, who is currently working at Hanoi Universit
 
 AdaptOSOP is released under the **MIT License**; see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE).
 
-**Third-party software.** AdaptOSOP needs NumPy, SciPy and Matplotlib (BSD-style licenses) and Gmsh. The AdaptOSOP package contains none of their code: pip installs each of them as a separate package from its own project. Gmsh is free software under the GNU General Public License: its LICENSE file states GPL version 2 or later, with exceptions, while the metadata of the gmsh 5 package on PyPI declares the GNU Affero GPL version 3 or later; see [gmsh.info](https://gmsh.info) for the current terms. Gmsh includes OpenCASCADE (LGPL). Optional components, each under its own license, are CalculiX (GPL, run as a separate program), NLopt, IPOPT, pyamg, PETSc, PyMFEM, pypardiso, FreeCAD and the MCP Python SDK.
+**Third-party software.** AdaptOSOP needs NumPy, SciPy, Matplotlib, PyVista, VTK and ImageIO (BSD-style or MIT licenses) and Gmsh. The AdaptOSOP package contains none of their code: pip installs each of them as a separate package from its own project. Gmsh is free software under the GNU General Public License: its LICENSE file states GPL version 2 or later, with exceptions, while the metadata of the gmsh 5 package on PyPI declares the GNU Affero GPL version 3 or later; see [gmsh.info](https://gmsh.info) for the current terms. Gmsh includes OpenCASCADE (LGPL). Optional components, each under its own license, are CalculiX (GPL, run as a separate program), NLopt, IPOPT, pyamg, PETSc, PyMFEM, pypardiso, FreeCAD and the MCP Python SDK.
 
 What this means in practice:
 
