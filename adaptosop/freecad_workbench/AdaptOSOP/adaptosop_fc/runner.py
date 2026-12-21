@@ -13,7 +13,7 @@ import tempfile
 
 import FreeCAD as App
 
-from . import objects
+from . import objects, results
 from .command import split_command
 from .project import build_project, check_study, summary
 
@@ -160,7 +160,27 @@ def finish(study, result_dir) -> list:
     step = os.path.join(result_dir, "design.step")
     if study.ImportDesign and os.path.exists(step):
         import_design(study, step)
+    lines += results.summary_lines(result_dir)
+    if getattr(study, "ImportResults", False):
+        try:
+            if results.load(study, result_dir) is not None:
+                lines.append("results: open the study's results pipeline, or use the AdaptOSOP result views")
+        except Exception as e:                    # noqa: BLE001 - the design is there; say why there are no views
+            lines.append(str(e))
+    html = os.path.join(result_dir, "results.html")
+    if os.path.exists(html):
+        lines.append(f"interactive results in a browser: {html}")
+    study.Summary = lines
     return lines
+
+
+def advanced_view(result_dir):
+    """Start 'adaptosop view <result_dir>' (the PyVista viewer) as a separate process."""
+    import subprocess
+    cmd = adaptosop_command()
+    if not cmd:
+        raise RuntimeError("AdaptOSOP was not found: set its command in AdaptOSOP > Settings.")
+    return subprocess.Popen(cmd + ["view", result_dir], env=clean_env(), cwd=result_dir)
 
 
 def import_design(study, step):

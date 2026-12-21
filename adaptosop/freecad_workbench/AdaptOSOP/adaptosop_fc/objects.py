@@ -63,13 +63,25 @@ class Study(_Proxy):
         obj.AdaptiveMesh = True
         add("App::PropertyBool", "ImportDesign", "Result", "Import the optimized design (STEP) after the run")
         obj.ImportDesign = True
+        self.add_result_properties(obj)
         add("App::PropertyPath", "WorkingDirectory", "Result", "Folder for the run (empty: next to the document)")
         add("App::PropertyString", "Status", "Result", "State of the last run", 1)
         add("App::PropertyStringList", "Summary", "Result", "Results of the last run", 1)
         add("App::PropertyLink", "Design", "Result", "The imported design", 1)
 
+    @staticmethod
+    def add_result_properties(obj):
+        """Properties added in 0.23 (also added to studies of older documents when they are opened)."""
+        if "ImportResults" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyBool", "ImportResults", "Result",
+                            "Show the stress and displacement of the design (FEM results pipeline) after the run")
+            obj.ImportResults = True
+        if "Results" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyLink", "Results", "Result", "The results pipeline of the last run", 1)
+
     def onDocumentRestored(self, obj):
         obj.Proxy = self
+        self.add_result_properties(obj)
 
 
 class _FacesProxy(_Proxy):

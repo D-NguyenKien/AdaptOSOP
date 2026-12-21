@@ -89,7 +89,7 @@ def test_install_links_workbench(tmp_path):
     assert os.path.isfile(os.path.join(done[0], "Resources", "icons", "adaptosop.svg"))
 
 
-FREECADCMD = shutil.which("freecadcmd") or shutil.which("FreeCADCmd")
+FREECADCMD = os.environ.get("ADAPTOSOP_FREECADCMD") or shutil.which("freecadcmd") or shutil.which("FreeCADCmd")
 
 
 @pytest.mark.slow
@@ -110,11 +110,24 @@ st.WorkingDirectory = {str(tmp_path / "run")!r}
 objects.make_support(st, [(part, (f0,))]); objects.make_load(st, [(part, (f1,))]); doc.recompute()
 os.environ["ADAPTOSOP_COMMAND"] = {sys.executable + " -m adaptosop"!r}
 lines = runner.run_blocking(st, timeout=600)
-json.dump({{"lines": lines, "status": st.Status, "design": st.Design.Shape.Volume}}, open({str(tmp_path / "out.json")!r}, "w"))
+from adaptosop_fc import results
+v = results.views(st.Results)
+out = {{"lines": lines, "status": st.Status, "design": st.Design.Shape.Volume,
+        "views": sorted(v), "threshold": [v["Design"].Scalars, v["Design"].Value],
+        "warp": [v["Deformed"].Vector, v["Deformed"].Factor], "plane_x": doc.getObject("SectionPlane").PlaneOrigin.x}}
+results.load(st, {str(tmp_path / "run" / "result")!r})          # a second load replaces the pipeline
+out["pipelines"] = len([o for o in doc.Objects if o.TypeId == "Fem::FemPostPipeline"])
+json.dump(out, open({str(tmp_path / "out.json")!r}, "w"))
 """)
     subprocess.run([FREECADCMD, str(script)], capture_output=True, text=True, timeout=900)
     out = json.loads((tmp_path / "out.json").read_text())
     assert out["status"] == "finished" and out["design"] > 0
+    # issue #12: the results pipeline with the design, deformed shape, section and line views
+    assert {"Design", "Deformed", "Section", "Line"} <= set(out["views"])
+    assert out["threshold"] == ["density_nodal", 0.5] and out["warp"][0] == "displacement"
+    assert 0 < out["warp"][1] and out["plane_x"] == 60.0 and out["pipelines"] == 1
+    assert any(s.startswith("max. von Mises stress of the design") for s in out["lines"])
+    assert any(s.startswith("largest displacement") for s in out["lines"])
 
 
 def test_command_setting_with_windows_paths(tmp_path):

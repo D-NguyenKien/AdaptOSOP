@@ -31,6 +31,7 @@ FreeCAD 1.0 or later is needed. AdaptOSOP runs as a separate program with its ow
 | 5 | ![](../figures/freecad_icons/check.svg){ width=20 } **Check study** | Lists what is missing, or writes the AdaptOSOP project file. |
 | 6 | ![](../figures/freecad_icons/run.svg){ width=20 } **Run** | Runs AdaptOSOP in the background. Its output appears in the report view (View → Panels → Report view); FreeCAD stays usable. At the end a summary is shown and the design is imported. |
 | 7 | ![](../figures/freecad_icons/design.svg){ width=20 } **Import design** | Imports the design of the last run again (e.g. after `ImportDesign` was switched off). |
+| 8 | ![](../figures/freecad_icons/stress.svg){ width=20 } **Stress**, **Deformed shape**, **Section**, **Density threshold**, **Plot along line**, ![](../figures/freecad_icons/view.svg){ width=20 } **Advanced view** | Look at the stress and displacement of the design (toolbar *AdaptOSOP results*, see [Results in FreeCAD](#results-in-freecad)). |
 
 Supports are drawn as green outlines of their faces, loads as red outlines. Units are FreeCAD's: mm, N and MPa.
 
@@ -48,8 +49,9 @@ Supports are drawn as green outlines of their faces, loads as red outlines. Unit
 | `MaxIterations` | 100 | iterations of SIMP |
 | `AdaptiveMesh` | true | adaptive mesh (see [Adaptive mesh refinement](adaptive.md)) |
 | `ImportDesign` | true | import `design.step` after the run |
+| `ImportResults` | true | load `results.vtu` into a FEM results pipeline after the run |
 | `WorkingDirectory` | next to the document | folder of the run |
-| `Status`, `Summary`, `Design` | – | results of the last run (read-only) |
+| `Status`, `Summary`, `Design`, `Results` | – | results of the last run (read-only) |
 
 ## What is written
 
@@ -60,11 +62,28 @@ The study folder (`WorkingDirectory`, by default `adaptosop_<document>_<study>` 
 | `part.step` | the solid, exported from FreeCAD |
 | `project.json` | the AdaptOSOP project; it can also be run without FreeCAD: `adaptosop run project.json -o result` |
 | `adaptosop.log` | the output of AdaptOSOP |
-| `result/` | `results.json`, `results.vtu` (densities, stresses, for ParaView), `design.step` (smooth solid), `design.stl` |
+| `result/` | `results.json`, `results.vtu` (densities, stresses, for ParaView), `results.html` (open in a browser), `design.step` (smooth solid), `design.stl` |
 
 Faces are passed to AdaptOSOP as **one point on each face** (the `points` group selector, see [Geometry and meshing](geometry-and-meshing.md#named-groups-bounding-boxes-and-points)): AdaptOSOP picks the face of the STEP file that contains the point. This does not depend on how FreeCAD and OpenCASCADE number the faces, and it survives editing the part as long as the selected faces stay where they are. If a face moved, the run stops with *no boundary entity within … of the point*: select the faces again.
 
 A total force is converted to a traction (force / area of the selected faces), so it is spread over the faces in proportion to their area.
+
+## Results in FreeCAD
+
+![Results in FreeCAD](../figures/freecad_results.png)
+
+After the run, the study's summary lists the compliance, the volume fraction, the maximum and 99th percentile von Mises stress of the design and the largest displacement, and `results.vtu` is loaded into a FEM results pipeline (`<study> results`) with four filters: *Design* (nodal density > 0.5), and, in the branch *Views of the design*, *Deformed*, *Section* and *Line*. The *AdaptOSOP results* toolbar switches between them:
+
+| Button | View |
+|---|---|
+| ![](../figures/freecad_icons/stress.svg){ width=20 } **Stress** | the design coloured by the von Mises stress of the solid material (above) |
+| ![](../figures/freecad_icons/deformed.svg){ width=20 } **Deformed shape** | the design on its displaced nodes, the largest displacement magnified to 10 % of the part size (`Factor` of *Deformed*) |
+| ![](../figures/freecad_icons/section.svg){ width=20 } **Section** | the design cut by a plane through the middle of the part; move or turn it in the task panel |
+| ![](../figures/freecad_icons/threshold.svg){ width=20 } **Density threshold** | the task panel of the threshold (0.5) |
+| ![](../figures/freecad_icons/line.svg){ width=20 } **Plot along line** | the task panel of a line through the part: set its points, then *Show plot* |
+| ![](../figures/freecad_icons/view.svg){ width=20 } **Advanced view** | opens `adaptosop view` on the result folder in its own window (see [Viewing results](viewing-results.md#adaptosop-view)) |
+
+The figure: the bracket of the example below with mesh size 5 mm and 40 iterations on the final mesh. The views need FreeCAD's FEM workbench with VTK, which the usual FreeCAD builds include; without it, the summary says so, and `results.vtu` (ParaView) and `results.html` (any browser) are still there.
 
 ## Example
 

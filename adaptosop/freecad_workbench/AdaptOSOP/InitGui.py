@@ -16,6 +16,7 @@ class AdaptOSOPWorkbench(Gui.Workbench):
     def Initialize(self):
         from adaptosop_fc import commands
         self.appendToolbar("AdaptOSOP", commands.TOOLBAR)
+        self.appendToolbar("AdaptOSOP results", commands.RESULTS)
         self.appendMenu("AdaptOSOP", commands.MENU)
 
     def Activated(self):

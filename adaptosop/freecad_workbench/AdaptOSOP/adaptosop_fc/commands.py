@@ -5,10 +5,12 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import objects, runner
+from . import objects, results, runner
 
 TOOLBAR = ["AdaptOSOP_NewStudy", "AdaptOSOP_AddSupport", "AdaptOSOP_AddLoad", "AdaptOSOP_Check", "AdaptOSOP_Run", "AdaptOSOP_ImportDesign"]
-MENU = TOOLBAR + ["Separator", "AdaptOSOP_Settings"]
+RESULTS = ["AdaptOSOP_ShowStress", "AdaptOSOP_ShowDeformed", "AdaptOSOP_ShowSection", "AdaptOSOP_ShowThreshold",
+           "AdaptOSOP_PlotLine", "AdaptOSOP_AdvancedView"]
+MENU = TOOLBAR + ["Separator"] + RESULTS + ["Separator", "AdaptOSOP_Settings"]
 _running = {}           # study name -> QProcess (kept alive while it runs)
 
 
@@ -235,6 +237,66 @@ class ImportDesign(_Command):
         runner.import_design(st, step)
 
 
+class _ResultView(_Command):
+    """Show one ready-made view of the results pipeline of the study."""
+    view = "stress"
+
+    def IsActive(self):
+        st = _active_study()
+        return st is not None and getattr(st, "Results", None) is not None
+
+    def Activated(self):
+        st = _active_study()
+        try:
+            results.show(st, self.view)
+        except RuntimeError as e:
+            _message("AdaptOSOP", str(e), True)
+
+
+class ShowStress(_ResultView):
+    icon, menu, view = "stress", "Stress", "stress"
+    tip = "Show the optimized design coloured by von Mises stress"
+
+
+class ShowDeformed(_ResultView):
+    icon, menu, view = "deformed", "Deformed shape", "deformed"
+    tip = "Show the design on its displaced nodes (magnified; set the factor in the filter)"
+
+
+class ShowSection(_ResultView):
+    icon, menu, view = "section", "Section", "section"
+    tip = "Cut the design with a plane (move the plane in the task panel)"
+
+
+class ShowThreshold(_ResultView):
+    icon, menu, view = "threshold", "Density threshold", "threshold"
+    tip = "Change the density threshold of the shown design (0.5 by default)"
+
+
+class PlotLine(_ResultView):
+    icon, menu, view = "line", "Plot along line", "line"
+    tip = "Plot the stress along a line through the part (set the points, then Plot, in the task panel)"
+
+
+class AdvancedView(_Command):
+    icon, menu = "view", "Advanced view"
+    tip = "Open the results in the AdaptOSOP viewer (PyVista: sections, thresholds, screenshots, animation)"
+
+    def Activated(self):
+        st = _active_study()
+        if st is None:
+            _message("AdaptOSOP", "Select a study.", True)
+            return
+        result = os.path.join(runner.run_directory(st), "result")
+        if not os.path.exists(os.path.join(result, "results.vtu")):
+            _message("AdaptOSOP", f"No results yet ({result}): run the study first.", True)
+            return
+        try:
+            runner.advanced_view(result)
+        except (OSError, RuntimeError) as e:
+            _message("AdaptOSOP: cannot open the viewer", str(e), True)
+
+
 class Settings(_Command):
     icon, menu = "settings", "Settings"
     tip = "Set the command that starts AdaptOSOP"
@@ -257,5 +319,8 @@ class Settings(_Command):
 
 for _name, _cls in (("AdaptOSOP_NewStudy", NewStudy), ("AdaptOSOP_AddSupport", AddSupport), ("AdaptOSOP_AddLoad", AddLoad),
                     ("AdaptOSOP_Check", Check), ("AdaptOSOP_Run", Run), ("AdaptOSOP_ImportDesign", ImportDesign),
-                    ("AdaptOSOP_Settings", Settings)):
+                    ("AdaptOSOP_Settings", Settings), ("AdaptOSOP_ShowStress", ShowStress),
+                    ("AdaptOSOP_ShowDeformed", ShowDeformed), ("AdaptOSOP_ShowSection", ShowSection),
+                    ("AdaptOSOP_ShowThreshold", ShowThreshold), ("AdaptOSOP_PlotLine", PlotLine),
+                    ("AdaptOSOP_AdvancedView", AdvancedView)):
     Gui.addCommand(_name, _cls())
