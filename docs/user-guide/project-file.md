@@ -29,6 +29,7 @@ A project file is a JSON document that fully describes one run. You can run it w
 | `solver` | no | `{"method": "direct" \| "amg" \| "petsc" \| "cg" \| "auto"}` for static analyses |
 | `optimization` | no | without it, AdaptOSOP runs the analysis only |
 | `report_html` | no | `true` (default): also write `results.html`, an interactive view of the results for a web browser; see [Viewing results](viewing-results.md) |
+| `units` | no | unit system used to label results (AdaptOSOP itself has no units): `"N-mm-MPa"` (default), `"N-m-Pa"`, `"none"` or a dict such as `{"length": "mm", "stress": "MPa", "temperature": "°C"}`; see [Viewing results](viewing-results.md#the-fields) |
 
 ## `mesh`
 

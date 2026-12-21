@@ -14,13 +14,17 @@ Every run writes its fields to `results.vtu`. There are four ways to look at the
 | Field | Where | Meaning |
 |---|---|---|
 | `density` | cells | physical (filtered) density of each element, 0 = void, 1 = solid |
-| `density_nodal` | points | density averaged at the nodes (used for smooth thresholds in FreeCAD and ParaView) |
+| `density_nodal` | points | density averaged at the nodes (the smooth design surface in all the views below) |
 | `design_variable` | cells | the optimizer's variable before filtering and projection |
 | `displacement` | points | displacement vector of the final analysis |
 | `von_mises_solid` | cells | von Mises stress of the **solid material** in the elements with density > 0.5, zero elsewhere |
 | `von_mises_solid_nodal` | points | the same, averaged at the nodes over the solid elements (smooth colours) |
 | `von_mises`, `von_mises_nodal` | cells, points | stress of the analysed (penalized) model: analysis runs, stress-constrained designs |
 | `mode_1`, `temperature`, … | points | mode shapes, temperatures of the other analysis types |
+
+All views show the same thing in the same way: the region where the nodal density is at least the threshold (0.5), cut smoothly through the elements, coloured by the nodal values with FreeCAD's blue–cyan–green–yellow–red colour map, from the smallest to the largest value of the shown design. A stress of 1.97–52.0 MPa in FreeCAD is 1.97–52.0 MPa in `results.html` and in `adaptosop view`.
+
+**Units.** AdaptOSOP itself has no units; the views label the results in the unit system of the project, `"units"` in the [project file](project-file.md): `"N-mm-MPa"` (the default, as in FreeCAD and the STEP export: lengths and displacements in mm, stresses in MPa, compliance in N·mm), `"N-m-Pa"`, `"none"` or your own, e.g. `{"length": "in", "stress": "psi", "temperature": "°F"}`.
 
 The von Mises stress of the solid material is the stress the manufactured part will see: in a SIMP model, the stress of an element with density 0.5 is meaningless, so it is left out. The maximum is often a singular peak at a corner of a support or load (see [Corners at supports and loads](export.md#corners-at-supports-and-loads)); `results.json` also gives the 99th percentile (`von_mises_solid_p99`) and up to five `stress_hot_spots`, each with the nearest support or load.
 
@@ -32,16 +36,18 @@ The von Mises stress of the solid material is the stress the manufactured part w
 
 | Control | What it does |
 |---|---|
-| Field, min / max | colour by a field; *up to 99th percentile* hides a singular peak |
-| Density threshold | shows the elements with density at least the threshold (0.5 by default) |
-| Section | cuts with a plane normal to x, y or z; the slider moves it, *keep the other side* flips it |
+| Field, min / max | colour by a field (with its unit); *full range* is the range of the shown design, *up to 99th percentile* hides a singular peak |
+| Density threshold | shows the material with nodal density at least the threshold (0.5 by default): a smooth surface through the elements, as in FreeCAD |
+| Section | cuts with a plane normal to x, y or z, with a flat, coloured cut face; the slider moves it, *keep the other side* flips it |
 | Deformed shape | moves the nodes by the displacement, times the scale factor (*auto*: the largest displacement becomes 10 % of the model size) |
-| View | iso, x, y, z; element edges; *save picture* writes a PNG |
+| View | iso, x, y, z; triangle edges; *save picture* writes a PNG |
 | Mouse | drag: rotate · right-drag or shift-drag: pan · wheel: zoom · hover: the value under the cursor |
 
-The summary table lists the project, the AdaptOSOP version, compliance, volume fraction, the stress maximum and 99th percentile and the largest displacement.
+The summary table lists the project, the AdaptOSOP version, compliance, volume fraction, the stress maximum and 99th percentile and the largest displacement, with units.
 
-Large 3D models: the page holds the whole mesh up to about 40 MB of data. Above that it keeps only the outer surface of the design (density ≥ 0.5), and a note in the page says that the threshold and section controls are off; use `adaptosop view` for the full model. Switch the page off with `"report_html": false` in the [project file](project-file.md), and write it again later with `adaptosop view RESULT_DIR --html`.
+The page splits quadrilaterals into four triangles and hexahedra into 24 tetrahedra (around face and body centres), draws the surface of the region where the interpolated nodal density is above the threshold (marching tetrahedra, then a light Taubin smoothing of that surface) and clips it, the outer faces of the mesh and the section face against each other, so all values on the surface are interpolated from the nodes.
+
+Large 3D models: the page holds the whole mesh up to about 40 MB of data. Above that it keeps only the smooth surface of the design (density ≥ 0.5, as in `design.stl`) with the values of the nearest node, and a note in the page says that the threshold and section controls are off; use `adaptosop view` for the full model. Switch the page off with `"report_html": false` in the [project file](project-file.md), and write it again later with `adaptosop view RESULT_DIR --html`.
 
 ## adaptosop view
 
@@ -56,7 +62,7 @@ adaptosop view results/bracket --gif deformation.gif   # deformation animation
 adaptosop view results/bracket --html                  # (re)write results.html
 ```
 
-`adaptosop view` opens `results.vtu` (of a result folder, or any `.vtu` file) in a [PyVista](https://pyvista.org) window. It is coloured by the von Mises stress of the design if there is one, from 0 to the 99th percentile, and shows the elements with density ≥ 0.5.
+`adaptosop view` opens `results.vtu` (of a result folder, or any `.vtu` file) in a [PyVista](https://pyvista.org) window. It is coloured by the von Mises stress of the design if there is one, over the range of the shown design, and shows the material with nodal density ≥ 0.5 (a smooth cut through the elements; whole elements for results without `density_nodal`).
 
 | In the window | |
 |---|---|
