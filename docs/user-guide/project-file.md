@@ -28,6 +28,7 @@ A project file is a JSON document that fully describes one run. You can run it w
 | `thermal` | no* | temperatures and heat loads (*required by the heat and thermal-stress analyses) |
 | `solver` | no | `{"method": "direct" \| "amg" \| "petsc" \| "cg" \| "auto"}` for static analyses |
 | `optimization` | no | without it, AdaptOSOP runs the analysis only |
+| `report_html` | no | `true` (default): also write `results.html`, an interactive view of the results for a web browser; see [Viewing results](viewing-results.md) |
 
 ## `mesh`
 

@@ -229,7 +229,7 @@ def _anchor_sets(project: dict, mesh: Mesh) -> list:
 def _nearest_anchor(points, mesh: Mesh, anchor_sets, tol: float) -> list:
     """For each point, "support 'name'" / "load 'name'" of the nearest anchor set within tol, or None."""
     from scipy.spatial import cKDTree
-    if not anchor_sets:
+    if not anchor_sets or len(points) == 0:
         return [None] * len(points)
     X = mesh.nodes
     idx = np.concatenate([a[2] for a in anchor_sets])
@@ -781,7 +781,7 @@ def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dic
     the stress of the solid material (D0 B u) in the elements with density above 0.5, zero in
     the others (where the strain of the soft material is meaningless). Adds ``von_mises_solid``
     to the cell data, its average over the solid elements to the point data, and the maximum
-    and 99th percentile to the results."""
+    and 99th percentile (and the largest displacement component) to the results."""
     vm = von_mises(element_stress(mesh, material, u))
     solid = np.asarray(xphys) > 0.5
     if not solid.any():
@@ -789,6 +789,7 @@ def _design_stress(mesh: Mesh, material, xphys, u, results: dict, cell_data: dic
     cell_data["von_mises_solid"] = np.where(solid, vm, 0.0)
     point_data["von_mises_solid_nodal"] = nodal_average(mesh, cell_data["von_mises_solid"],
                                                         weights=mesh.measures() * solid + 1e-300)
+    results.setdefault("max_displacement", float(np.abs(u).max()))
     results["max_von_mises_solid"] = float(vm[solid].max())
     results["von_mises_solid_p99"] = float(np.percentile(vm[solid], 99))
     spots = results["stress_hot_spots"] = _hot_spots(mesh, vm, solid, anchor_sets or [])
@@ -1015,6 +1016,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                                        _anchor_sets(project, fm), step)
                 except Exception as exc:       # noqa: BLE001 - the design is written anyway
                     step(f"stress of the final design not computed: {exc}")
+            pdata["density_nodal"] = nodal_average(fm, r.xphys, weights=fm.measures())
             io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
@@ -1086,6 +1088,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             cdata["von_mises"] = r.von_mises
         if objective != "frequency":
             _design_stress(fm, mat, r.xphys, r.u, results, cdata, pdata, _anchor_sets(project, fm), step)
+        pdata["density_nodal"] = nodal_average(fm, r.xphys, weights=fm.measures())
         io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
         if fm.dim == 2:
             viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
@@ -1144,11 +1147,25 @@ class RunError(RuntimeError):
 
 
 def run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
-    """Run a project end-to-end and write all outputs to `outdir`."""
+    """Run a project end-to-end and write all outputs to `outdir`, and, unless the project sets
+    ``"report_html": false``, a self-contained ``results.html`` (adaptosop.report_html)."""
     from .dist.project import is_distributed
     if is_distributed(project):                       # every MPI rank runs this (mpiexec -n N adaptosop run)
         from .dist.project import run as drun
         return drun(project, outdir, verbose)
+    out = _run_project(project, outdir, verbose)
+    if project.get("report_html", True) and out is not None:
+        try:
+            from .report_html import write_report
+            if write_report(outdir) and verbose:
+                print(f"interactive results: {os.path.join(outdir, 'results.html')} (open in a web browser)")
+        except Exception as exc:                      # noqa: BLE001 - the run itself succeeded
+            if verbose:
+                print(f"results.html not written: {exc}")
+    return out
+
+
+def _run_project(project: dict, outdir: str, verbose: bool = True) -> dict:
     project = with_coupled_defaults(project)
     opt = project.get("optimization") or {}
     if opt.get("type") != "topology":
