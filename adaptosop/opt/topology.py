@@ -218,6 +218,19 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
     def volume_of(x):
         return float(v @ dmap.physical(x)[0])
 
+    if dmap.beta is None:
+        # without projection the physical volume is affine in x: V(x) = c0 + (W^T v_free) . x, so
+        # the bisection of the OC update needs no filter product per step (issue #10)
+        free = np.ones(ne, bool)
+        free[solid] = free[void] = False
+        wv = dmap.W.T @ (v * free) if opts.filter == "density" else v * free
+        c0 = float(v[np.setdiff1d(solid, void)].sum())
+
+        def volume_for_oc(x):
+            return c0 + float(wv @ x)
+    else:
+        volume_for_oc = volume_of
+
     target = opts.volfrac * Vtot
     if x0 is None:
         x = np.full(ne, opts.volfrac)
@@ -242,7 +255,7 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
         else:  # classic sensitivity filter
             dc = (dmap.W @ (x * dc_p)) / np.maximum(1e-3, x)
             dv = v.copy()
-        xn = oc_update(x, dc, np.maximum(dv, 1e-30), volume_of, target, move, fixed_mask)
+        xn = oc_update(x, dc, np.maximum(dv, 1e-30), volume_for_oc, target, move, fixed_mask)
         if dmap.beta is None:
             change = float(np.abs(xn - x).max())
         else:  # with projection, variables in solid/void regions (H' ~ 0) may drift without
