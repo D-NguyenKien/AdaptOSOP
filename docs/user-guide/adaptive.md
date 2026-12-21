@@ -31,6 +31,8 @@ Each cycle:
 
 With `AMROptions(order=2)` (in a project: `"mesh": {"order": 2, "adaptive": {...}}`) the loop remeshes with tri6 or tet10 elements.
 
+For adaptive topology runs, `adaptosop run` prints one line per mesh cycle (since 0.22.3), for example `cycle 2/4: 18342 elements, 25 iterations, compliance 3.412, volume 0.300, est. error 4.1%, q_min 0.21`, so a long 3D run shows its progress.
+
 In a project file, add `adaptive` to the `mesh` section of an analysis (no `optimization`):
 
 ```json

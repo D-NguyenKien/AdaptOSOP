@@ -863,7 +863,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                 step(f"adaptive remeshing ({a.get('cycles', 3)} cycles)")
                 ao = AdaptiveTopologyOptions(method="nlp", nlp=no, **{**{"iters_per_cycle": 3}, **_adaptive_kw(a)})
                 out = adaptive_topology(project["geometry"], _h0(opt), mat, lcf, pf,
-                                        ao, verbose=verbose, weights=weights,
+                                        ao, verbose=verbose, weights=weights, log=step,
                                         point_masses_fn=lambda m: _point_masses(opt.get("point_masses"), m),
                                         physics_fn=lambda m: build_physics(project, m))
                 r = out["result"]
@@ -935,7 +935,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
                 step(f"adaptive remeshing ({a.get('cycles', 3)} cycles)")
                 ao = AdaptiveTopologyOptions(method="frequency", frequency=fo, **_adaptive_kw(a))
                 out = adaptive_topology(project["geometry"], _h0(opt), mat, lcf, pf,
-                                        ao, verbose=verbose,
+                                        ao, verbose=verbose, log=step,
                                         point_masses_fn=lambda m: _point_masses(opt.get("point_masses"), m))
                 r = out["result"]
                 results["cycles"] = out["cycles"]
@@ -957,7 +957,7 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             step(f"adaptive topology optimisation ({a.get('cycles', 3)} remeshing cycles)")
             ao = AdaptiveTopologyOptions(simp=so, **_adaptive_kw(a))
             out = adaptive_topology(project["geometry"], _h0(opt), mat, lcf, pf, ao,
-                                    verbose=verbose, weights=weights)
+                                    verbose=verbose, weights=weights, log=step)
             r = out["result"]
             results["cycles"] = out["cycles"]
             all_history = out["history"]

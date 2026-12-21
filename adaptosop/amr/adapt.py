@@ -279,10 +279,24 @@ def _optimise(prob: TopologyProblem, opts: AdaptiveTopologyOptions, x0, last: bo
     return res, res.x, res.xphys, field_, float(energy), rec, vol, no
 
 
+def cycle_line(rec: dict, n_cycles: int) -> str:
+    """One readable log line for a mesh cycle record."""
+    parts = [f"{rec['n_elements']} elements", f"{rec.get('iterations', 0)} iterations"]
+    for key, label in (("compliance", "compliance"), ("frequency", "f1"), ("objective_value", "objective")):
+        if isinstance(rec.get(key), (int, float)):
+            parts.append(f"{label} {rec[key]:.5g}")
+            break
+    parts += [f"volume {rec['volume_fraction']:.3f}", f"est. error {100 * rec['est_rel_error']:.1f}%",
+              f"q_min {rec['q_min']:.2f}"]
+    return f"cycle {rec['cycle']}/{n_cycles}: " + ", ".join(parts)
+
+
 def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, passive_fn,
                       opts: AdaptiveTopologyOptions, verbose: bool = False, weights=None,
-                      point_masses_fn=None, physics_fn=None) -> dict:
+                      point_masses_fn=None, physics_fn=None, log=None) -> dict:
     """Adaptive Structural Optimisation loop.
+
+    ``log(text)`` receives one line per mesh cycle (default: printed when ``verbose``).
 
     loadcase_fn(mesh) -> LoadCase or list of LoadCase (weights: one per load case; the error
     estimator uses the first load case, or the first mode shape for frequency problems);
@@ -314,11 +328,13 @@ def adaptive_topology(spec: dict, h0: float, material: Material, loadcase_fn, pa
         est = float(np.sqrt((eta**2).sum()))
         rec = {"cycle": cyc, "n_elements": int(mesh.n_elements), "n_dofs": int(mesh.n_dofs), **info,
                "volume_fraction": float(mesh.measures() @ xphys / mesh.measures().sum()),
-               "est_rel_error": est / np.sqrt(abs(energy) + est**2),
+               "est_rel_error": float(est / np.sqrt(abs(energy) + est**2)),
                "grayness": float(np.mean(4 * xphys * (1 - xphys))), "time_s": res.runtime_s,
                **M.quality_summary(mesh)}
-        if verbose:
-            print(rec)
+        if log is not None:
+            log(cycle_line(rec, opts.cycles))
+        elif verbose:
+            print(cycle_line(rec, opts.cycles))
         if last:
             cycles.append(rec)
             break
