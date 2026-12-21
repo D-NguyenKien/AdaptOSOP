@@ -34,10 +34,21 @@ def _pv():
     return pv
 
 
-def label(field: str) -> str:
-    """Readable name of a result field."""
-    from .report_html import LABELS
-    return LABELS.get(field, field.replace("_", " "))
+def label(field: str, units: dict | None = None) -> str:
+    """Readable name of a result field, with its unit."""
+    from .report_html import label as _label
+    return _label(field, units)
+
+
+def units(path: str) -> dict:
+    """Units of the results (from the project.json next to results.vtu; default N-mm-MPa)."""
+    from .report_html import result_units
+    return result_units(os.path.dirname(os.path.abspath(find_results(path))))
+
+
+def colour_map():
+    from .report_html import colour_map as _cm
+    return _cm()
 
 
 def find_results(path: str) -> str:
@@ -65,23 +76,30 @@ def load(path: str):
     return grid, fields
 
 
-def field_range(grid, name: str):
-    """Colour range: up to the 99th percentile for stresses (the maximum of a linear-elastic
-    model is often a singular peak), the full range otherwise."""
+def field_range(grid, name: str, p99: bool = False):
+    """Colour range of a field over the shown dataset: the full range (as FreeCAD and
+    results.html show it), or up to the 99th percentile (the maximum of a linear-elastic
+    model is often a singular peak)."""
     a = np.asarray(grid.point_data[name] if name in grid.point_data else grid.cell_data[name])
     if a.ndim == 2:
         a = np.linalg.norm(a, axis=1)
-    hi = float(np.percentile(a, 99)) if "von_mises" in name else float(a.max())
+    if a.size == 0:
+        return 0.0, 1.0
+    hi = float(np.percentile(a, 99)) if p99 else float(a.max())
     return float(a.min()), hi if hi > a.min() else float(a.max())
 
 
 def build_mesh(grid, threshold: float | None = 0.5, scale: float = 0.0, section: str | None = None,
                section_pos: float = 0.5):
-    """The dataset to draw: elements with density >= threshold (if the grid has a density),
-    warped by ``scale`` x displacement, cut by an axis-aligned plane (``section`` 'x', 'y' or
-    'z' at the fraction ``section_pos`` of the bounding box; the part beyond it is removed)."""
+    """The dataset to draw: the region where the nodal density is >= threshold, cut smoothly
+    through the elements (or whole elements with density >= threshold if the grid has only a
+    cell density), warped by ``scale`` x displacement, cut by an axis-aligned plane
+    (``section`` 'x', 'y' or 'z' at the fraction ``section_pos`` of the bounding box; the part
+    beyond it is removed)."""
     m = grid
-    if threshold is not None and "density" in grid.cell_data:
+    if threshold is not None and "density_nodal" in grid.point_data:
+        m = m.clip_scalar(scalars="density_nodal", value=threshold, invert=False)
+    elif threshold is not None and "density" in grid.cell_data:
         m = m.threshold(threshold, scalars="density", preference="cell")
     if scale and "displacement" in m.point_data:
         m = m.warp_by_vector("displacement", factor=scale)
@@ -113,22 +131,30 @@ def screenshot(path: str, out: str, field: str | None = None, threshold: float |
     field = field or (fields[0] if fields else None)
     s = auto_scale(grid) if scale is None else scale
     p = pv.Plotter(off_screen=True, window_size=list(size))
-    _add(p, grid, field, threshold, s, section, section_pos)
+    _add(p, grid, field, threshold, s, section, section_pos, units=units(path))
     _view(p, grid, view)
     p.screenshot(out, transparent_background=transparent)
     p.close()
     return out
 
 
-def _add(p, grid, field, threshold, scale, section, section_pos, name="model"):
+def _surface(m):
+    try:
+        return m.extract_surface(algorithm="dataset_surface")
+    except TypeError:                                  # older PyVista
+        return m.extract_surface()
+
+
+def _add(p, grid, field, threshold, scale, section, section_pos, name="model", units=None):
     m = build_mesh(grid, threshold, scale, section, section_pos)
-    kw = {}
-    if field:
-        kw = dict(scalars=field, clim=field_range(grid, field), cmap="viridis",
-                  scalar_bar_args={"title": label(field), "vertical": False})
     if m.n_cells == 0:
         return None
-    return p.add_mesh(m, name=name, show_edges=False, smooth_shading=False, **kw)
+    kw = {}
+    if field:
+        kw = dict(scalars=field, clim=field_range(m, field), cmap=colour_map(),
+                  scalar_bar_args={"title": label(field, units), "vertical": False})
+    return p.add_mesh(_surface(m), name=name, show_edges=False, smooth_shading=True, split_sharp_edges=True,
+                      specular=0.3, **kw)
 
 
 def _view(p, grid, view):
@@ -150,11 +176,12 @@ def animate(path: str, out: str, field: str | None = None, threshold: float | No
     grid, fields = load(path)
     field = field or (fields[0] if fields else None)
     s0 = auto_scale(grid)
+    u = units(path)
     p = pv.Plotter(off_screen=True, window_size=list(size))
     p.open_gif(out)
     _view(p, grid, "iso")
     for k in range(frames):
-        _add(p, grid, field, threshold, s0 * np.sin(np.pi * k / frames) ** 2, None, 0.5)
+        _add(p, grid, field, threshold, s0 * np.sin(np.pi * k / frames) ** 2, None, 0.5, units=u)
         if k == 0:
             _view(p, grid, "iso")
         p.write_frame()
@@ -169,21 +196,24 @@ def show(path: str, field: str | None = None, threshold: float = 0.5):   # pragm
     st = {"field": fields.index(field) if field in fields else 0, "thr": threshold, "scale": 0.0,
           "plane": None}
     s0 = auto_scale(grid)
+    u = units(path)
+    has_density = "density_nodal" in grid.point_data or "density" in grid.cell_data
     p = pv.Plotter(title=f"AdaptOSOP – {os.path.basename(os.path.dirname(find_results(path))) or path}")
 
     def redraw(*_):
         f = fields[st["field"]] if fields else None
-        m = build_mesh(grid, st["thr"] if "density" in grid.cell_data else None, st["scale"])
+        m = build_mesh(grid, st["thr"] if has_density else None, st["scale"])
         if st["plane"] is not None:
             m = m.clip(normal=st["plane"][0], origin=st["plane"][1])
         p.remove_actor("model")
         if m.n_cells:
-            p.add_mesh(m, name="model", scalars=f, cmap="viridis", clim=field_range(grid, f) if f else None,
-                       scalar_bar_args={"title": label(f) if f else "", "vertical": False})
+            p.add_mesh(_surface(m), name="model", scalars=f, cmap=colour_map(),
+                       clim=field_range(m, f) if f else None, smooth_shading=True, split_sharp_edges=True,
+                       specular=0.3, scalar_bar_args={"title": label(f, u) if f else "", "vertical": False})
         p.add_text(f"field: {f}   [f] next field  [c] section  [l] plot along line  [i] picture",
                    position="upper_left", font_size=9, name="help")
 
-    if "density" in grid.cell_data:
+    if has_density:
         p.add_slider_widget(lambda v: (st.__setitem__("thr", v), redraw()), [0.0, 1.0], value=threshold,
                             title="density threshold", pointa=(0.02, 0.1), pointb=(0.32, 0.1), style="modern")
     if s0 > 0:
@@ -217,7 +247,7 @@ def show(path: str, field: str | None = None, threshold: float = 0.5):   # pragm
             plt.figure()
             plt.plot(np.asarray(line["Distance"]), v)
             plt.xlabel("distance along the line")
-            plt.ylabel(label(f))
+            plt.ylabel(label(f, u))
             plt.show(block=False)
             pts.clear()
             p.disable_picking()

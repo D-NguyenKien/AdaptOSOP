@@ -533,6 +533,12 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
     for key in ("geometry", "material"):
         if key not in project:
             errors.append(f"missing required section '{key}'")
+    if "units" in project:
+        from .report_html import units_of
+        try:
+            units_of(project)
+        except ValueError as exc:
+            errors.append(str(exc))
     if not _all_bcs(project) and project.get("analysis", {}).get("type") not in ("heat", "transient_heat"):
         errors.append("no boundary_conditions: the structure would be unconstrained")
     if project.get("geometry", {}).get("type") == "frame":

@@ -144,17 +144,29 @@ def test_results_page_for_element_types(make, tmp_path):
     import base64
     import json
 
-    from adaptosop.report_html import write_results_html
+    from adaptosop.report_html import units_of, write_results_html
     m = make()
     cd, pd = _fields(m)
-    path = write_results_html(str(tmp_path / "r.html"), m, cd, pd, {"compliance": 1.0}, "test")
+    path = write_results_html(str(tmp_path / "r.html"), m, cd, pd, {"compliance": 1.0}, "test",
+                              units=units_of(None))
     text = open(path, encoding="utf-8").read()
     data = json.loads(text.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0])
-    assert data["mode"] == "full" and data["n_nodes"] == len(m.nodes) and data["n_cells"] == m.n_elements
-    cells = np.frombuffer(base64.b64decode(data["cells"]), np.int32)
-    assert cells.size == m.n_elements * data["nen"] and cells.max() < len(m.nodes)
-    assert data["nen"] == m.corner_elements.shape[1]        # quadratic elements drawn by their corners
-    assert {f["name"] for f in data["fields"]} >= {"von_mises_solid", "displacement"}
+    assert data["mode"] == "full" and data["nsv"] == m.dim + 1           # linear simplices
+    X = np.frombuffer(base64.b64decode(data["nodes"]), np.float32).reshape(-1, 3)
+    S = np.frombuffer(base64.b64decode(data["simplices"]), np.int32).reshape(-1, data["nsv"])
+    assert len(X) == data["n_points"] >= len(np.unique(m.corner_elements)) and S.max() < len(X)
+    # the simplices fill the domain exactly once
+    E = X[S[:, 1:]] - X[S[:, :1]]
+    meas = np.abs(np.linalg.det(E[:, :, :m.dim])) / (2 if m.dim == 2 else 6)
+    assert meas.sum() == pytest.approx(2.0, rel=1e-5) and meas.min() > 0
+    if m.dim == 3:          # outer faces, ordered outward: the divergence theorem gives the volume
+        B = np.frombuffer(base64.b64decode(data["bfaces"]), np.int32).reshape(-1, 3)
+        a, b, c = X[B[:, 0]], X[B[:, 1]], X[B[:, 2]]
+        assert np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6 == pytest.approx(2.0, rel=1e-5)
+    f = {f["name"]: f for f in data["fields"]}
+    assert set(f) >= {"von_mises_solid", "displacement", "density"}
+    assert f["von_mises_solid"]["unit"] == "MPa" and f["displacement"]["unit"] == "mm"
+    assert data["colours"][0] == [0.0, 0.0, 1.0] and data["colours"][-1] == [1.0, 0.0, 0.0]
 
 
 def test_results_page_keeps_only_the_design_surface_for_large_3d_models(tmp_path):
@@ -163,11 +175,22 @@ def test_results_page_keeps_only_the_design_surface_for_large_3d_models(tmp_path
     cd, pd = _fields(m)
     full = results_payload(m, cd, pd)
     small = results_payload(m, cd, pd, max_bytes=1)
-    assert full["mode"] == "full" and small["mode"] == "surface" and small["kind"] == "tri"
-    assert 0 < small["n_nodes"] < full["n_nodes"]
-    # only the material with density >= 0.5 (x < 0.6 L) is drawn
+    assert full["mode"] == "full" and small["mode"] == "surface" and small["nsv"] == 3
+    # only the smooth surface of the material with density >= 0.5 (x < 0.6 L) is drawn
     X = np.frombuffer(__import__("base64").b64decode(small["nodes"]), np.float32).reshape(-1, 3)
-    assert X[:, 0].max() <= 1.2 + 1e-6
+    assert 0 < len(X) and X[:, 0].max() <= 1.2 + 0.2
+
+
+def test_units_of_results():
+    from adaptosop.report_html import label, units_of
+    assert units_of({})["stress"] == "MPa" and units_of({"units": "N-m-Pa"})["length"] == "m"
+    assert units_of({"units": "none"}) == {}
+    assert units_of({"units": {"stress": "psi"}}) == {"stress": "psi"}
+    with pytest.raises(ValueError):
+        units_of({"units": "furlongs"})
+    assert label("von_mises_solid_nodal", units_of({})) == "von Mises stress (solid material) [MPa]"
+    assert label("density_nodal", units_of({})) == "density"
+    assert label("displacement", {}) == "displacement magnitude"
 
 
 def _small_project(**extra):
@@ -193,6 +216,9 @@ def test_run_writes_results_page_and_viewer_inputs(tmp_path):
     assert not (tmp_path / "b" / "results.html").exists()
     main(["view", str(tmp_path / "b"), "--html"])               # written on request
     assert (tmp_path / "b" / "results.html").exists()
+    run_project(_small_project(units="N-m-Pa"), str(tmp_path / "c"), verbose=False)
+    page = (tmp_path / "c" / "results.html").read_text(encoding="utf-8")
+    assert '"unit": "Pa"' in page and "max displacement [m]" in page
 
 
 def test_viewer_builds_the_shown_model(tmp_path):
@@ -205,11 +231,19 @@ def test_viewer_builds_the_shown_model(tmp_path):
     assert fields[0] == "von_mises_solid"
     design = viewer.build_mesh(grid, threshold=0.5)
     assert design.n_cells == int((cd["density"] >= 0.5).sum())
+    from adaptosop.report_html import _nodal
+    pd["density_nodal"] = _nodal(m, cd["density"])                # cut smoothly through the elements
+    io.write_vtu(str(tmp_path / "results.vtu"), m, point_data=pd, cell_data=cd)
+    grid, _ = viewer.load(str(tmp_path))
+    smooth = viewer.build_mesh(grid, threshold=0.5)
+    assert 1.0 - 1e-6 <= smooth.bounds[1] <= 1.0 + 1 / 3      # density 0.5 at x = 1 (cells < 1.1)
     cut = viewer.build_mesh(grid, threshold=None, section="x", section_pos=0.25)
     assert cut.bounds[1] <= 0.5 + 1e-9 or cut.bounds[0] >= 0.5 - 1e-9
     assert viewer.auto_scale(grid) == pytest.approx(0.1 * grid.length / 0.02)
     lo, hi = viewer.field_range(grid, "von_mises_solid")
-    assert lo < hi <= cd["von_mises_solid"].max() * (1 + 1e-6)
+    assert lo == pytest.approx(cd["von_mises_solid"].min()) and hi == pytest.approx(cd["von_mises_solid"].max())
+    assert viewer.field_range(grid, "von_mises_solid", p99=True)[1] <= hi
+    assert viewer.label("von_mises_solid", viewer.units(str(tmp_path))).endswith("[MPa]")
     with pytest.raises(FileNotFoundError):
         viewer.load(str(tmp_path / "nothing"))
 
