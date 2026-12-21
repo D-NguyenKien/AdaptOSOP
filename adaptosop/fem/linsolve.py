@@ -242,15 +242,20 @@ class _CG:
         self.A, self.M, self.rtol, self.maxiter = A, M, rtol, maxiter
         self.last_iterations = 0
 
-    def solve(self, b, x0=None):
+    def solve(self, b, x0=None, maxiter=None, partial=False):
+        """Solution of A x = b. With ``partial``, returns (x, converged) after at most
+        ``maxiter`` iterations instead of raising."""
         it = [0]
 
         def cb(xk):
             it[0] += 1
-        x, flag = spla.cg(self.A, b, x0=x0, M=self.M, rtol=self.rtol, maxiter=self.maxiter, callback=cb)
+        mi = self.maxiter if maxiter is None else maxiter
+        x, flag = spla.cg(self.A, b, x0=x0, M=self.M, rtol=self.rtol, maxiter=mi, callback=cb)
         self.last_iterations = it[0]
+        if partial:
+            return x, flag == 0
         if flag != 0:
-            raise RuntimeError(f"preconditioned CG did not converge in {self.maxiter} iterations")
+            raise RuntimeError(f"preconditioned CG did not converge in {mi} iterations")
         return x
 
 
@@ -315,14 +320,25 @@ class _Petsc:
         self.ksp.setOperators(M)
         self.M = M
 
-    def solve(self, b, x0=None):
+    def solve(self, b, x0=None, maxiter=None, partial=False):
+        """Solution of A x = b. With ``partial``, returns (x, converged) after at most
+        ``maxiter`` iterations instead of raising."""
         xb = self.M.createVecLeft()
         xb.setArray(np.ascontiguousarray(b))
         x = self.M.createVecRight()
         x.setArray(np.zeros(len(b)) if x0 is None else np.ascontiguousarray(x0))
-        self.ksp.solve(xb, x)
+        if maxiter is not None:
+            self.ksp.setTolerances(rtol=self.rtol, max_it=maxiter)
+        try:
+            self.ksp.solve(xb, x)
+        finally:
+            if maxiter is not None:
+                self.ksp.setTolerances(rtol=self.rtol, max_it=self.maxiter)
         self.last_iterations = int(self.ksp.getIterationNumber())
-        if self.ksp.getConvergedReason() <= 0:
+        ok = self.ksp.getConvergedReason() > 0
+        if partial:
+            return x.getArray().copy(), ok
+        if not ok:
             raise RuntimeError(f"PETSc CG did not converge (reason {self.ksp.getConvergedReason()})")
         return x.getArray().copy()
 
@@ -442,6 +458,34 @@ class LinearSolver:
         self._fact[key] = (K, (free, Kff), be)
         return key, (free, Kff), be
 
+    def _reuse_cap(self, key, be):
+        """Iteration cap for a CG solve with a hierarchy kept from an earlier matrix (None: no
+        cap, for the first solve after a setup and for other methods)."""
+        if self.used not in ("amg", "petsc") or not isinstance(be, (_CG, _Petsc)):
+            return None
+        st = (self._amg if self.used == "amg" else self._petsc).get(key)
+        if st is None or st[1] is None:
+            return None
+        return int(self.rebuild_factor * st[1]) + 5
+
+    def _rebuild_and_continue(self, K, fixed, key, be, rhs, x):
+        """Rebuild the multigrid hierarchy for K and continue CG from x. The iteration count
+        of the solve right after the earlier setup stays the reference for later rebuilds."""
+        spent = be.last_iterations
+        store = self._amg if self.used == "amg" else self._petsc
+        ref = store[key][1]
+        if self.used == "amg":
+            store[key][3] = True
+        else:
+            store[key][2] = True
+        self._fact.pop(key, None)
+        _, _, be = self._backend(K, fixed)
+        x = be.solve(rhs, x)
+        store[key][1] = ref
+        self.stats["iterations"] += spent      # the continuation's own count is added as usual
+        self.stats["early_rebuilds"] = self.stats.get("early_rebuilds", 0) + 1
+        return x, be
+
     def _after_iterative(self, key, be):
         """Track CG iterations and schedule a rebuild of the hierarchy when they grow."""
         it = be.last_iterations
@@ -475,7 +519,15 @@ class LinearSolver:
         x0 = self._x0.get((key, slot)) if slot is not None else None
         t0 = time.perf_counter()
         try:
-            x = be.solve(rhs, x0)
+            cap = self._reuse_cap(key, be)
+            if cap is None:
+                x = be.solve(rhs, x0)
+            else:
+                x, ok = be.solve(rhs, x0, maxiter=cap, partial=True)
+                if not ok:
+                    # the kept hierarchy no longer suits this matrix: rebuild it now and go on
+                    # from the current iterate, instead of finishing a slow solve (issue #15)
+                    x, be = self._rebuild_and_continue(K, fixed, key, be, rhs, x)
         except RuntimeError:
             # an iterative solve failed: rebuild the hierarchy for this matrix and try once
             # more; if that fails too, use a direct factorization for this matrix
