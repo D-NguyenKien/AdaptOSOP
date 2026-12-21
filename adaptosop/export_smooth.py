@@ -54,6 +54,17 @@ class SmoothOptions:
     max_segments: int = 2               # number of spans (simple surfaces are fast to mesh in CAD)
     tol3d_rel: float = 0.01             # distance to the boundary curves / mean edge length
     sew_rel: float = 0.05               # sewing tolerance / mean edge length
+    num_iter: int = 2                   # filling surfaces: solver iterations
+    anisotropic: bool = False           # filling surfaces: anisotropic parametrization
+    faces: str = "fit"                  # curved faces: "fit" (least-squares B-spline, trimmed by its
+                                        # curves; a filling where that is not possible) or "filling"
+    fit_rings: int = 1                  # fitted faces: vertex rings next to the boundary left out of the fit
+    fit_bend: float = 0.1               # fitted faces: bending penalty
+    fit_weight: float = 100.0           # fitted faces: weight of the boundary-curve samples
+    trim: str = "3d"                    # fitted faces: trimmed by the 3D curves ("3d") or their
+                                        # projections in the parameter plane ("2d")
+    scale: float | None = None          # length scale of patches, curves and tolerances (default:
+                                        # the mean edge length of the surface)
 
 
 # ----------------------------------------------------------------------------- triangle topology
@@ -102,7 +113,7 @@ def _components(nf, et, allowed):
 
 # ----------------------------------------------------------------------------- segmentation
 class _Segmenter:
-    def __init__(self, V, F, opts: SmoothOptions, boundary=None):
+    def __init__(self, V, F, opts: SmoothOptions, boundary=None, planar=None):
         self.V, self.F, self.o = V, F, opts
         self.E, self.te, self.et = _edges(F)
         n, self.a, self.c = _geometry(V, F)
@@ -113,11 +124,13 @@ class _Segmenter:
             np.add.at(vn, F[:, k], n * self.a[:, None])
         sn = vn[F].sum(axis=1)
         sn /= np.maximum(np.linalg.norm(sn, axis=1), 1e-300)[:, None]
-        if boundary is not None:            # domain-boundary triangles are planar: exact normals
+        if planar is not None:              # triangles on a face of the design domain
+            tb = np.asarray(planar, bool)
+        elif boundary is not None:          # ... or all of whose vertices are on the domain boundary
             tb = np.asarray(boundary, bool)[F].all(axis=1)
-            sn[tb] = n[tb]
         else:
             tb = np.zeros(len(F), bool)
+        sn[tb] = n[tb]                      # domain-face triangles are planar: exact normals
         self.n, self.tb = sn, tb
         cosang = np.einsum("ij,ij->i", self.n[self.et[:, 0]], self.n[self.et[:, 1]])
         self.feature = cosang < np.cos(np.radians(opts.feature_angle))
@@ -131,7 +144,7 @@ class _Segmenter:
                 self.nbr[a].append((b, self.w[k]))
                 self.nbr[b].append((a, self.w[k]))
         L = np.linalg.norm(V[self.E[:, 0]] - V[self.E[:, 1]], axis=1)
-        self.h = float(np.mean(L))
+        self.h = opts.scale or float(np.mean(L))
         self.size = opts.patch_size or 8.0 * self.h
 
     def _dijkstra(self, seeds, region):
@@ -175,7 +188,8 @@ class _Segmenter:
         nxt = 0
         for r in range(region.max() + 1):
             idx = np.flatnonzero(region == r)
-            k = max(1, int(round(self.a[idx].sum() / self.size ** 2)))
+            # a flat region on a face of the design domain becomes one plane face (with holes)
+            k = 1 if self.tb[idx].all() else max(1, int(round(self.a[idx].sum() / self.size ** 2)))
             seeds = self._fps(idx, k)
             mask = region == r
             lab, _ = self._dijkstra(seeds, mask)
@@ -217,7 +231,35 @@ class _Segmenter:
             merged = self.merge(labels, p)
             if merged is not None:
                 labels = merged
+        labels = self.straighten(labels)
         return np.unique(labels, return_inverse=True)[1].ravel()
+
+    def straighten(self, labels, passes: int = 10):
+        """Remove the teeth of the patch boundaries (a triangle with two neighbours in another
+        patch moves to that patch, if both patches stay valid): the boundaries then follow the
+        mesh edges with less zigzag, so smooth curves fit them closely."""
+        labels = labels.copy()
+        a, b = self.et[~self.feature, 0], self.et[~self.feature, 1]
+        for _ in range(passes):
+            diff = labels[a] != labels[b]
+            nb = {}
+            for x, y in zip(a[diff], b[diff]):
+                nb.setdefault(int(x), []).append(int(y))
+                nb.setdefault(int(y), []).append(int(x))
+            changed = 0
+            for t, ys in nb.items():
+                v, c = np.unique(labels[ys], return_counts=True)
+                if c.max() < 2:
+                    continue
+                q, p = v[c.argmax()], labels[t]
+                labels[t] = q
+                if np.any(labels == p) and self._ok(labels, p, False) and self._ok(labels, q, False):
+                    changed += 1
+                else:
+                    labels[t] = p
+            if not changed:
+                break
+        return labels
 
     def merge(self, labels, p, turn: bool = True):
         """Labels with patch ``p`` merged into the neighbour (across a non-feature edge) with the
@@ -251,17 +293,37 @@ class _Segmenter:
         inner = ue[cnt == 2]
         bnd = ue[cnt == 1]
         nv = len(np.unique(self.F[idx]))
-        if nv - len(ue) + len(idx) != 1:           # Euler characteristic of a disk
+        if nv - len(ue) + len(idx) != 1 and not self.tb[idx].all():    # Euler characteristic of a disk
             return False
         bv = self.E[bnd].ravel()
         _, vc = np.unique(bv, return_counts=True)
         if np.any(vc != 2):                         # the boundary touches itself
             return False
+        if self.tb[idx].all():                      # plane face: connected, holes allowed
+            return _connected(idx, self.et, self.feature)
         # one boundary loop: |boundary edges| == |boundary vertices| and connected
         if len(bnd) != len(np.unique(bv)):
             return False
         loops = _count_loops(self.E[bnd])
         return loops == 1 and len(inner) >= 0
+
+
+def _connected(idx, et, feature) -> bool:
+    """Are the triangles ``idx`` connected through non-feature edges?"""
+    inside = np.zeros(int(et.max()) + 1, bool)
+    inside[idx] = True
+    e = et[inside[et[:, 0]] & inside[et[:, 1]] & ~feature]
+    adj = {int(t): [] for t in idx}
+    for x, y in e:
+        adj[int(x)].append(int(y))
+        adj[int(y)].append(int(x))
+    seen, stack = set(), [int(idx[0])]
+    while stack:
+        u = stack.pop()
+        if u not in seen:
+            seen.add(u)
+            stack.extend(adj[u])
+    return len(seen) == len(idx)
 
 
 def _count_loops(edges) -> int:
@@ -292,83 +354,175 @@ class FillError(RuntimeError):
         self.patch = patch
 
 
-def segment(V, F, opts: SmoothOptions | None = None, boundary=None) -> np.ndarray:
+def segment(V, F, opts: SmoothOptions | None = None, boundary=None, planar=None) -> np.ndarray:
     """Patch label of every triangle (disk-shaped patches, see the module docstring).
-    ``boundary``: vertices on the design-domain boundary (their triangles are planar faces)."""
-    return _Segmenter(np.asarray(V, float), np.asarray(F, int), opts or SmoothOptions(), boundary).run()
+    ``boundary``: vertices on the design-domain boundary (their triangles are planar faces), or
+    ``planar``: per triangle, True on a face of the design domain."""
+    return _Segmenter(np.asarray(V, float), np.asarray(F, int), opts or SmoothOptions(), boundary, planar).run()
 
 
 # ----------------------------------------------------------------------------- boundaries
-def _patch_loop(F, idx):
-    """Ordered boundary vertex cycle of the disk patch ``idx`` (triangle orientation)."""
-    half = {}
+def _patch_loops(F, idx):
+    """Ordered boundary vertex cycles of the patch ``idx`` (triangle orientation). A disk has
+    one; a planar face with holes has one per hole as well."""
+    half = set()
     for t in idx:
         f = F[t]
         for k in range(3):
-            half[(int(f[k]), int(f[(k + 1) % 3]))] = True
+            half.add((int(f[k]), int(f[(k + 1) % 3])))
     nxt = {}
     for (a, b) in half:
         if (b, a) not in half:
+            if a in nxt:
+                raise RuntimeError("boundary loop is not simple")
             nxt[a] = b
-    start = min(nxt)
-    loop, v = [start], nxt[start]
-    while v != start:
-        loop.append(v)
-        v = nxt[v]
-        if len(loop) > len(nxt):
-            raise RuntimeError("boundary loop is not simple")
-    return loop
+    loops, seen = [], set()
+    for start in sorted(nxt):
+        if start in seen:
+            continue
+        loop, v = [start], nxt[start]
+        seen.add(start)
+        while v != start:
+            if v in seen or v not in nxt:
+                raise RuntimeError("boundary loop is not simple")
+            loop.append(v)
+            seen.add(v)
+            v = nxt[v]
+        loops.append(loop)
+    return loops
+
+
+def _patch_loop(F, idx):
+    """The boundary cycle of the disk patch ``idx``."""
+    loops = _patch_loops(F, idx)
+    if len(loops) != 1:
+        raise RuntimeError("boundary loop is not simple")
+    return loops[0]
 
 
 def boundary_graph(V, F, labels):
     """Corners, chains (vertex lists between corners, shared by two patches) and, per patch, its
-    boundary as a list of (chain index, forward?)."""
+    boundary cycles, each a list of (chain index, forward?), the outer one first, and the
+    vertex cycles themselves. Only planar patches have more than one cycle."""
     npatch = labels.max() + 1
-    loops = [_patch_loop(F, np.flatnonzero(labels == p)) for p in range(npatch)]
+    cycles = []
+    for p in range(npatch):
+        idx = np.flatnonzero(labels == p)
+        cyc = _patch_loops(F, idx)
+        if len(cyc) > 1:              # outer cycle first: the largest area in the patch plane
+            c = V[np.unique(F[idx])].mean(axis=0)
+            n = np.cross(V[F[idx, 1]] - V[F[idx, 0]], V[F[idx, 2]] - V[F[idx, 0]]).sum(axis=0)
+
+            def area(lp):
+                P = V[lp] - c
+                return float(np.dot(np.cross(P, np.roll(P, -1, axis=0)).sum(axis=0), n))
+            cyc.sort(key=area, reverse=True)
+        cycles.append(cyc)
+    all_loops = [lp for cyc in cycles for lp in cyc]
+    owner = [p for p, cyc in enumerate(cycles) for _ in cyc]
     vp = {}
-    for p, lp in enumerate(loops):
+    for p, lp in zip(owner, all_loops):
         for v in lp:
             vp.setdefault(v, set()).add(p)
     corner = {v for v, ps in vp.items() if len(ps) >= 3}
     # the patch on the other side of each directed boundary edge
     other = {}
-    for p, lp in enumerate(loops):
+    for p, lp in zip(owner, all_loops):
         for i, v in enumerate(lp):
             other[(v, lp[(i + 1) % len(lp)])] = p
     # a vertex where the neighbouring patch changes along a loop is also a corner
-    for p, lp in enumerate(loops):
+    for lp in all_loops:
         m = len(lp)
         nb = [other.get((lp[(i + 1) % m], lp[i])) for i in range(m)]
         for i in range(m):
             if nb[i] != nb[i - 1]:
                 corner.add(lp[i])
     # closed boundaries without corners: three evenly spaced corners
-    for p, lp in enumerate(loops):
+    for lp in all_loops:
         if not any(v in corner for v in lp):
             m = len(lp)
             corner.update(lp[(k * m) // 3] for k in range(3))
     chains, key2chain = [], {}
     patch_chains = []
-    for p, lp in enumerate(loops):
-        m = len(lp)
-        s = next(i for i in range(m) if lp[i] in corner)
-        lp = lp[s:] + lp[:s]
-        cut = [i for i in range(m) if lp[i] in corner] + [m]
-        seq = []
-        for a, b in zip(cut[:-1], cut[1:]):
-            vs = lp[a:b + 1] if b < m else lp[a:] + [lp[0]]
-            key = tuple(vs)
-            rkey = tuple(reversed(vs))
-            if rkey in key2chain:
-                seq.append((key2chain[rkey], False))
-            elif key in key2chain:
-                seq.append((key2chain[key], True))
-            else:
-                key2chain[key] = len(chains)
-                chains.append(list(vs))
-                seq.append((len(chains) - 1, True))
-        patch_chains.append(seq)
-    return sorted(corner), chains, patch_chains, loops
+    for cyc in cycles:
+        seqs = []
+        for lp in cyc:
+            m = len(lp)
+            s0 = next(i for i in range(m) if lp[i] in corner)
+            lp = lp[s0:] + lp[:s0]
+            cut = [i for i in range(m) if lp[i] in corner] + [m]
+            seq = []
+            for a, b in zip(cut[:-1], cut[1:]):
+                vs = lp[a:b + 1] if b < m else lp[a:] + [lp[0]]
+                key = tuple(vs)
+                rkey = tuple(reversed(vs))
+                if rkey in key2chain:
+                    seq.append((key2chain[rkey], False))
+                elif key in key2chain:
+                    seq.append((key2chain[key], True))
+                else:
+                    key2chain[key] = len(chains)
+                    chains.append(list(vs))
+                    seq.append((len(chains) - 1, True))
+            seqs.append(seq)
+        patch_chains.append(seqs)
+    return sorted(corner), chains, patch_chains, cycles
+
+
+# ----------------------------------------------------------------------------- B-spline fitting
+def _clamped_knots(a, b, spans, k):
+    return np.concatenate([[a] * k, np.linspace(a, b, spans + 1), [b] * k])
+
+
+def _occ_knots(t):
+    """OCC form of a knot vector: distinct knots and their multiplicities."""
+    u, m = np.unique(np.asarray(t, float), return_counts=True)
+    return u.tolist(), m.tolist()
+
+
+def _basis(x, t, k):
+    from scipy.interpolate import BSpline
+    return BSpline.design_matrix(np.clip(x, t[k], t[-k - 1]), t, k).toarray()
+
+
+def _second_diff(m):
+    D = np.zeros((max(m - 2, 0), m))
+    for i in range(m - 2):
+        D[i, i:i + 3] = (1.0, -2.0, 1.0)
+    return D
+
+
+def fit_curve(P, h, k=3, bend=0.1):
+    """Clamped B-spline curve through the end points of the polyline ``P`` and close to its
+    other points: least squares with about one span per ``h`` of length (at most one per two
+    points) and a small bending penalty, which removes the zigzag of a polyline taken from a
+    triangle mesh. Returns (control points, knot vector, degree)."""
+    P = np.asarray(P, float)
+    n = len(P)
+    if n == 2:
+        return P.copy(), np.array([0.0, 0.0, 1.0, 1.0]), 1
+    s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    s /= s[-1]
+    L = float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum())
+    spans = int(np.clip(round(L / h), 1, max(1, (n - 1) // 2)))
+    k = min(k, n - 1)
+    t = _clamped_knots(0.0, 1.0, spans, k)
+    B = _basis(s, t, k)
+    m = B.shape[1]
+    C = np.zeros((m, 3))
+    C[0], C[-1] = P[0], P[-1]
+    if m > 2:
+        D = _second_diff(m) * bend
+        A = np.vstack([B[:, 1:-1], D[:, 1:-1]])
+        rhs = np.vstack([P - np.outer(B[:, 0], P[0]) - np.outer(B[:, -1], P[-1]),
+                         -np.outer(D[:, 0], P[0]) - np.outer(D[:, -1], P[-1])])
+        C[1:-1] = np.linalg.lstsq(A, rhs, rcond=None)[0]
+    return C, t, k
+
+
+def eval_curve(C, t, k, x):
+    from scipy.interpolate import BSpline
+    return BSpline(t, C, k)(np.clip(x, 0.0, 1.0))
 
 
 # ----------------------------------------------------------------------------- OpenCASCADE solid
@@ -404,7 +558,174 @@ def _planar(P, tol):
     return s[-1] / np.sqrt(len(P)) < tol, vt[-1], c
 
 
-def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True) -> dict:
+def _fps_points(P, k, first=0):
+    """Indices of k points of P chosen by farthest-point sampling."""
+    k = min(k, len(P))
+    if k <= 0:
+        return np.zeros(0, int)
+    sel = [first]
+    d = np.linalg.norm(P - P[first], axis=1)
+    for _ in range(k - 1):
+        j = int(np.argmax(d))
+        if d[j] <= 0:
+            break
+        sel.append(j)
+        d = np.minimum(d, np.linalg.norm(P - P[j], axis=1))
+    return np.array(sel, int)
+
+
+def _constraint_points(V, F, idx, loop, inner, n, rng):
+    """Interior constraint points of a filling surface: half of them on the ring of vertices
+    next to the patch boundary (they fix the direction in which the face leaves its boundary
+    curves, which matters where it meets another face at an acute angle), the rest spread
+    over the patch by farthest-point sampling."""
+    if len(inner) <= n:
+        return inner
+    lp = np.asarray(loop)
+    tri = F[idx]
+    touch = np.isin(tri, lp).any(axis=1)
+    ring = np.setdiff1d(np.unique(tri[touch]), lp)
+    ring = np.intersect1d(ring, inner)
+    k1 = min(len(ring), n // 2)
+    a = ring[_fps_points(V[ring], k1)] if k1 else np.zeros(0, int)
+    rest = np.setdiff1d(inner, a)
+    b = rest[_fps_points(V[rest], n - len(a), first=int(rng.integers(len(rest))))] if len(rest) else rest
+    return np.concatenate([a, b])
+
+
+def _frame(normal):
+    nm = np.asarray(normal, float) / np.linalg.norm(normal)
+    a = np.eye(3)[int(np.argmin(np.abs(nm)))]
+    e1 = np.cross(nm, a)
+    e1 /= np.linalg.norm(e1)
+    return e1, np.cross(nm, e1), nm
+
+
+def _simple_polygon(Q) -> bool:
+    """True if the closed 2D polyline Q (last point not repeated) does not cross itself."""
+    A, B = Q, np.roll(Q, -1, axis=0)
+    m = len(Q)
+
+    def orient(p, q, r):
+        return (q[:, 0] - p[:, 0]) * (r[:, 1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (r[:, 0] - p[:, 0])
+
+    i, j = np.triu_indices(m, k=2)
+    keep = ~((i == 0) & (j == m - 1))
+    i, j = i[keep], j[keep]
+    o1, o2 = orient(A[i], B[i], A[j]), orient(A[i], B[i], B[j])
+    o3, o4 = orient(A[j], B[j], A[i]), orient(A[j], B[j], B[i])
+    return not np.any((o1 * o2 < 0) & (o3 * o4 < 0))
+
+
+def fit_height_surface(uvP, wP, uvQ, wQ, h, w_curve=100.0, bend=0.1):
+    """Bicubic B-spline height field w(u, v) over the bounding box of the parameters, about one
+    span per ``h``: least squares to the data (uvP, wP) and, with weight ``w_curve``, to the
+    boundary-curve samples (uvQ, wQ), with a small bending penalty that also fixes the
+    control points away from the data. Returns (heights of the control net in u-fastest
+    order (mv, mu), Greville points gu, gv, knots tu, tv)."""
+    uv = np.vstack([uvP, uvQ])
+    lo, hi = uv.min(axis=0), uv.max(axis=0)
+    pad = 0.02 * float((hi - lo).max()) + 1e-3 * h
+    lo, hi = lo - pad, hi + pad
+    su, sv = (int(np.clip(np.ceil((hi[i] - lo[i]) / h), 1, 60)) for i in (0, 1))
+    tu, tv = _clamped_knots(lo[0], hi[0], su, 3), _clamped_knots(lo[1], hi[1], sv, 3)
+    Bu, Bv = _basis(uv[:, 0], tu, 3), _basis(uv[:, 1], tv, 3)
+    mu, mv = Bu.shape[1], Bv.shape[1]
+    A = (Bv[:, :, None] * Bu[:, None, :]).reshape(len(uv), mu * mv)
+    wt = np.r_[np.ones(len(uvP)), np.full(len(uvQ), w_curve)]
+    Du, Dv = _second_diff(mu), _second_diff(mv)
+    R = np.vstack([np.kron(np.eye(mv), Du), np.kron(Dv, np.eye(mu))]) * bend
+    M = np.vstack([A * wt[:, None], R])
+    rhs = np.r_[np.r_[wP, wQ] * wt, np.zeros(len(R))]
+    W = np.linalg.lstsq(M, rhs, rcond=None)[0].reshape(mv, mu)
+    gu = np.array([tu[i + 1:i + 4].mean() for i in range(mu)])
+    gv = np.array([tv[j + 1:j + 4].mean() for j in range(mv)])
+    return W, gu, gv, tu, tv
+
+
+def snap_to_curves(V, F, chains, cfit, planar_tri, rings: int = 3):
+    """Move the chain vertices onto their fitted curves (closest curve point) and the vertices
+    up to ``rings`` edges away by a harmonic blend of those moves, so that the triangle
+    surface next to a patch boundary meets the smooth boundary curve. Vertices of planar
+    triangles move only within their plane."""
+    import scipy.sparse as sp
+    from scipy.sparse.linalg import spsolve
+    from scipy.spatial import cKDTree
+    V = np.asarray(V, float)
+    nv = len(V)
+    disp = np.zeros_like(V)
+    fixed = np.zeros(nv, bool)
+    for ch, (C, t, k) in zip(chains, cfit):
+        fixed[ch] = True
+        if len(ch) < 3:
+            continue
+        q = eval_curve(C, t, k, np.linspace(0.0, 1.0, 40 * len(ch)))
+        j = cKDTree(q).query(V[ch[1:-1]])[1]
+        disp[ch[1:-1]] = q[j] - V[ch[1:-1]]
+    E = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1), axis=0)
+    A = sp.csr_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(nv, nv))
+    near = fixed.copy()
+    for _ in range(rings):
+        near |= (A @ near.astype(float)) > 0
+    free = np.flatnonzero(near & ~fixed)
+    if len(free):
+        # Dirichlet: chain vertices (their move) and the vertices beyond the band (no move)
+        L = sp.diags(np.asarray(A.sum(axis=1)).ravel()) - A
+        Lff = L[free][:, free].tocsc()
+        rhs = -(L[free][:, fixed] @ disp[fixed])
+        disp[free] = np.column_stack([spsolve(Lff, rhs[:, c]) for c in range(3)])
+    if planar_tri is not None and np.any(planar_tri):
+        n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+        for k in range(3):
+            vk = F[planar_tri, k]
+            nk = n[planar_tri]
+            disp[vk] -= np.einsum("ij,ij->i", disp[vk], nk)[:, None] * nk
+    return V + disp
+
+
+def _fit_face(V, F, idx, seq, chains, cfit, h, normals, areas, rings=1, bend=0.1, w_curve=100.0):
+    """Fitted B-spline face of the patch ``idx`` (triangles) bounded by the chains ``seq``
+    [(chain, forward?)] with their fitted curves ``cfit``: a height field over the mean plane
+    of the patch, the parameters being the projection on that plane (so curve samples and
+    vertices get consistent parameters). Returns (control points in u-fastest order, number
+    in u, knots u, knots v, boundary samples of each chain in the parameter plane, in loop
+    direction), or None when the patch does not project one-to-one on its mean plane."""
+    nm = (normals[idx] * areas[idx, None]).sum(axis=0)
+    nm /= max(np.linalg.norm(nm), 1e-300)
+    steep = float(np.min(normals[idx] @ nm))
+    if steep < 0.15:
+        return None
+    e1, e2, nm = _frame(nm)
+    c = V[np.unique(F[idx])].mean(axis=0)
+    proj = np.array([e1, e2]).T
+
+    Q, quv = [], []
+    for ch_i, fwd in seq:
+        C, t, k = cfit[ch_i]
+        length = float(np.linalg.norm(np.diff(V[chains[ch_i]], axis=0), axis=1).sum())
+        q = eval_curve(C, t, k, np.linspace(0.0, 1.0, max(2 if k == 1 else 3, int(np.ceil(4 * length / h)) + 1)))
+        q = q if fwd else q[::-1]
+        Q.append(q)
+        quv.append((q - c) @ proj)
+    loopQ = np.vstack([q[:-1] for q in Q])
+    if not _simple_polygon((loopQ - c) @ proj):
+        return None
+    loop = [v for ch_i, fwd in seq for v in (chains[ch_i] if fwd else chains[ch_i][::-1])[:-1]]
+    T = F[idx]
+    near = np.asarray(loop)
+    for _ in range(rings):
+        near = np.unique(T[np.isin(T, near).any(axis=1)])
+    inner = np.setdiff1d(np.unique(T), near)
+    P = V[inner]
+    W, gu, gv, tu, tv = fit_height_surface((P - c) @ proj, (P - c) @ nm, (loopQ - c) @ proj, (loopQ - c) @ nm,
+                                           h * max(steep, 0.25), w_curve=w_curve, bend=bend)
+    GU, GV = np.meshgrid(gu, gv)
+    ctrl = c + GU.ravel()[:, None] * e1 + GV.ravel()[:, None] * e2 + W.ravel()[:, None] * nm
+    return ctrl, len(gu), tu, tv, quv
+
+
+def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True, normals=None) -> dict:
     """Build the smooth solid in the active Gmsh session (OCC kernel). Returns the volume tag,
     the number of faces and the patch statistics."""
     from ._gmsh import gmsh
@@ -413,10 +734,22 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
     V = np.asarray(V, float)
     corners, chains, patch_chains, loops = boundary_graph(V, F, labels)
     L = np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)
-    h = float(np.mean(L))
+    h_mesh = float(np.mean(L))
+    h = opts.scale or h_mesh
     stride = opts.stride or 3
+    fit = opts.faces == "fit"
+    # fitted mode: every chain becomes one smooth B-spline (least squares, through its corners)
+    cfit = [fit_curve(V[ch], h) for ch in chains] if fit else None
 
-    def curve(ch, point):
+    def curve(c, point):
+        ch = chains[c]
+        if fit:
+            C, t, k = cfit[c]
+            if k == 1:
+                return occ.addLine(point(ch[0]), point(ch[-1]))
+            pts = [point(ch[0])] + [occ.addPoint(*q) for q in C[1:-1]] + [point(ch[-1])]
+            kn, mu = _occ_knots(t)
+            return occ.addBSpline(pts, degree=k, knots=kn, multiplicities=mu)
         n = len(ch) - 1
         if n <= 1:
             return occ.addLine(point(ch[0]), point(ch[-1]))
@@ -428,9 +761,13 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
         return occ.addLine(*pts) if len(pts) == 2 else occ.addSpline(pts)
 
     faces = []
-    nplane = 0
+    nplane = nfit = 0
+    tn, ta, _ = _geometry(V, F)
+    if normals is not None:                 # normals of the surface before snapping to the curves
+        tn = normals
     rng = np.random.default_rng(0)
-    for p, seq in enumerate(patch_chains):
+    for p, seqs in enumerate(patch_chains):
+        seq = seqs[0]
         # every face gets its own copy of its boundary curves: a filling surface adjusts the
         # tolerance of the edges it is built on, and OCC can crash when a later filling reuses
         # them. The copies coincide, and sewing joins the faces afterwards.
@@ -441,31 +778,74 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
                 ptag[v] = occ.addPoint(*V[v])
             return ptag[v]
 
-        curves = [curve(chains[c], point) * (1 if fwd else -1) for c, fwd in seq]
-        loop = occ.addCurveLoop(curves)
+        wires = [occ.addCurveLoop([curve(c, point) * (1 if fwd else -1) for c, fwd in sq]) for sq in seqs]
+        loop = wires[0]
         idx = np.flatnonzero(labels == p)
         verts = np.unique(F[idx])
-        inner = np.setdiff1d(verts, loops[p])
-        flat, _, _ = _planar(V[verts], 1e-3 * h)
-        if flat:
+        inner = np.setdiff1d(verts, loops[p][0])
+        flat, _, _ = _planar(V[verts], 1e-3 * h_mesh)
+        if flat or len(seqs) > 1:
             try:
-                faces.append(occ.addPlaneSurface([loop]))
+                faces.append(occ.addPlaneSurface(wires))      # outer loop first, then the holes
                 nplane += 1
                 continue
-            except Exception:                          # noqa: BLE001 - fall back to a filling
-                pass
-        if len(inner) > opts.interior_points:
-            inner = rng.choice(inner, opts.interior_points, replace=False)
+            except Exception as e:                     # noqa: BLE001 - fall back to a filling
+                if len(seqs) > 1:
+                    raise FillError(p, f"could not build the plane face of patch {p} ({e})") from e
+        if fit:
+            r = _fit_face(V, F, idx, seq, chains, cfit, h, tn, ta, rings=opts.fit_rings, bend=opts.fit_bend,
+                          w_curve=opts.fit_weight)
+            if r is not None:
+                ctrl, mu, tu, tv, quv = r
+                try:
+                    ku, mlu = _occ_knots(tu)
+                    kv, mlv = _occ_knots(tv)
+                    pts = [occ.addPoint(*q) for q in ctrl]
+                    if opts.trim == "3d":
+                        wire = loop
+                    else:
+                        cpt = {}
+
+                        def p2(v, q):
+                            if v not in cpt:
+                                cpt[v] = occ.addPoint(q[0], q[1], 0.0)
+                            return cpt[v]
+
+                        c2 = []
+                        for (ci, fwd), q in zip(seq, quv):
+                            ch = chains[ci] if fwd else chains[ci][::-1]
+                            ends = (p2(ch[0], q[0]), p2(ch[-1], q[-1]))
+                            mid = [occ.addPoint(x, y, 0.0) for x, y in q[1:-1]]
+                            c2.append(occ.addLine(*ends) if not mid else occ.addSpline([ends[0]] + mid + [ends[1]]))
+                        wire = occ.addWire(c2)
+                    tag = occ.addBSplineSurface(pts, mu, degreeU=3, degreeV=3, knotsU=ku, knotsV=kv,
+                                                multiplicitiesU=mlu, multiplicitiesV=mlv,
+                                                wireTags=[wire], wire3D=opts.trim == "3d")
+                    try:
+                        # OCC trims the surface by the curves only when the face is bound to the
+                        # model: if it cannot, use a filling for this patch instead
+                        occ.synchronize()
+                    except Exception:                  # noqa: BLE001
+                        occ.remove([(2, tag)])
+                        occ.synchronize()
+                        raise
+                    faces.append(tag)
+                    nfit += 1
+                    continue
+                except Exception:                      # noqa: BLE001 - fall back to a filling
+                    pass
+        inner = _constraint_points(V, F, idx, loops[p][0], inner, opts.interior_points, rng)
         pts = [occ.addPoint(*V[v]) for v in inner]
         try:
             faces.append(occ.addSurfaceFilling(loop, pointTags=pts, degree=opts.degree,
                                                numPointsOnCurves=opts.curve_points, maxDegree=opts.max_degree,
-                                               maxSegments=opts.max_segments, tol3d=opts.tol3d_rel * h))
+                                               maxSegments=opts.max_segments, tol3d=opts.tol3d_rel * h,
+                                               numIter=opts.num_iter, anisotropic=opts.anisotropic))
         except Exception as e:                       # noqa: BLE001 - the caller merges the patch
             raise FillError(p, f"could not build the face of patch {p} ({e})") from e
     occ.synchronize()
     if not assemble:
-        return {"volume_tag": [], "faces": faces, "n_faces": len(faces), "n_planar": nplane,
+        return {"volume_tag": [], "faces": faces, "n_faces": len(faces), "n_planar": nplane, "n_fitted": nfit,
                 "n_curves": len(chains), "n_corners": len(corners)}
     # one closed shell and one solid per connected piece of the surface (a design can have
     # several separate parts)
@@ -480,23 +860,40 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
     tol0 = gmsh.option.getNumber("Geometry.Tolerance")
     gmsh.option.setNumber("Geometry.Tolerance", opts.sew_rel * h)
     try:
+        if fit:
+            # fitted faces: sew the whole model (OCC's sewing of the surface loops leaves the
+            # fitted faces apart), then find each face again (sewing renumbers them) by its
+            # centre of mass
+            from scipy.spatial import cKDTree
+            centre = np.array([occ.getCenterOfMass(2, f) for f in faces])
+            occ.healShapes([], tolerance=opts.sew_rel * h, fixDegenerated=False, fixSmallEdges=False,
+                           fixSmallFaces=False, sewFaces=True, makeSolids=False)
+            occ.synchronize()
+            new = [t for _, t in gmsh.model.getEntities(2)]
+            if len(new) != len(faces):
+                raise RuntimeError(f"sewing the fitted faces changed their number ({len(faces)} -> {len(new)})")
+            cn = np.array([occ.getCenterOfMass(2, f) for f in new])
+            d, j = cKDTree(cn).query(centre)
+            if len(set(j.tolist())) != len(faces) or d.max() > opts.sew_rel * h * 10:
+                raise RuntimeError("could not match the sewn faces")
+            faces = [new[k] for k in j]
         for outer, voids in parts:
-            loops = [occ.addSurfaceLoop([faces[p] for p in np.flatnonzero(patch_comp == c)], sewing=True)
+            loops = [occ.addSurfaceLoop([faces[p] for p in np.flatnonzero(patch_comp == c)], sewing=not fit)
                      for c in [outer] + voids]
             vols.append(occ.addVolume(loops))
         occ.synchronize()
     finally:
         gmsh.option.setNumber("Geometry.Tolerance", tol0)
     vol = vols
-    return {"volume_tag": vol, "faces": faces, "n_faces": len(faces), "n_planar": nplane,
+    return {"volume_tag": vol, "faces": faces, "n_faces": len(faces), "n_planar": nplane, "n_fitted": nfit,
             "n_curves": len(chains), "n_corners": len(corners)}
 
 
-def _deviation(V, F, labels, faces, n_sample: int = 400) -> dict:
+def _deviation(V, F, labels, faces, n_sample: int = 400, h: float | None = None) -> dict:
     """Distance of sampled surface vertices to the smooth face of their patch, in units of the
     mean edge length."""
     from ._gmsh import gmsh
-    h = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+    h = h or float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
     vt = {}
     for t, f in enumerate(F):
         for v in f:
@@ -531,7 +928,7 @@ def _remove_free(vols):
 
 
 def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool = True,
-                boundary=None) -> dict:
+                boundary=None, planar=None) -> dict:
     """Write the closed triangle surface (V, F) as a STEP solid with smooth faces (in this
     process). ``boundary`` flags the vertices on the design-domain boundary. Raises
     RuntimeError if the solid fails a check (the caller writes a faceted STEP instead)."""
@@ -541,15 +938,23 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
     from .mesh import gmsh_session
     opts = opts or SmoothOptions()
     V, F = np.asarray(V, float), np.asarray(F, int)
-    seg = _Segmenter(V, F, opts, boundary)
+    seg = _Segmenter(V, F, opts, boundary, planar)
     labels = seg.run()
+    Vb, normals = V, None
+    if opts.faces == "fit":
+        # the faces are fitted to the surface after its patch boundaries are moved onto the
+        # smooth boundary curves (the checks below still compare with the original surface)
+        _, chains, _, _ = boundary_graph(V, F, labels)
+        h = opts.scale or float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+        Vb = snap_to_curves(V, F, chains, [fit_curve(V[ch], h) for ch in chains], seg.tb)
+        normals = _geometry(V, F)[0]
     ref = abs(mesh_volume(V, F))
     n_parts = len(solid_parts(V, F, _components(F, len(V))[F[:, 0]]))
     merged = 0
     with gmsh_session(), _quiet():
         while True:            # a face OpenCASCADE cannot fill: merge its patch into a neighbour
             try:
-                info = build_solid(V, F, labels, opts)
+                info = build_solid(Vb, F, labels, opts, normals=normals)
                 break
             except FillError as e:
                 new = seg.merge(labels, e.patch) if merged < opts.max_merges else None
@@ -571,7 +976,7 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
         if check and info["volume_error"] > opts.tol_volume:
             raise RuntimeError(f"smooth solid volume differs by {100 * info['volume_error']:.1f}% from the surface")
         if check:
-            info.update(_deviation(V, F, labels, info["faces"]))
+            info.update(_deviation(V, F, labels, info["faces"], h=opts.scale))
             if info["deviation_max"] > opts.tol_deviation:
                 raise RuntimeError(f"smooth faces deviate by up to {info['deviation_max']:.2f} edge lengths "
                                    "from the surface")
@@ -594,11 +999,14 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
 
 
 def smooth_step_isolated(path: str, V, F, opts: SmoothOptions | None = None, boundary=None,
-                         timeout: float = 300.0, sizes=(8.0, 6.0, 11.0)) -> dict:
+                         timeout: float = 300.0, sizes=(8.0, 6.0, 11.0), planar=None,
+                         mesh_check=None) -> dict:
     """:func:`smooth_step` in a child process, with a time limit: a crash or stall of
     OpenCASCADE cannot take the caller down. A failed attempt is repeated with another patch
-    size (``sizes`` x the mean edge length, unless ``opts.patch_size`` is set), which changes
-    every patch boundary. Raises RuntimeError when all attempts fail."""
+    size (``sizes`` x the length scale, unless ``opts.patch_size`` is set), which changes every
+    patch boundary. ``mesh_check(path) -> dict`` (with "ok" and "error"), if given, is run on
+    each written file; a file that fails it counts as a failed attempt. Raises RuntimeError
+    when all attempts fail."""
     import json
     import os
     import subprocess
@@ -608,13 +1016,15 @@ def smooth_step_isolated(path: str, V, F, opts: SmoothOptions | None = None, bou
     from dataclasses import asdict, replace
     opts = opts or SmoothOptions()
     V, F = np.asarray(V, float), np.asarray(F, int)
-    h = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+    h = opts.scale or float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
     tries = [opts] if opts.patch_size else [replace(opts, patch_size=k * h) for k in sizes]
     t_end = time.monotonic() + timeout
     errors = []
     with tempfile.TemporaryDirectory(prefix="adaptosop_step_") as tmp:
         data, out = os.path.join(tmp, "surface.npz"), os.path.join(tmp, "info.json")
-        np.savez(data, V=V, F=F, boundary=np.zeros(len(V), bool) if boundary is None else np.asarray(boundary, bool))
+        np.savez(data, V=V, F=F,
+                 boundary=np.zeros(len(V), bool) if boundary is None else np.asarray(boundary, bool),
+                 planar=np.zeros(0, bool) if planar is None else np.asarray(planar, bool))
         for i, o in enumerate(tries):
             left = t_end - time.monotonic()
             if left <= 1:
@@ -636,10 +1046,17 @@ def smooth_step_isolated(path: str, V, F, opts: SmoothOptions | None = None, bou
                 continue
             with open(out) as f:
                 info = json.load(f)
-            if "error" not in info:
-                info["attempts"] = i + 1
-                return info
-            errors.append(info["error"].strip() or "OpenCASCADE exception")
+            if "error" in info:
+                errors.append(info["error"].strip() or "OpenCASCADE exception")
+                continue
+            info["attempts"] = i + 1
+            if mesh_check is not None:
+                chk = mesh_check(path)
+                info["mesh_check"] = chk
+                if not chk.get("ok"):
+                    errors.append(f"the smooth STEP could not be meshed again ({chk.get('error')})")
+                    continue
+            return info
     raise RuntimeError("smooth STEP export failed: " + "; ".join(dict.fromkeys(errors)))
 
 
@@ -651,7 +1068,8 @@ def _main(argv) -> int:
     with open(os.path.join(tmp, "opts.json")) as f:
         opts = SmoothOptions(**json.load(f))
     try:
-        info = smooth_step(path, d["V"], d["F"], opts, boundary=d["boundary"])
+        planar = d["planar"] if len(d["planar"]) else None
+        info = smooth_step(path, d["V"], d["F"], opts, boundary=d["boundary"], planar=planar)
     except Exception as e:                           # noqa: BLE001 - reported to the parent
         info = {"error": str(e)}
     with open(os.path.join(tmp, "info.json"), "w") as f:

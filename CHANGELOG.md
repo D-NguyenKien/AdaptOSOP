@@ -2,6 +2,16 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## Unreleased
+
+### Fixed
+- **Lumpy smooth 3D STEP** ([#20](https://github.com/D-NguyenKien/AdaptOSOP/issues/20)): the curved faces were OpenCASCADE filling surfaces that matched their boundary curves only approximately. They are now bicubic B-spline surfaces fitted by least squares to the surface (as height fields over the mean plane of each patch) and trimmed by shared, least-squares-fitted boundary curves, onto which the surface is moved first; the patch boundaries are straightened, and a flat region on a face of the design domain is one plane face, holes included. Fillings remain the fallback for patches that cannot be fitted. On the FreeCAD bracket of the issue: 194 fitted and 8 plane faces, volume within 0.05 %, largest distance to the surface 0.14 edge lengths, and the solid meshes into 19 566 tetrahedra in 7 s.
+- Material that reaches the design-domain boundary only as a skin thinner than a quarter of an element is no longer exported: it gave slivers parallel to the domain face that the mesh check rejected.
+
+### Added
+- `export.refine` (default 1): Loop subdivision of the 3D surface (crease-aware at the domain faces, volume kept) before the STL and STEP are written, which removes most of the facet look of the STL.
+- `export.step_mesh_check` now checks every smooth STEP attempt, so a solid that does not mesh is retried with another patch size before the faceted STEP is written.
+
 ## 0.23.0 – 2026-12-21
 
 Ways to look at results (GitHub issues #12, #13, #14), and fixes for #8, #11, #16 and the rest of #17.

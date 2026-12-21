@@ -51,9 +51,15 @@ def test_export_falls_back_to_faceted_step_when_not_meshable(tmp_path, monkeypat
     from adaptosop import export as E
     m = M.structured_hex(8, 4, 4, 2.0, 1.0, 1.0)
     x = (m.centroids()[:, 1] < 0.6).astype(float)
-    monkeypatch.setattr(E, "step_mesh_check", lambda *a, **k: {"ok": False, "error": "stalled"})
-    monkeypatch.setattr("adaptosop.export_smooth.smooth_step_isolated", lambda *a, **k: {"n_faces": 6})
+    calls = []
+
+    def fake_check(*a, **k):
+        calls.append(a[0])
+        return {"ok": False, "error": "stalled"}
+    monkeypatch.setattr(E, "step_mesh_check", fake_check)
     r = E.export_design(m, x, str(tmp_path / "d"), E.ExportOptions(formats=("step",)))
+    # every smooth attempt (one per patch size, #20) is checked; all fail -> faceted STEP
+    assert len(calls) == 3
     assert r.curves == "faceted" and "stalled" in r.step_info["fallback"]
     assert open(r.files["step"]).read().count("FACETED_BREP") >= 1
 

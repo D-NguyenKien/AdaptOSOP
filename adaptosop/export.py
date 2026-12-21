@@ -51,6 +51,8 @@ class ExportOptions:
                                         # meets the domain boundary ("auto": 2 element sizes)
     step_mesh_check: float = 300.0  # 3D smooth STEP: mesh it again with Gmsh within this time (s);
                                     # if that fails, the faceted STEP is written (0: no check)
+    refine: int = 1             # 3D: Loop subdivision levels of the design surface (crease-aware,
+                                # each level halves the facet size; 0: the iso-surface as it is)
 
     def __post_init__(self):
         self.formats = tuple(self.formats)
@@ -64,6 +66,8 @@ class ExportOptions:
             raise ValueError("fillet must be a radius >= 0 or 'auto'")
         if self.iso != "volume" and not (isinstance(self.iso, (int, float)) and 0 < self.iso < 1):
             raise ValueError("iso must be between 0 and 1, or 'volume'")
+        if not isinstance(self.refine, int) or isinstance(self.refine, bool) or not 0 <= self.refine <= 3:
+            raise ValueError("refine must be an integer from 0 to 3")
 
 
 @dataclass
@@ -674,12 +678,49 @@ def _polyline(ids, V, run):
 
 
 # ----------------------------------------------------------------------------- 3D
+SKIN = 0.25             # 3D: material layers on the domain boundary thinner than this x their mesh
+                        # edges are removed (a thin skin cannot be meshed again; see #20)
+
+
+def _remove_skins(P, vals, tets, iso, rel=SKIN):
+    """Values with the thin skins of material on the design-domain boundary removed: a boundary
+    node above the iso level whose edges into the domain all leave the material within ``rel``
+    x their length (a layer much thinner than an element, nearly parallel to the boundary)
+    gets the largest value of its inner neighbours, which is below the level. Returns the new
+    values and the number of nodes changed."""
+    fl = np.concatenate([tets[:, list(f[:3])] for f in TET_FACES])
+    _, inv, cnt = np.unique(np.sort(fl, axis=1), axis=0, return_inverse=True, return_counts=True)
+    isb = np.zeros(len(P), bool)
+    isb[fl[cnt[inv.ravel()] == 1].ravel()] = True
+    E = np.concatenate([tets[:, [i, j]] for i in range(4) for j in range(i + 1, 4)])
+    E = np.unique(np.sort(E, axis=1), axis=0)
+    a, b = E[:, 0], E[:, 1]
+    m1, m2 = isb[a] & ~isb[b], isb[b] & ~isb[a]
+    bn, inn = np.r_[a[m1], b[m2]], np.r_[b[m1], a[m2]]
+    if len(bn) == 0:
+        return vals, 0
+    inside = vals >= iso
+    frac = np.where(inside[inn], np.inf,
+                    np.where(inside[bn], (vals[bn] - iso) / np.maximum(vals[bn] - vals[inn], 1e-300), 0.0))
+    reach = np.full(len(P), -np.inf)
+    np.maximum.at(reach, bn, frac)
+    skin = isb & inside & (reach >= 0) & (reach < rel)
+    if not skin.any():
+        return vals, 0
+    best = np.full(len(P), -np.inf)
+    np.maximum.at(best, bn, vals[inn])
+    vals = vals.copy()
+    vals[skin] = np.minimum(best[skin], iso - 1e-9)
+    return vals, int(skin.sum())
+
+
 def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0):
     """3D: watertight triangle surface (V, F) of the region rho >= iso, outward oriented."""
     opts = opts or ExportOptions()
     if mesh.dim != 3:
         raise ValueError("design_surface is for 3D meshes")
     iso, P, vals, tets = _iso_level(mesh, x, opts)
+    vals, n_skin = _remove_skins(P, vals, tets, iso)
     vals = np.where(np.abs(vals - iso) < 1e-12, iso + 1e-12, vals)
     inside = vals >= iso
     vs = _Verts(P, vals, iso)
@@ -741,6 +782,7 @@ def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None,
     V = _offset_surface(V, F, movable, onb, ends, P, vals, iso, offset)
     V, F, info = _remove_small_parts(V, F, opts.min_part, onb)
     info["iso"] = iso
+    info["skin_nodes"] = n_skin
     return V, F, info
 
 
@@ -1038,6 +1080,12 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
     if mesh.dim == 3:
         V, F, info = _volume_matched(lambda o, d: design_surface(mesh, x, o, d),
                                      lambda r: mesh_volume(r[0], r[1]), float(np.dot(x, v)), opts, h)
+        planar = np.asarray(info["on_boundary"], bool)[F].all(axis=1)
+        h_surf = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+        if opts.refine > 0:
+            # smoother STL and data for the smooth STEP (#20): crease smoothing and Loop subdivision
+            from .subdivision import refine_surface
+            V, F, planar = refine_surface(V, F, planar, levels=opts.refine)
         res.volume = mesh_volume(V, F)
         res.volume_fraction = res.volume / float(v.sum())
         res.n_triangles = len(F)
@@ -1051,21 +1099,19 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
         if "step" in opts.formats:
             res.files["step"] = base + ".step"
             if opts.step_surfaces == "smooth":
-                from .export_smooth import smooth_step_isolated
+                from .export_smooth import SmoothOptions, smooth_step_isolated
+                lc = opts.mesh_size or h
+                check = None
+                if opts.step_mesh_check > 0:
+                    def check(p):
+                        return step_mesh_check(p, lc, opts.step_mesh_check)
                 try:
-                    res.step_info = smooth_step_isolated(res.files["step"], V, F, boundary=info.get("on_boundary"),
-                                                         timeout=opts.smooth_timeout)
+                    res.step_info = smooth_step_isolated(res.files["step"], V, F, SmoothOptions(scale=h_surf),
+                                                         planar=planar, timeout=opts.smooth_timeout,
+                                                         mesh_check=check)
                     res.curves = "smooth"
                 except RuntimeError as e:
                     res.step_info = {"fallback": f"faceted STEP written: {e}"}
-                if res.curves == "smooth" and opts.step_mesh_check > 0:
-                    chk = step_mesh_check(res.files["step"], opts.mesh_size or float(np.median(mesh.element_size())),
-                                          opts.step_mesh_check)
-                    res.step_info["mesh_check"] = chk
-                    if not chk["ok"]:
-                        res.curves = "faceted"
-                        res.step_info["fallback"] = ("faceted STEP written: the smooth STEP could not be "
-                                                     f"meshed again ({chk['error']})")
             if res.curves == "faceted":
                 write_faceted_step(res.files["step"], V, F)
         return res
