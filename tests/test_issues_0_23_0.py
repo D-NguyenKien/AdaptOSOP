@@ -1,0 +1,35 @@
+# Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
+"""Fixes and features of 0.23.0 (GitHub issues #8, #11-#14, #16, #17)."""
+import numpy as np
+import pytest
+
+from adaptosop import mesh as M
+
+
+def _facet_angles(V, F):
+    n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    E = np.concatenate([np.sort(F[:, [0, 1]], 1), np.sort(F[:, [1, 2]], 1), np.sort(F[:, [2, 0]], 1)])
+    f = np.tile(np.arange(len(F)), 3)
+    o = np.lexsort(E.T[::-1])
+    E, f = E[o], f[o]
+    s = np.all(E[1:] == E[:-1], 1)
+    return np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", n[f[:-1][s]], n[f[1:][s]]), -1, 1)))
+
+
+def test_3d_smoothing_makes_the_surface_smoother():
+    # issue 16: a solid cylinder; smoothing must lower the facet angles and the radius error
+    from adaptosop.export import ExportOptions, design_surface, surface_check
+    m = M.generate(dict(type="box", L=20.0, W=20.0, H=20.0), h=1.5)
+    c = m.nodes[m.elements[:, :4]].mean(1)
+    x = (np.hypot(c[:, 1] - 10.0, c[:, 2] - 10.0) < 6.0).astype(float)
+    stats = {}
+    for s in (0, 10):
+        V, F, _ = design_surface(m, x, ExportOptions(smooth=s))
+        assert surface_check(F)["closed"] and surface_check(F)["oriented"]
+        r = np.hypot(V[:, 1] - 10.0, V[:, 2] - 10.0)
+        lat = (V[:, 0] > 1) & (V[:, 0] < 19)
+        stats[s] = (np.median(_facet_angles(V, F)), r[lat].std())
+        assert np.all(V[:, 0] > -1e-9) and np.all(V[:, 0] < 20 + 1e-9)   # stays in the domain
+    assert stats[10][0] < 0.6 * stats[0][0]
+    assert stats[10][1] < stats[0][1]

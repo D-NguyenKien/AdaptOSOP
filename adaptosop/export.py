@@ -13,8 +13,8 @@ The element densities are averaged to the mesh vertices and the solid region rho
 * 3D: marching tetrahedra (hexahedra are split into 24 tetrahedra about their face and body
   centres, so that neighbouring elements cut shared faces identically). The iso-surface is
   closed by the clipped boundary faces of the design domain, which gives a watertight,
-  consistently oriented triangle surface. It is smoothed (Taubin, domain-boundary vertices
-  fixed) and written as binary STL. The STEP file is a solid with smooth B-spline faces
+  consistently oriented triangle surface. It is smoothed (Taubin; vertices on the domain
+  boundary slide in it, moves that would fold a facet are undone) and written as binary STL. The STEP file is a solid with smooth B-spline faces
   (:mod:`adaptosop.export_smooth`: the surface is cut into patches, each fitted by a filling
   surface, and the faces are sewn); if that fails a check, or with
   ``step_surfaces="faceted"``, it is a faceted solid (one planar face per triangle).
@@ -233,6 +233,76 @@ def _offset(V, movable, ends, P, vals, iso, delta):
     t = np.einsum("ij,ij->i", V[idx] - A, D) / L ** 2
     t = np.clip(t + sgn * delta / L, T_CLAMP, 1 - T_CLAMP)
     V[idx] = A + t[:, None] * D
+    return V
+
+
+MAX_MOVE = 0.5          # 3D smoothing: a vertex moves at most this fraction of its mesh edge
+
+
+def _face_normals(V, F):
+    return np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+
+
+def _smooth_surface(V, F, nbrs, movable, onb, ends, P, passes, lam=0.5, mu=-0.53):
+    """Taubin smoothing of a 3D iso-surface. Vertices inside the design domain move freely
+    (a true low-pass filter), each at most MAX_MOVE x the length of its mesh edge from where
+    it started; vertices on the domain boundary slide along their mesh edge, so they stay on
+    the boundary. Moves that flip a facet are undone (no folds)."""
+    if passes <= 0 or not movable.any():
+        return V
+    V0 = V
+    free = movable & ~onb
+    idx = np.flatnonzero(movable)
+    pos = np.full(len(V), -1)
+    pos[idx] = np.arange(len(idx))
+    rows = np.concatenate([np.full(len(nbrs[i]), k) for k, i in enumerate(idx)])
+    cols = np.concatenate([nbrs[i] for i in idx])
+    cnt = np.maximum([len(nbrs[i]) for i in idx], 1).astype(float)
+    A, B = P[ends[idx, 0]], P[ends[idx, 1]]
+    D = B - A
+    DD = np.maximum(np.einsum("ij,ij->i", D, D), 1e-300)
+    cap = MAX_MOVE * np.sqrt(DD)
+    fr = free[idx]
+    V = V.copy()
+    for _ in range(passes):
+        for f in (lam, mu):
+            avg = np.zeros((len(idx), V.shape[1]))
+            np.add.at(avg, rows, V[cols])
+            Vn = V[idx] + f * (avg / cnt[:, None] - V[idx])
+            t = np.clip(np.einsum("ij,ij->i", Vn - A, D) / DD, T_CLAMP, 1 - T_CLAMP)
+            on_edge = A + t[:, None] * D
+            d = Vn - V0[idx]
+            n = np.linalg.norm(d, axis=1)
+            sc = np.minimum(1.0, cap / np.maximum(n, 1e-300))
+            Vn = np.where(fr[:, None], V0[idx] + d * sc[:, None], on_edge)
+            V[idx] = Vn
+    # undo the moves around facets that flipped (or became degenerate)
+    n0 = _face_normals(V0, F)
+    for _ in range(10):
+        n1 = _face_normals(V, F)
+        bad = np.einsum("ij,ij->i", n0, n1) <= 0.05 * np.einsum("ij,ij->i", n0, n0)
+        if not bad.any():
+            break
+        reset = np.unique(F[bad])
+        V[reset] = V0[reset]
+    return V
+
+
+def _offset_surface(V, F, movable, onb, ends, P, vals, iso, delta):
+    """Grow (delta > 0) or shrink the 3D region by the length ``delta``: vertices inside the
+    domain move along the outward vertex normal, those on the domain boundary along their
+    mesh edge (:func:`_offset`). Used to restore the volume after smoothing."""
+    if delta == 0 or not movable.any():
+        return V
+    V = _offset(V, movable & onb, ends, P, vals, iso, delta)
+    free = np.flatnonzero(movable & ~onb)
+    if len(free):
+        fn = _face_normals(V, F)
+        vn = np.zeros_like(V)
+        for k in range(3):
+            np.add.at(vn, F[:, k], fn)
+        vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-300)[:, None]
+        V[free] = V[free] + delta * vn[free]
     return V
 
 
@@ -483,8 +553,9 @@ def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None,
     F = np.array(F, int).reshape(-1, 3)
     if len(F) == 0:
         raise ValueError("no material above the iso level")
-    # smoothing: crossing points slide along their mesh edges (those on the domain boundary
-    # stay in it); neighbours on the domain boundary are only those on the boundary as well
+    # smoothing: crossing points inside the domain move freely, those on the domain boundary
+    # slide along their mesh edges (so they stay in it); neighbours of a domain-boundary
+    # vertex are only those on the boundary as well
     onb = np.zeros(len(V), bool)
     for k, idx in vs.ids.items():
         if k[0] == "n" or (k[1] in boundary_pts and k[2] in boundary_pts):
@@ -500,7 +571,8 @@ def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None,
     nbrs = [np.array(n, int) for n in nb]
     movable = is_edge & np.array([len(n) > 0 for n in nbrs])
     ends = np.array(vs.ends)
-    V = _offset(_taubin(V, nbrs, movable, opts.smooth, ends, P), movable, ends, P, vals, iso, offset)
+    V = _smooth_surface(V, F, nbrs, movable, onb, ends, P, opts.smooth)
+    V = _offset_surface(V, F, movable, onb, ends, P, vals, iso, offset)
     V, F, info = _remove_small_parts(V, F, opts.min_part, onb)
     info["iso"] = iso
     return V, F, info
