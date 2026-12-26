@@ -49,23 +49,49 @@ def cantilever_problem(dim: int, n: int):
     return TopologyProblem(m, mat, cantilever_loadcase(m, L), passive_solid=pad), L, h
 
 
+def _n_parts(mesh) -> int:
+    """Number of element-connected parts of a mesh."""
+    import scipy.sparse as sp
+    from scipy.sparse.csgraph import connected_components
+    E = mesh.elements
+    A = sp.csr_matrix((np.ones(E.size), (np.repeat(np.arange(len(E)), E.shape[1]), E.ravel())),
+                      shape=(len(E), mesh.n_nodes))
+    return int(connected_components(A @ A.T, directed=False)[0])
+
+
+def _reanalysis(mesh, mat, L):
+    """Compliance of the re-meshed design, or None when the design falls apart into several
+    parts: a part without a support makes the model singular (the coarse quick 3D design loses
+    its thin members and has a separate piece at the load)."""
+    if _n_parts(mesh) > 1:
+        return None
+    return solve(mesh, mat, cantilever_loadcase(mesh, L)).compliance
+
+
+def _ratio(a, b):
+    return None if a is None else a / b
+
+
 def _case(dim: int, n: int, outdir: str, check_step: bool):
     prob, L, h = cantilever_problem(dim, n)
     r = run_simp(prob, SIMPOptions(volfrac=0.3, rmin=3.0 * h, projection=True,
                                    max_iter=300 if dim == 2 else 200))
-    res = export_design(prob.mesh, r.xphys, os.path.join(outdir, f"cantilever_{dim}d"), ExportOptions())
+    # refine=0: the STL keeps the surface of the export, without the Loop subdivision of 0.23.1;
+    # the volume mesh of an STL keeps its surface triangles, and the subdivided surface (4 times
+    # the triangles) gives a re-analysis model of 150 000 nodes on the quick 3D mesh
+    res = export_design(prob.mesh, r.xphys, os.path.join(outdir, f"cantilever_{dim}d"), ExportOptions(refine=0))
     mat = prob.material
     if dim == 2:     # the 2D STEP face, meshed with quadratic triangles
         mm = M.generate({"type": "cad_file", "path": res.files["step_2d"]}, h=h / 2, order=2)
     else:            # the STL surface, filled with quadratic tetrahedra
         mm = M.generate({"type": "stl_file", "path": res.files["stl"]}, h=h, order=2)
-    c_re = solve(mm, mat, cantilever_loadcase(mm, L)).compliance
+    c_re = _reanalysis(mm, mat, L)
     out = {"n_elements": int(prob.mesh.n_elements), "compliance_design": r.compliance,
            "grayness": r.grayness, "design_volume_fraction": res.design_volume_fraction,
            "export_volume_fraction": res.volume_fraction, "threshold": res.iso,
            "remesh_volume_fraction": float(mm.measures().sum() / prob.mesh.measures().sum()),
            "remesh_elements": int(mm.n_elements), "remesh_type": mm.etype,
-           "compliance_reanalysis": c_re, "compliance_ratio": c_re / r.compliance,
+           "compliance_reanalysis": c_re, "compliance_ratio": _ratio(c_re, r.compliance),
            "n_parts": res.n_parts, "n_holes": res.n_holes, "n_triangles": res.n_triangles,
            "curves": res.curves, "files": {k: os.path.basename(v) for k, v in res.files.items()}}
     if dim == 3:
@@ -73,7 +99,7 @@ def _case(dim: int, n: int, outdir: str, check_step: bool):
         mq = M.quadratic(prob.mesh)
         xt = np.where(r.xphys >= res.iso, 1.0, 1e-9)
         out["compliance_thresholded_hex20"] = solve(mq, mat, cantilever_loadcase(mq, L), scale=xt).compliance
-        out["reanalysis_over_hex20"] = c_re / out["compliance_thresholded_hex20"]
+        out["reanalysis_over_hex20"] = _ratio(c_re, out["compliance_thresholded_hex20"])
     V, F = read_stl(res.files["stl"])
     chk = surface_check(F)
     out["stl_closed"], out["stl_oriented"] = chk["closed"], chk["oriented"]
@@ -85,10 +111,10 @@ def _case(dim: int, n: int, outdir: str, check_step: bool):
         # the STEP solid meshed again (smooth faces, or the faceted fallback when Gmsh cannot
         # mesh them) and re-analysed like the STL
         ms = M.generate({"type": "cad_file", "path": res.files["step"]}, h=h, order=2)
-        c_step = solve(ms, mat, cantilever_loadcase(ms, L)).compliance
+        c_step = _reanalysis(ms, mat, L)
         out["step_remesh_elements"] = int(ms.n_elements)
         out["step_remesh_volume_fraction"] = float(ms.measures().sum() / prob.mesh.measures().sum())
-        out["step_compliance_ratio"] = c_step / r.compliance
+        out["step_compliance_ratio"] = _ratio(c_step, r.compliance)
     return out, prob, r, (V, F)
 
 
@@ -117,8 +143,10 @@ def _plot(path, cases):
     ax.set_box_aspect((4, 1, 1), zoom=1.0)
     ax.view_init(28, -62)
     ax.set_axis_off()
-    ax.set_title(f"3D exported STL ({o3['n_triangles']} triangles)\nre-analysis / design compliance = "
-                 f"{o3['compliance_ratio']:.3f}")
+    cr = o3["compliance_ratio"]
+    ax.set_title(f"3D exported STL ({o3['n_triangles']} triangles)\n" +
+                 (f"re-analysis / design compliance = {cr:.3f}" if cr is not None else
+                  f"{o3['n_parts']} separate parts: not re-analysed"))
     viz.save(fig, path)
 
 
@@ -140,12 +168,11 @@ def export_reanalysis(level: str = "full", outdir=None):
     ok &= all(abs(o["export_volume_fraction"] / o["design_volume_fraction"] - 1) < 0.01 for o in (o2, o3))
     ok &= o2["stl_volume_error"] < 0.01         # STL of the extruded CAD solid
     ok &= abs(o2["remesh_volume_fraction"] / o2["export_volume_fraction"] - 1) < 0.01   # STEP face re-meshed
-    ok &= abs(o2["compliance_ratio"] - 1) < (0.05 if full else 0.10)
+    ok &= o2["compliance_ratio"] is not None and abs(o2["compliance_ratio"] - 1) < (0.05 if full else 0.10)
     if full:
         # smooth STEP: B-spline faces fitted to the surface; faceted fallback: the same surface
         ok &= o3["step_volume_error"] < (0.02 if o3["curves"] == "smooth" else 1e-6)
-        ok &= abs(o3["compliance_ratio"] - 1) < 0.10
-        ok &= abs(o3["step_compliance_ratio"] - 1) < 0.10
+        ok &= all(o3[k] is not None and abs(o3[k] - 1) < 0.10 for k in ("compliance_ratio", "step_compliance_ratio"))
     return {"metrics": {"2d": o2, "3d": o3}, "figures": [path] if path else [], "passed": bool(ok),
             "criterion": "STL closed and consistently oriented; exported volume within 1% of the design; "
                          "files read back: 2D STEP face re-meshed and 2D STL (of the extruded CAD solid) "

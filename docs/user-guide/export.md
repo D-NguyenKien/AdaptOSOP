@@ -164,7 +164,7 @@ The adaptive mesh is fine along the material boundary, where the contour is extr
 
 ## Accuracy
 
-The `cad_export_reanalysis` benchmark exports SIMP cantilevers and analyses the exported files again with a new mesh, using the same supports and load:
+The `cad_export_reanalysis` benchmark exports SIMP cantilevers (with `refine: 0`, see below) and analyses the exported files again with a new mesh, using the same supports and load:
 
 | Case | Exported volume / design | Re-analysis compliance / design compliance |
 |---|---|---|
@@ -173,6 +173,9 @@ The `cad_export_reanalysis` benchmark exports SIMP cantilevers and analyses the 
 | 3D, the same → STEP solid filled with tet10 | 0.999 | **0.93** |
 
 The exported design is slightly stiffer than the density design, because the density design still contains some intermediate densities, which SIMP penalizes. The files read back with the exported geometry: the re-meshed 2D STEP face within 0.1% of the exported area, the STL of the extruded 2D solid within 0.3% of its volume, and the 3D STEP solid exactly. For this design the smooth 3D STEP solid could not be meshed by Gmsh, so the export wrote the faceted solid (see `step_mesh_check`).
+
+!!! note "Re-analysing an STL"
+    The volume mesh of an `stl_file` keeps the triangles of the STL surface. The default `refine: 1` gives the STL 4 times the triangles of the iso-surface, so a model meshed from it can be large: about 150 000 nodes of tet10 for the 3D cantilever above on 24 × 6 × 6 elements, too much for a direct solver on a small computer. For a re-analysis, export with `"refine": 0`, or mesh the STEP solid (`cad_file`), whose element size is set by `mesh.h`.
 
 !!! warning "Resolution"
     The exported shape is only as good as the density field. Members must be **about three elements thick or more**. In a coarse 3D study, 24 × 6 × 6 elements with members one or two elements thick, the exported design was 54% more compliant than the density design, because the averaging to nodes thins these members; on 32 × 8 × 8 elements the difference was within 5%. Check the exported design: re-analyse it (below), and inspect thin members.

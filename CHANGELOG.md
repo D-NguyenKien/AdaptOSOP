@@ -16,6 +16,7 @@ Very smooth design export for 3D printing and assembly CAD; fix for GitHub issue
 
 ### Fixed
 - **Gmsh 5:** Gmsh 5.0 rejects B-spline faces trimmed by 3D curves, so with Gmsh 5 every fitted face of the smooth 3D STEP fell back to a filling surface (0.23.1). A face that cannot be trimmed by its 3D curves is now trimmed by their images in the parameter plane of the surface. Bracket of #20 with Gmsh 5.0.0: 192 fitted and 22 plane faces, volume within 0.05 %, re-meshable.
+- The `cad_export_reanalysis` benchmark exports with `refine: 0` again: with the Loop-subdivided STL of 0.23.1, the tet10 model meshed from the STL had 150 000 nodes on the quick 3D mesh, and its direct solve ran out of memory on the CI runner. The export guide says how to re-analyse an STL. A re-meshed design that falls apart into several parts (the coarse quick 3D design has a separate piece at the load) is no longer solved: its model is singular, and the benchmark reported a meaningless compliance for it.
 - Smooth 3D STEP: triangles on a curved face of the design domain (a bolt hole the design touches) were treated as a plane, so a curved strip with a hole could become a plane face and give an invalid solid. Only flat patches become plane faces now, and patches with holes that are not flat are merged.
 
 ## 0.23.1 – 2026-12-26
