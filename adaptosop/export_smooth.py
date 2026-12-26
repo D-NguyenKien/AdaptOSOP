@@ -786,6 +786,24 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
     return _build_solid(V, F, labels, opts, assemble, normals, flip, fill, True)
 
 
+
+def _uv_wire(occ, seq, quv, chains):
+    """The boundary of a fitted patch as a wire in its (u, v) parameter plane (z = 0)."""
+    cpt = {}
+
+    def p2(v, q):
+        if v not in cpt:
+            cpt[v] = occ.addPoint(q[0], q[1], 0.0)
+        return cpt[v]
+
+    c2 = []
+    for (ci, fwd), q in zip(seq, quv):
+        ch = chains[ci] if fwd else chains[ci][::-1]
+        ends = (p2(ch[0], q[0]), p2(ch[-1], q[-1]))
+        mid = [occ.addPoint(x, y, 0.0) for x, y in q[1:-1]]
+        c2.append(occ.addLine(*ends) if not mid else occ.addSpline([ends[0], *mid, ends[1]]))
+    return occ.addWire(c2)
+
 def _build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True, normals=None,
                  flip: bool = False, fill=frozenset(), careful: bool = True) -> dict:
     """Build the smooth solid in the active Gmsh session (OCC kernel). Returns the volume tag,
@@ -871,29 +889,23 @@ def _build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool
                         nv = len(ctrl) // mu
                         ctrl = ctrl.reshape(nv, mu, 3).transpose(1, 0, 2).reshape(-1, 3)
                         mu, tu, tv = nv, tv, tu
+                        quv = [q[:, ::-1] for q in quv]
                     ku, mlu = _occ_knots(tu)
                     kv, mlv = _occ_knots(tv)
                     pts = [occ.addPoint(*q) for q in ctrl]
-                    if opts.trim == "3d":
-                        wire = loop
-                    else:
-                        cpt = {}
-
-                        def p2(v, q):
-                            if v not in cpt:
-                                cpt[v] = occ.addPoint(q[0], q[1], 0.0)
-                            return cpt[v]
-
-                        c2 = []
-                        for (ci, fwd), q in zip(seq, quv):
-                            ch = chains[ci] if fwd else chains[ci][::-1]
-                            ends = (p2(ch[0], q[0]), p2(ch[-1], q[-1]))
-                            mid = [occ.addPoint(x, y, 0.0) for x, y in q[1:-1]]
-                            c2.append(occ.addLine(*ends) if not mid else occ.addSpline([ends[0]] + mid + [ends[1]]))
-                        wire = occ.addWire(c2)
-                    tag = occ.addBSplineSurface(pts, mu, degreeU=3, degreeV=3, knotsU=ku, knotsV=kv,
-                                                multiplicitiesU=mlu, multiplicitiesV=mlv,
-                                                wireTags=[wire], wire3D=opts.trim == "3d")
+                    tag = None
+                    # trimmed by the 3D curves, or by their (u, v) images: Gmsh 5 rejects every
+                    # 3D wire, so a face that cannot be trimmed in 3D is trimmed in (u, v)
+                    for trim in dict.fromkeys((opts.trim, "2d")):
+                        try:
+                            tag = occ.addBSplineSurface(pts, mu, degreeU=3, degreeV=3, knotsU=ku, knotsV=kv,
+                                                        multiplicitiesU=mlu, multiplicitiesV=mlv,
+                                                        wireTags=[_uv_wire(occ, seq, quv, chains) if trim == "2d"
+                                                                  else loop], wire3D=trim == "3d")
+                            break
+                        except Exception:              # noqa: BLE001 - try the next trimming
+                            if trim == "2d":
+                                raise
                     if careful:
                         try:
                             # OCC trims the surface by the curves only when the face is bound to

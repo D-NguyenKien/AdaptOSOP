@@ -15,6 +15,7 @@ Very smooth design export for 3D printing and assembly CAD; fix for GitHub issue
 - The smooth 3D STEP is built faster: sparse least-squares fits of the B-spline faces, and the trimmed faces are checked by OpenCASCADE once after all faces are made (with a rebuild only when one fails). Bracket of #20: 41 s instead of 71 s.
 
 ### Fixed
+- **Gmsh 5:** Gmsh 5.0 rejects B-spline faces trimmed by 3D curves, so with Gmsh 5 every fitted face of the smooth 3D STEP fell back to a filling surface (0.23.1). A face that cannot be trimmed by its 3D curves is now trimmed by their images in the parameter plane of the surface. Bracket of #20 with Gmsh 5.0.0: 192 fitted and 22 plane faces, volume within 0.05 %, re-meshable.
 - Smooth 3D STEP: triangles on a curved face of the design domain (a bolt hole the design touches) were treated as a plane, so a curved strip with a hole could become a plane face and give an invalid solid. Only flat patches become plane faces now, and patches with holes that are not flat are merged.
 
 ## 0.23.1 – 2026-12-26
