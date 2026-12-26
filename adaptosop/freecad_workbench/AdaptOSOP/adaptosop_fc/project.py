@@ -8,7 +8,7 @@ A *study* is a plain dict that the workbench fills from its document objects:
      "mesh": {"h": 4.0},
      "problem": "compliance" | "compliance_stress" | "volume_stress",
      "volfrac": 0.3, "stress_limit": 150.0, "rmin": None, "method": "auto",
-     "max_iter": 100, "export": True, "adaptive": True,
+     "max_iter": 100, "export": True, "very_smooth": False, "adaptive": True,
      "supports": [{"name": "Support", "points": [[x, y, z], ...], "components": [0, 1, 2]}],
      "loads": [{"name": "Load", "points": [...], "type": "force", "vector": [0, 0, -1000], "area": 400.0}
                | {"name": "Pressure", "points": [...], "type": "pressure", "value": 1.5}]}
@@ -121,6 +121,8 @@ def build_project(study: dict) -> dict:
         opt["adaptive"] = False
     if study.get("export", True):
         opt["export"] = {"formats": ["step", "stl"]}
+        if study.get("very_smooth"):
+            opt["export"]["very_smooth"] = True   # also design_smooth.step / .stl
     return {
         "name": safe_name(study.get("name", "study"), set()),
         "description": f"FreeCAD study: {PROBLEMS[p]}",
@@ -155,6 +157,10 @@ def summary(results: dict) -> list:
     if ex:
         lines.append(f"design exported: {', '.join(ex.get('files', {}).values())} "
                      f"({ex.get('curves', '')} STEP, volume fraction {ex.get('volume_fraction', 0):.3f})")
+    es = r.get("export_smooth") or {}
+    if es:
+        lines.append(f"very smooth design: {', '.join(es.get('files', {}).values())} "
+                     f"({es.get('curves', '')} STEP, volume fraction {es.get('volume_fraction', 0):.3f})")
     if results.get("runtime_s") is not None:
         lines.append(f"run time: {results['runtime_s']:.0f} s")
     return lines

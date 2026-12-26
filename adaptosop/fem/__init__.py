@@ -1,10 +1,10 @@
 # Copyright (c) 2026 D. Nguyen Kien. Part of AdaptOSOP, released under the MIT License (see LICENSE).
 from .elements import element_B, element_dofs, element_stiffness
-from .post import element_stress, nodal_average, summarize, von_mises
+from .post import element_stress, nodal_average, nodal_stress, summarize, von_mises
 from .solver import Assembler, FEResult, assemble_loads, dirichlet_dofs, solve, solve_system
 
 __all__ = [
     "Assembler", "FEResult", "assemble_loads", "dirichlet_dofs", "solve", "solve_system",
     "element_B", "element_dofs", "element_stiffness",
-    "element_stress", "nodal_average", "summarize", "von_mises",
+    "element_stress", "nodal_average", "nodal_stress", "summarize", "von_mises",
 ]

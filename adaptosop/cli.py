@@ -34,6 +34,13 @@ def cmd_run(a):
             o["adaptive"] = False
         elif not isinstance(o.get("adaptive"), dict):
             o["adaptive"] = True
+    if getattr(a, "very_smooth", None) is not None:
+        o = p.get("optimization") or {}
+        if o.get("type") == "topology":
+            ex = o.get("export")
+            ex = dict(ex) if isinstance(ex, dict) else {}
+            ex["very_smooth"] = True if a.very_smooth == "default" else float(a.very_smooth)
+            o["export"] = ex
     out = a.output or os.path.join("results", p["name"])
     from .workflow import RunError
     try:
@@ -60,6 +67,31 @@ def cmd_run(a):
     if note:
         print(note)
     print(f"results written to {out}/")
+    if _ask_very_smooth(a, r):
+        from .workflow import export_result_very_smooth
+        try:
+            sm = export_result_very_smooth(out)
+            for f in sm["files"].values():
+                print(f"written {os.path.join(out, f)}")
+        except Exception as exc:                     # noqa: BLE001 - the run itself succeeded
+            print(f"the very smooth export failed: {exc}", file=sys.stderr)
+
+
+def _ask_very_smooth(a, r: dict) -> bool:
+    """After a 3D topology run with design files, in a terminal: ask whether to write the very
+    smooth design (design_smooth.step / .stl) as well. Not asked with --quiet or --no-ask, when
+    not in a terminal, or when the run wrote it already."""
+    ex = r.get("export")
+    if not ex or ex.get("dim") != 3 or r.get("export_smooth") or a.quiet or getattr(a, "no_ask", False):
+        return False
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
+    try:
+        ans = input("Also write a very smooth design (design_smooth.step / .stl) for 3D printing or "
+                    "assembly CAD? It takes a few minutes. [y/N] ")
+    except EOFError:
+        return False
+    return ans.strip().lower() in ("y", "yes")
 
 
 def iteration_limit_note(r: dict, ad: dict | None = None) -> str:
@@ -137,6 +169,21 @@ def cmd_export(a):
     pj = os.path.join(os.path.dirname(vtu), "project.json")
     if thickness is None and os.path.exists(pj):
         thickness = float(json.load(open(pj)).get("material", {}).get("thickness", 1.0))
+    if a.very_smooth is not None:
+        from .workflow import export_result_very_smooth
+        radius = None if a.very_smooth == "default" else float(a.very_smooth)
+        try:
+            s = export_result_very_smooth(src, radius, formats=tuple(a.formats), output=a.output)
+        except (FileNotFoundError, ValueError) as exc:
+            sys.exit(str(exc))
+        base = a.output or os.path.join(os.path.dirname(os.path.abspath(vtu)), "design")
+        for f in s["files"].values():
+            print(f"written {os.path.join(os.path.dirname(base) or '.', f)}")
+        sm = s.get("smoothing") or {}
+        print(f"very smooth design: volume fraction {s['volume_fraction']:.4f} (design "
+              f"{s['design_volume_fraction']:.4f}), {s['n_parts']} part(s), blending radius "
+              f"{sm.get('radius', radius)} element sizes")
+        return
     iso = a.iso if a.iso == "volume" else float(a.iso)
     opts = ExportOptions(iso=iso, smooth=a.smooth, min_part=a.min_part, formats=tuple(a.formats),
                          step_surfaces="faceted" if a.faceted else "smooth")
@@ -295,6 +342,11 @@ def main(argv=None):
                     help="topology optimization on a uniform mesh (default: adaptive mesh where available)")
     ad.add_argument("--adaptive", dest="adaptive", action="store_true",
                     help="require the adaptive mesh (an error where it is not available)")
+    r.add_argument("--very-smooth", nargs="?", const="default", metavar="RADIUS",
+                   help="3D topology: also write design_smooth.step / .stl, the very smooth design for 3D "
+                        "printing and assembly CAD (densities blended over RADIUS element sizes, default 2.5)")
+    r.add_argument("--no-ask", action="store_true",
+                   help="do not ask about the very smooth design after a 3D topology run")
     r.set_defaults(fn=cmd_run)
     m = sub.add_parser("mesh", help="mesh a geometry spec (JSON file or string)")
     m.add_argument("spec")
@@ -323,6 +375,9 @@ def main(argv=None):
     e.add_argument("--faceted", action="store_true", help="3D: faceted STEP (one planar face per triangle) "
                    "instead of smooth B-spline faces")
     e.add_argument("--thickness", type=float, help="2D: extrusion thickness (default: material thickness)")
+    e.add_argument("--very-smooth", nargs="?", const="default", metavar="RADIUS",
+                   help="write only the very smooth design <output>_smooth.step / .stl (for 3D printing and "
+                        "assembly CAD): densities blended over RADIUS element sizes (default 2.5)")
     e.add_argument("-o", "--output", help="output path without extension (default: <folder>/design)")
     e.set_defaults(fn=cmd_export)
     v = sub.add_parser("validate", help="check a project file without solving it")

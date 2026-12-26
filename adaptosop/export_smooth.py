@@ -189,7 +189,7 @@ class _Segmenter:
         for r in range(region.max() + 1):
             idx = np.flatnonzero(region == r)
             # a flat region on a face of the design domain becomes one plane face (with holes)
-            k = 1 if self.tb[idx].all() else max(1, int(round(self.a[idx].sum() / self.size ** 2)))
+            k = 1 if self._plane(idx) else max(1, int(round(self.a[idx].sum() / self.size ** 2)))
             seeds = self._fps(idx, k)
             mask = region == r
             lab, _ = self._dijkstra(seeds, mask)
@@ -231,6 +231,15 @@ class _Segmenter:
             merged = self.merge(labels, p)
             if merged is not None:
                 labels = merged
+        # tiny patches cut off by sharp edges (a few triangles folded at a crease) would become
+        # tiny faces that stall the meshing of the solid: merge them across the sharp edge
+        area = np.bincount(labels, self.a)
+        for p in np.argsort(area):
+            if area[p] >= 0.05 * small or not np.any(labels == p):
+                continue
+            merged = self.merge(labels, p, turn=False, across=True)
+            if merged is not None:
+                labels = merged
         labels = self.straighten(labels)
         return np.unique(labels, return_inverse=True)[1].ravel()
 
@@ -261,21 +270,39 @@ class _Segmenter:
                 break
         return labels
 
-    def merge(self, labels, p, turn: bool = True):
-        """Labels with patch ``p`` merged into the neighbour (across a non-feature edge) with the
-        longest common boundary for which the merged patch is valid; None if there is none."""
+    def merge(self, labels, p, turn: bool = True, across: bool = False):
+        """Labels with patch ``p`` merged into the neighbour (across a non-feature edge, or any
+        edge if ``across``; curved neighbours first) with the longest common boundary for which
+        the merged patch is valid; None if there is none."""
         la, lb = labels[self.et[:, 0]], labels[self.et[:, 1]]
-        on = ((la == p) != (lb == p)) & ~self.feature
+        on = ((la == p) != (lb == p)) & (True if across else ~self.feature)
         if not on.any():
             return None
         nb = np.where(la[on] == p, lb[on], la[on])
         cand, cnt = np.unique(nb, return_counts=True)
-        for q in cand[np.argsort(-cnt)]:
+        if across:                  # a curved piece must not make a plane face curved
+            flat = np.array([self._plane(np.flatnonzero(labels == q)) for q in cand])
+            order = np.lexsort((-cnt, flat))
+            if not self._plane(np.flatnonzero(labels == p)):
+                order = order[~flat[order]]
+        else:
+            order = np.argsort(-cnt)
+        for q in cand[order]:
             new = labels.copy()
             new[labels == p] = q
             if self._ok(new, q, turn):
                 return new
         return None
+
+    def _plane(self, idx) -> bool:
+        """Do the triangles ``idx`` lie in one plane of the design domain? (All on the domain
+        boundary, with one normal: the triangles on a curved domain face, such as a hole, are
+        patches like the others.)"""
+        if len(idx) == 0 or not self.tb[idx].all():
+            return False
+        nm = (self.n[idx] * self.a[idx, None]).sum(axis=0)
+        nm /= max(np.linalg.norm(nm), 1e-300)
+        return bool(np.min(self.n[idx] @ nm) > 0.9995)
 
     def _ok(self, labels, p, turn: bool = True) -> bool:
         idx = np.flatnonzero(labels == p)
@@ -293,13 +320,14 @@ class _Segmenter:
         inner = ue[cnt == 2]
         bnd = ue[cnt == 1]
         nv = len(np.unique(self.F[idx]))
-        if nv - len(ue) + len(idx) != 1 and not self.tb[idx].all():    # Euler characteristic of a disk
+        plane = self._plane(idx)
+        if nv - len(ue) + len(idx) != 1 and not plane:    # Euler characteristic of a disk
             return False
         bv = self.E[bnd].ravel()
         _, vc = np.unique(bv, return_counts=True)
         if np.any(vc != 2):                         # the boundary touches itself
             return False
-        if self.tb[idx].all():                      # plane face: connected, holes allowed
+        if plane:                                   # plane face: connected, holes allowed
             return _connected(idx, self.et, self.feature)
         # one boundary loop: |boundary edges| == |boundary vertices| and connected
         if len(bnd) != len(np.unique(bv)):
@@ -629,15 +657,21 @@ def fit_height_surface(uvP, wP, uvQ, wQ, h, w_curve=100.0, bend=0.1):
     lo, hi = lo - pad, hi + pad
     su, sv = (int(np.clip(np.ceil((hi[i] - lo[i]) / h), 1, 60)) for i in (0, 1))
     tu, tv = _clamped_knots(lo[0], hi[0], su, 3), _clamped_knots(lo[1], hi[1], sv, 3)
-    Bu, Bv = _basis(uv[:, 0], tu, 3), _basis(uv[:, 1], tv, 3)
+    from scipy import sparse
+    from scipy.interpolate import BSpline
+    from scipy.sparse.linalg import spsolve
+    Bu = BSpline.design_matrix(np.clip(uv[:, 0], tu[3], tu[-4]), tu, 3).tocsr()
+    Bv = BSpline.design_matrix(np.clip(uv[:, 1], tv[3], tv[-4]), tv, 3).tocsr()
     mu, mv = Bu.shape[1], Bv.shape[1]
-    A = (Bv[:, :, None] * Bu[:, None, :]).reshape(len(uv), mu * mv)
+    # row-wise tensor product: A[p, j * mu + i] = Bv[p, j] Bu[p, i] (sparse: 16 entries a row)
+    A = sparse.csr_matrix((sparse.kron(Bv, np.ones((1, mu))).multiply(sparse.kron(np.ones((1, mv)), Bu))))
     wt = np.r_[np.ones(len(uvP)), np.full(len(uvQ), w_curve)]
-    Du, Dv = _second_diff(mu), _second_diff(mv)
-    R = np.vstack([np.kron(np.eye(mv), Du), np.kron(Dv, np.eye(mu))]) * bend
-    M = np.vstack([A * wt[:, None], R])
-    rhs = np.r_[np.r_[wP, wQ] * wt, np.zeros(len(R))]
-    W = np.linalg.lstsq(M, rhs, rcond=None)[0].reshape(mv, mu)
+    Du, Dv = sparse.csr_matrix(_second_diff(mu)), sparse.csr_matrix(_second_diff(mv))
+    R = sparse.vstack([sparse.kron(sparse.eye(mv), Du), sparse.kron(Dv, sparse.eye(mu))]) * bend
+    M = sparse.vstack([sparse.diags(wt) @ A, R]).tocsr()
+    rhs = np.r_[np.r_[wP, wQ] * wt, np.zeros(R.shape[0])]
+    # normal equations (the bending rows make them positive definite)
+    W = np.asarray(spsolve((M.T @ M).tocsc(), M.T @ rhs)).reshape(mv, mu)
     gu = np.array([tu[i + 1:i + 4].mean() for i in range(mu)])
     gv = np.array([tv[j + 1:j + 4].mean() for j in range(mv)])
     return W, gu, gv, tu, tv
@@ -725,9 +759,39 @@ def _fit_face(V, F, idx, seq, chains, cfit, h, normals, areas, rings=1, bend=0.1
     return ctrl, len(gu), tu, tv, quv
 
 
-def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True, normals=None) -> dict:
+class _Rebuild(Exception):
+    """Build the faces again: with fillings for the patches ``fill``, and (``careful``) with every
+    fitted face checked as soon as it is made."""
+
+    def __init__(self, fill=(), careful=False):
+        super().__init__("rebuild")
+        self.fill, self.careful = set(fill), careful
+
+
+def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True, normals=None,
+                flip: bool = False) -> dict:
+    """Build the smooth solid in the active Gmsh session (OCC kernel); see :func:`_build_solid`.
+    The fitted faces are checked once all faces are made (binding a face to the model takes
+    time that grows with the model); when one fails, the model is built again with a filling
+    for that patch, or with each fitted face checked at once."""
+    from ._gmsh import gmsh
+    fill, careful = set(), False
+    for _ in range(4):
+        try:
+            return _build_solid(V, F, labels, opts, assemble, normals, flip, fill, careful)
+        except _Rebuild as e:
+            gmsh.clear()
+            fill |= e.fill
+            careful = careful or e.careful
+    return _build_solid(V, F, labels, opts, assemble, normals, flip, fill, True)
+
+
+def _build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool = True, normals=None,
+                 flip: bool = False, fill=frozenset(), careful: bool = True) -> dict:
     """Build the smooth solid in the active Gmsh session (OCC kernel). Returns the volume tag,
-    the number of faces and the patch statistics."""
+    the number of faces and the patch statistics. ``flip``: build every face with the opposite
+    orientation (sewing orients the shell after one of the faces; when the solid comes out
+    inside out, building again flipped turns it round)."""
     from ._gmsh import gmsh
     opts = opts or SmoothOptions()
     occ = gmsh.model.occ
@@ -761,6 +825,7 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
         return occ.addLine(*pts) if len(pts) == 2 else occ.addSpline(pts)
 
     faces = []
+    deferred = []                   # (patch, fitted face, patch area): checked after the loop
     nplane = nfit = 0
     tn, ta, _ = _geometry(V, F)
     if normals is not None:                 # normals of the surface before snapping to the curves
@@ -778,13 +843,17 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
                 ptag[v] = occ.addPoint(*V[v])
             return ptag[v]
 
+        if flip:
+            seqs = [[(c, not fwd) for c, fwd in reversed(sq)] for sq in seqs]
         wires = [occ.addCurveLoop([curve(c, point) * (1 if fwd else -1) for c, fwd in sq]) for sq in seqs]
         loop = wires[0]
         idx = np.flatnonzero(labels == p)
         verts = np.unique(F[idx])
         inner = np.setdiff1d(verts, loops[p][0])
         flat, _, _ = _planar(V[verts], 1e-3 * h_mesh)
-        if flat or len(seqs) > 1:
+        if len(seqs) > 1 and not flat:
+            raise FillError(p, f"patch {p} has holes but is not flat")
+        if flat:
             try:
                 faces.append(occ.addPlaneSurface(wires))      # outer loop first, then the holes
                 nplane += 1
@@ -792,12 +861,16 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
             except Exception as e:                     # noqa: BLE001 - fall back to a filling
                 if len(seqs) > 1:
                     raise FillError(p, f"could not build the plane face of patch {p} ({e})") from e
-        if fit:
+        if fit and p not in fill:
             r = _fit_face(V, F, idx, seq, chains, cfit, h, tn, ta, rings=opts.fit_rings, bend=opts.fit_bend,
                           w_curve=opts.fit_weight)
             if r is not None:
                 ctrl, mu, tu, tv, quv = r
                 try:
+                    if flip:                   # swap u and v: the opposite normal
+                        nv = len(ctrl) // mu
+                        ctrl = ctrl.reshape(nv, mu, 3).transpose(1, 0, 2).reshape(-1, 3)
+                        mu, tu, tv = nv, tv, tu
                     ku, mlu = _occ_knots(tu)
                     kv, mlv = _occ_knots(tv)
                     pts = [occ.addPoint(*q) for q in ctrl]
@@ -821,14 +894,21 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
                     tag = occ.addBSplineSurface(pts, mu, degreeU=3, degreeV=3, knotsU=ku, knotsV=kv,
                                                 multiplicitiesU=mlu, multiplicitiesV=mlv,
                                                 wireTags=[wire], wire3D=opts.trim == "3d")
-                    try:
-                        # OCC trims the surface by the curves only when the face is bound to the
-                        # model: if it cannot, use a filling for this patch instead
-                        occ.synchronize()
-                    except Exception:                  # noqa: BLE001
-                        occ.remove([(2, tag)])
-                        occ.synchronize()
-                        raise
+                    if careful:
+                        try:
+                            # OCC trims the surface by the curves only when the face is bound to
+                            # the model: if it cannot, or if the trimmed face does not have the
+                            # area of the patch (trimmed on the wrong side), use a filling
+                            occ.synchronize()
+                            ratio = abs(occ.getMass(2, tag)) / max(float(ta[idx].sum()), 1e-300)
+                            if not 0.5 < ratio < 2.0:
+                                raise RuntimeError(f"trimmed face area {ratio:.2f} x the patch area")
+                        except Exception:              # noqa: BLE001
+                            occ.remove([(2, tag)])
+                            occ.synchronize()
+                            raise
+                    else:
+                        deferred.append((p, tag, float(ta[idx].sum())))
                     faces.append(tag)
                     nfit += 1
                     continue
@@ -843,7 +923,15 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
                                                numIter=opts.num_iter, anisotropic=opts.anisotropic))
         except Exception as e:                       # noqa: BLE001 - the caller merges the patch
             raise FillError(p, f"could not build the face of patch {p} ({e})") from e
-    occ.synchronize()
+    try:
+        occ.synchronize()
+    except Exception:                                # noqa: BLE001 - a fitted face could not be trimmed
+        if careful or not deferred:
+            raise
+        raise _Rebuild(careful=True) from None
+    bad = [p for p, tag, area in deferred if not 0.5 < abs(occ.getMass(2, tag)) / max(area, 1e-300) < 2.0]
+    if bad:
+        raise _Rebuild(fill=bad)
     if not assemble:
         return {"volume_tag": [], "faces": faces, "n_faces": len(faces), "n_planar": nplane, "n_fitted": nfit,
                 "n_curves": len(chains), "n_corners": len(corners)}
@@ -865,17 +953,21 @@ def build_solid(V, F, labels, opts: SmoothOptions | None = None, assemble: bool 
             # fitted faces apart), then find each face again (sewing renumbers them) by its
             # centre of mass
             from scipy.spatial import cKDTree
-            centre = np.array([occ.getCenterOfMass(2, f) for f in faces])
+            def centre_of(f):           # bounding-box centre: also for faces of reversed orientation
+                b = occ.getBoundingBox(2, f)
+                return 0.5 * (np.array(b[:3]) + np.array(b[3:]))
+            centre = np.array([centre_of(f) for f in faces])
             occ.healShapes([], tolerance=opts.sew_rel * h, fixDegenerated=False, fixSmallEdges=False,
                            fixSmallFaces=False, sewFaces=True, makeSolids=False)
             occ.synchronize()
             new = [t for _, t in gmsh.model.getEntities(2)]
             if len(new) != len(faces):
                 raise RuntimeError(f"sewing the fitted faces changed their number ({len(faces)} -> {len(new)})")
-            cn = np.array([occ.getCenterOfMass(2, f) for f in new])
+            cn = np.array([centre_of(f) for f in new])
             d, j = cKDTree(cn).query(centre)
             if len(set(j.tolist())) != len(faces) or d.max() > opts.sew_rel * h * 10:
-                raise RuntimeError("could not match the sewn faces")
+                raise RuntimeError(f"could not match the sewn faces ({len(set(j.tolist()))} of {len(faces)}, "
+                                   f"distance {d.max():.3g})")
             faces = [new[k] for k in j]
         for outer, voids in parts:
             loops = [occ.addSurfaceLoop([faces[p] for p in np.flatnonzero(patch_comp == c)], sewing=not fit)
@@ -970,6 +1062,14 @@ def smooth_step(path: str, V, F, opts: SmoothOptions | None = None, check: bool 
         if len(vols) != n_parts:
             raise RuntimeError(f"the smooth faces do not form closed solids ({len(vols)} volumes for "
                                f"{n_parts} parts)")
+        if any(gmsh.model.occ.getMass(3, t) < 0 for _, t in vols):
+            # the shell was sewn inside out (negative volume): build it again with every face
+            # turned round
+            gmsh.clear()
+            n_merged = info["n_merged"]
+            info = build_solid(Vb, F, labels, opts, normals=normals, flip=True)
+            info["n_merged"], info["reoriented"] = n_merged, True
+            vols = gmsh.model.getEntities(3)
         vol = sum(gmsh.model.occ.getMass(3, t) for _, t in vols)
         info["volume"] = float(vol)
         info["volume_error"] = float(abs(vol - ref) / ref)

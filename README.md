@@ -20,7 +20,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
 | **Affiliation** | School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam |
 | **Email** | d.nguyenkien@haui.edu.vn or nkdung@hotmail.com |
 | **ORCID** | [0000-0002-6406-1158](https://orcid.org/0000-0002-6406-1158) |
-| **Version** | 0.23.1 |
+| **Version** | 0.24.0 |
 | **Copyright** | © 2026 D. Nguyen Kien |
 | **License** | MIT – see [LICENSE](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/LICENSE) |
 
@@ -47,7 +47,7 @@ AdaptOSOP is developed by Dr. D. Nguyen Kien, a lecturer at the School of Mechan
   - shape optimization by radial-basis-function (RBF) mesh morphing with **adjoint** gradients.
 - **Adaptive Structural Optimization (on by default).** Topology optimization runs on an adaptive mesh unless `"adaptive": false` (or `adaptosop run --no-adaptive`) asks for a uniform one. The ZZ error estimator and the density-gradient indicator drive remeshing of the CAD geometry inside the topology optimization loop (compliance, frequency and IPOPT with stress constraints), in 2D and 3D, with design-field transfer and volume preservation. Error-driven adaptive analysis is also available on its own, with linear or quadratic elements (superconvergent patch recovery).
 - **Reliability.** Before a topology optimization starts, pre-flight checks warn about stress limits that cannot be met, stress singularities at sharp corners or point loads, supports that leave the part free to move, and the expected run time and memory. A failed or infeasible run is retried with fallbacks (MMA, uniform mesh, GCMMA, coarser mesh) and explained in plain words. Adaptive 3D remeshing limits the size gradation and optimises the element quality. A robustness test matrix (3D parts, including a STEP file, × methods × constraints) measures the success rate and run time.
-- **Design export.** Optimized topology designs are exported as STEP (2D: extruded solid with B-spline edges; 3D: solid with smooth B-spline faces, or faceted) and as closed, consistently oriented STL for CAD and 3D printing, with a volume-preserving threshold and smoothing. Exported files can be meshed again and re-analysed.
+- **Design export.** Optimized topology designs are exported as STEP (2D: extruded solid with B-spline edges; 3D: solid with smooth B-spline faces, or faceted) and as closed, consistently oriented STL for CAD and 3D printing, with a volume-preserving threshold and smoothing. A very smooth version (`design_smooth.step`, densities blended by moving least squares) is available for 3D printing and assembly CAD. Exported files can be meshed again and re-analysed.
 - **FreeCAD workbench.** Pick the part, supports and loads in FreeCAD, set the material and a volume or stress limit, and run: AdaptOSOP optimizes in the background and the design comes back as a solid (`adaptosop freecad install`; see [FreeCAD workbench](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/user-guide/freecad.md)).
 - **Benchmark Hub.** Standard problems with pass/fail criteria and a reproducibility record for every run (versions, parameters, timings).
 - **Automation.** JSON project files with validation, a command-line interface and a Python API.
@@ -118,6 +118,7 @@ mpiexec -n 4 adaptosop run examples/cantilever3d_distributed.json   # fully dist
 mpiexec -n 4 adaptosop run examples/lbracket3d_mfem.json            # MFEM as FEM core, unstructured 3D mesh (needs PyMFEM)
 adaptosop cad examples/bracket_cad.json -o bracket.step # export parametric geometry to STEP
 adaptosop export results/bracket_topology_heaviside     # export an optimized design to STEP and STL
+adaptosop export results/lbracket3d_adaptive --very-smooth   # very smooth design_smooth.step / .stl
 adaptosop view results/bracket_topology_heaviside       # look at it: sections, thresholds, pictures
 adaptosop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
 adaptosop bench list                                    # list the Benchmark Hub
@@ -264,14 +265,14 @@ The planned work, with a checkbox per item, is in [ROADMAP.md](https://github.co
 
 If you use AdaptOSOP in your research, please cite it. Citation metadata is provided in [`CITATION.cff`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/CITATION.cff); GitHub's **"Cite this repository"** button exports it as APA or BibTeX.
 
-> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.23.1) [Computer software].
+> Nguyen Kien, D. (2026). *AdaptOSOP – Adaptive Open Structural Optimization Platform* (Version 0.24.0) [Computer software].
 > https://github.com/D-NguyenKien/AdaptOSOP
 
 ```bibtex
 @software{NguyenKien_AdaptOSOP_2026,
   author  = {Nguyen Kien, D.},
   title   = {{AdaptOSOP - Adaptive Open Structural Optimization Platform}},
-  version = {0.23.1},
+  version = {0.24.0},
   year    = {2026},
   url     = {https://github.com/D-NguyenKien/AdaptOSOP},
   license = {MIT}

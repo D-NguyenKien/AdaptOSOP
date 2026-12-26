@@ -53,6 +53,10 @@ class ExportOptions:
                                     # if that fails, the faceted STEP is written (0: no check)
     refine: int = 1             # 3D: Loop subdivision levels of the design surface (crease-aware,
                                 # each level halves the facet size; 0: the iso-surface as it is)
+    smooth_radius: float = 0.0  # very smooth export (for 3D printing, assembly CAD): blend the element
+                                # densities over this radius, in element sizes (about 2-3), and
+                                # export the level set of the blended field; 0: off
+                                # (see VERY_SMOOTH_RADIUS and export_very_smooth)
 
     def __post_init__(self):
         self.formats = tuple(self.formats)
@@ -68,6 +72,12 @@ class ExportOptions:
             raise ValueError("iso must be between 0 and 1, or 'volume'")
         if not isinstance(self.refine, int) or isinstance(self.refine, bool) or not 0 <= self.refine <= 3:
             raise ValueError("refine must be an integer from 0 to 3")
+        if isinstance(self.smooth_radius, bool) or not isinstance(self.smooth_radius, (int, float)) \
+                or not 0 <= self.smooth_radius <= 10:
+            raise ValueError("smooth_radius must be a number from 0 (off) to 10 element sizes")
+
+
+VERY_SMOOTH_RADIUS = 2.5   # default blending radius (element sizes) of the very smooth export
 
 
 @dataclass
@@ -86,6 +96,8 @@ class ExportResult:
     curves: str = ""             # 2D: "splines" / "polylines"; 3D STEP faces: "smooth" / "faceted"
     iso: float = 0.5             # threshold used
     step_info: dict = field(default_factory=dict)   # 3D smooth STEP: patches, checks, or why it fell back
+    smoothing: dict = field(default_factory=dict)   # smooth_radius > 0: radius, and the number of parts
+                                                    # and holes before / after the blending
     corners: list = field(default_factory=list)      # 2D: corners where the iso-line meets the domain
                                                      # boundary {x, y, angle (void side), fillet, anchored}
 
@@ -346,10 +358,14 @@ def _region_measure(P, vals, simp, iso) -> float:
     return float(np.dot(frac, meas))
 
 
-def _iso_level(mesh: Mesh, x, opts) -> tuple[float, np.ndarray, np.ndarray, np.ndarray]:
-    """Threshold and simplices: opts.iso, or the level whose region has the design volume."""
+def _iso_level(mesh: Mesh, x, opts, field=None) -> tuple[float, np.ndarray, np.ndarray, np.ndarray]:
+    """Threshold and simplices: opts.iso, or the level whose region has the design volume.
+    ``field`` (a :class:`~adaptosop.smooth_field.SmoothDensity`): its values at the points
+    instead of the nodal densities."""
     rho = nodal_density(mesh, x)
     P, vals, simp = _simplices(mesh, rho)
+    if field is not None:
+        vals = field(P)
     if opts.iso != "volume":
         return float(opts.iso), P, vals, simp
     v = mesh.measures()
@@ -373,7 +389,7 @@ def _shoelace(Q):
 
 
 def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0,
-                    anchors: np.ndarray | None = None):
+                    anchors: np.ndarray | None = None, field=None):
     """2D: rings of the region rho >= iso. Returns (V, rings, iso_segment flags, info);
     rings are lists of vertex ids, counter-clockwise for outer boundaries and clockwise for
     holes; ``flags[r][k]`` is True when the segment from vertex k to k+1 lies on the iso-line.
@@ -382,7 +398,7 @@ def design_contours(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None
     opts = opts or ExportOptions()
     if mesh.dim != 2:
         raise ValueError("design_contours is for 2D meshes")
-    iso, P, vals, tris = _iso_level(mesh, x, opts)
+    iso, P, vals, tris = _iso_level(mesh, x, opts, field)
     vals = np.where(np.abs(vals - iso) < 1e-12, iso + 1e-12, vals)
     inside = vals >= iso
     vs = _Verts(P, vals, iso)
@@ -714,12 +730,14 @@ def _remove_skins(P, vals, tets, iso, rel=SKIN):
     return vals, int(skin.sum())
 
 
-def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0):
-    """3D: watertight triangle surface (V, F) of the region rho >= iso, outward oriented."""
+def design_surface(mesh: Mesh, x: np.ndarray, opts: ExportOptions | None = None, offset: float = 0.0,
+                   field=None):
+    """3D: watertight triangle surface (V, F) of the region rho >= iso, outward oriented.
+    ``field``: extract the level set of this smooth field instead (see :func:`_level_surface`)."""
     opts = opts or ExportOptions()
     if mesh.dim != 3:
         raise ValueError("design_surface is for 3D meshes")
-    iso, P, vals, tets = _iso_level(mesh, x, opts)
+    iso, P, vals, tets = _iso_level(mesh, x, opts, field)
     vals, n_skin = _remove_skins(P, vals, tets, iso)
     vals = np.where(np.abs(vals - iso) < 1e-12, iso + 1e-12, vals)
     inside = vals >= iso
@@ -1063,6 +1081,88 @@ def step_mesh_check(path: str, h: float, timeout: float, memory_gb: float | None
     return {"ok": True, "n_elements": int(mm.n_elements), "h": h, "time": round(time.perf_counter() - t0, 1)}
 
 
+def _level_surface(mesh: Mesh, x, opts: ExportOptions, field, target: float):
+    """3D, ``smooth_radius`` > 0: the surface of the region field >= iso, on the smooth level set
+    itself. The iso-surface of the field sampled at the mesh points is extracted and smoothed as
+    usual; then its vertices are moved onto the level set by Newton steps along the gradient
+    (domain-face vertices within their face), alternated with a tangential relaxation that evens
+    out the triangles. With iso = "volume" the level is adjusted (secant method) until the
+    surface encloses the design volume; then the surface is refined (``opts.refine``) and moved
+    onto the level set again. Returns (V, F, planar, info, h_surf)."""
+    from .smooth_field import DomainFaces, boundary_constraints, project, relax
+    from .subdivision import refine_surface
+    V, F, info = design_surface(mesh, x, opts, 0.0, field)
+    planar = np.asarray(info["on_boundary"], bool)[F].all(axis=1)
+    h_surf = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
+    iso = float(info["iso"])
+
+    def fit(V, F, kind, A, level, passes):
+        # vertices off the domain faces must not leave the domain through them
+        free = kind == 0
+        V, _ = project(V, field, level, kind, A, step, level=onlevel)
+        V = faces.clamp(V, free)
+        for _ in range(passes):
+            V = relax(V, F, kind, A, 2)
+            V, _ = project(V, field, level, kind, A, 0.5 * step, iters=3, level=onlevel)
+            V = faces.clamp(V, free)
+        return V
+
+    def match(V, F, kind, A, level, passes, tol=1e-3):
+        W = fit(V, F, kind, A, level, passes)
+        if opts.iso != "volume":
+            return W, level
+        a, va = level, mesh_volume(W, F)
+        if abs(va - target) <= tol * target:
+            return W, level
+        b = level * (1.02 if va > target else 0.98)
+        Wb = fit(V, F, kind, A, b, passes)
+        vb = mesh_volume(Wb, F)
+        best = min([(abs(va - target), W, a), (abs(vb - target), Wb, b)], key=lambda t: t[0])
+        for _ in range(6):
+            if abs(vb - target) <= tol * target or vb == va:
+                break
+            c = b - (vb - target) * (b - a) / (vb - va)
+            a, va = b, vb
+            b = float(np.clip(c, 0.02, 0.98))
+            Wb = fit(V, F, kind, A, b, passes)
+            vb = mesh_volume(Wb, F)
+            best = min(best, (abs(vb - target), Wb, b), key=lambda t: t[0])
+        return best[1], best[2]
+
+    faces = DomainFaces(V, F, planar, h_surf)
+    kind, A, onlevel = boundary_constraints(V, F, planar)
+    step = 0.5 * h_surf
+    V, iso = match(V, F, kind, A, iso, 3)
+    if opts.refine > 0:
+        V, F, planar = refine_surface(V, F, planar, levels=opts.refine)
+        kind, A, onlevel = boundary_constraints(V, F, planar)
+        step = 0.5 * h_surf / 2 ** opts.refine
+        V = fit(V, F, kind, A, iso, 3)
+    # where the level set grazes a domain face, triangles were pushed into it: they are part of
+    # the plane face
+    planar = faces.lying_in(V, F, planar)
+    info["iso"] = iso
+    return V, F, planar, info, h_surf
+
+
+def _genus(V, F) -> int:
+    """Total genus (number of through-holes) of a closed triangle surface."""
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    parts = len(np.unique(_components(F, len(V))[np.unique(F)]))
+    chi = len(np.unique(F)) - len(E) + len(F)
+    return int(round((2 * parts - chi) / 2))
+
+
+def _topology_change(mesh: Mesh, x, opts: ExportOptions, V, F, info) -> dict:
+    """Parts and through-holes of the blended surface and of the plain one: blending removes
+    members and holes smaller than about the radius."""
+    V0, F0, info0 = design_surface(mesh, x, ExportOptions(iso=opts.iso, smooth=0, min_part=opts.min_part))
+    out = {"radius": opts.smooth_radius, "n_parts": [int(info0["n_parts"]), int(info["n_parts"])],
+           "holes": [_genus(V0, F0), _genus(V, F)]}
+    out["changed"] = out["n_parts"][0] != out["n_parts"][1] or out["holes"][0] != out["holes"][1]
+    return out
+
+
 def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | None = None,
                   thickness: float | None = None, anchors: np.ndarray | None = None) -> ExportResult:
     """Export the density design ``x`` (one value per element of ``mesh``). ``path`` is the
@@ -1077,12 +1177,20 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
     v = mesh.measures()
     res = ExportResult(dim=mesh.dim, design_volume_fraction=float(np.dot(x, v) / v.sum()))
     h = float(np.median(mesh.element_size()))
-    if mesh.dim == 3:
+    field = None
+    if opts.smooth_radius > 0:
+        from .smooth_field import SmoothDensity
+        field = SmoothDensity(mesh, x, opts.smooth_radius * h)
+    if mesh.dim == 3 and field is not None:
+        V, F, planar, info, h_surf = _level_surface(mesh, x, opts, field, float(np.dot(x, v)))
+        res.smoothing = _topology_change(mesh, x, opts, V, F, info)
+    elif mesh.dim == 3:
         V, F, info = _volume_matched(lambda o, d: design_surface(mesh, x, o, d),
                                      lambda r: mesh_volume(r[0], r[1]), float(np.dot(x, v)), opts, h)
         planar = np.asarray(info["on_boundary"], bool)[F].all(axis=1)
         h_surf = float(np.mean(np.linalg.norm(V[F[:, 1]] - V[F[:, 0]], axis=1)))
-        if opts.refine > 0:
+    if mesh.dim == 3:
+        if opts.refine > 0 and field is None:
             # smoother STL and data for the smooth STEP (#20): crease smoothing and Loop subdivision
             from .subdivision import refine_surface
             V, F, planar = refine_surface(V, F, planar, levels=opts.refine)
@@ -1106,9 +1214,17 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
                     def check(p):
                         return step_mesh_check(p, lc, opts.step_mesh_check)
                 try:
-                    res.step_info = smooth_step_isolated(res.files["step"], V, F, SmoothOptions(scale=h_surf),
-                                                         planar=planar, timeout=opts.smooth_timeout,
-                                                         mesh_check=check)
+                    if field is None:
+                        scale, sizes = h_surf, (8.0, 6.0, 11.0)
+                    else:
+                        # the level set of the blended field is smooth: larger faces (12 edge
+                        # lengths across) with more knots follow it closely
+                        scale, sizes = 0.75 * h_surf, (16.0, 12.0, 22.0)
+                    # trimming the finer faces of a blended surface takes longer: 3 x the time limit
+                    timeout = opts.smooth_timeout * (3 if field is not None else 1)
+                    res.step_info = smooth_step_isolated(res.files["step"], V, F, SmoothOptions(scale=scale),
+                                                         planar=planar, timeout=timeout,
+                                                         mesh_check=check, sizes=sizes)
                     res.curves = "smooth"
                 except RuntimeError as e:
                     res.step_info = {"fallback": f"faceted STEP written: {e}"}
@@ -1116,7 +1232,7 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
                 write_faceted_step(res.files["step"], V, F)
         return res
     T = thickness if thickness is not None else (opts.thickness if opts.thickness is not None else 1.0)
-    V, rings, flags, keep, info = _volume_matched(lambda o, d: design_contours(mesh, x, o, d, anchors),
+    V, rings, flags, keep, info = _volume_matched(lambda o, d: design_contours(mesh, x, o, d, anchors, field),
                                                   lambda r: r[-1]["area"], float(np.dot(x, v)), opts, h)
     res.area = info["area"]
     res.volume = res.area * T
@@ -1158,3 +1274,14 @@ def export_design(mesh: Mesh, x: np.ndarray, path: str, opts: ExportOptions | No
         chk = surface_check(Fs)
         res.watertight = chk["closed"] and chk["oriented"]
     return res
+
+
+def export_very_smooth(mesh: Mesh, x, base: str, radius: float = VERY_SMOOTH_RADIUS,
+                       opts: ExportOptions | None = None, **kw) -> ExportResult:
+    """The very smooth design files ``<base>_smooth.step`` / ``.stl`` (for 3D printing and for
+    assembly CAD): :func:`export_design` with the element densities blended over ``radius``
+    element sizes (``smooth_radius``). ``opts`` gives the other export settings; the files of
+    the normal export are left as they are."""
+    from dataclasses import replace
+    opts = replace(opts or ExportOptions(), smooth_radius=float(radius))
+    return export_design(mesh, x, base + "_smooth", opts, **kw)

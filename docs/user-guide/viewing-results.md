@@ -19,7 +19,7 @@ Every run writes its fields to `results.vtu`. There are four ways to look at the
 | `displacement` | points | displacement vector of the final analysis |
 | `von_mises_solid` | cells | von Mises stress of the **solid material** in the elements with density > 0.5, zero elsewhere |
 | `von_mises_solid_nodal` | points | the same, averaged at the nodes over the solid elements (smooth colours) |
-| `von_mises`, `von_mises_nodal` | cells, points | stress of the analysed (penalized) model: analysis runs, stress-constrained designs |
+| `von_mises`, `von_mises_nodal` | cells, points | stress of the analysed (penalized) model: analysis runs, stress-constrained designs. Cells: the stress at the element centroid. Points, in a static analysis (since 0.24.0): the stress recovered at the nodes by superconvergent patch recovery, which keeps the stress gradient inside quadratic elements ([#22](https://github.com/D-NguyenKien/AdaptOSOP/issues/22)); `max_von_mises` in `results.json` is its largest value and `max_von_mises_centroid` the largest centroid value (what `max_von_mises` was up to 0.23) |
 | `mode_1`, `temperature`, … | points | mode shapes, temperatures of the other analysis types |
 
 All views show the same thing in the same way: the region where the nodal density is at least the threshold (0.5), cut smoothly through the elements, coloured by the nodal values with FreeCAD's blue–cyan–green–yellow–red colour map, from the smallest to the largest value of the shown design. A stress of 1.97–52.0 MPa in FreeCAD is 1.97–52.0 MPa in `results.html` and in `adaptosop view`.
@@ -106,3 +106,13 @@ The summary of the study lists the stress maximum, its 99th percentile and the l
 ## ParaView
 
 Open `results.vtu`. For the design, apply *Threshold* on `density` (cells, 0.5 to 1) or *Contour* on `density_nodal` at 0.5 for a smooth surface; colour by `von_mises_solid_nodal`. *Warp By Vector* with `displacement` shows the deformed shape, *Clip* a section and *Plot Over Line* the values along a line.
+
+**Stress of a static analysis.** Up to 0.23, `von_mises_nodal` was the average of the element-centroid stresses at each node. With quadratic elements this loses the stress gradient inside the elements, and the stress on a surface in bending came out low ([#22](https://github.com/D-NguyenKien/AdaptOSOP/issues/22)). Since 0.24.0 the nodal stress is recovered by superconvergent patch recovery (Zienkiewicz–Zhu: quadratic least-squares fits of the strains at the superconvergent points of the elements around each vertex). Steel beam 1000 × 50 × 100 mm, both ends clamped, 1 MPa on the top face, tet10 (beam theory: 25 MPa at mid-span on the bottom face; Ansys Mechanical 2023 R1 with quadratic tetrahedra of 16 mm: 24.998 MPa at mid-span, 60.75 MPa at the clamped end):
+
+| Element size | Mid-span, bottom face: centroid average (0.23) | patch recovery (0.24) | Largest value (clamped end): centroid (0.23) | patch recovery (0.24) |
+|---|---|---|---|---|
+| 40 mm | 20.10 MPa | 25.04 MPa | 41.9 MPa | 48.6 MPa |
+| 25 mm | 19.93 MPa | 25.04 MPa | – | – |
+| 16 mm | 22.07 MPa | 25.08 MPa | 48.2 MPa | 61.0 MPa |
+
+The value at the clamped end is a stress concentration that grows with mesh refinement; compare stresses away from supports and loads.

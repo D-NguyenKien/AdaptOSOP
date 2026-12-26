@@ -2,6 +2,21 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## 0.24.0 – 2026-12-26
+
+Very smooth design export for 3D printing and assembly CAD; fix for GitHub issue #22.
+
+### Added
+- **Very smooth design** (`design_smooth.step` / `.stl`): the element densities are blended by moving least squares with a linear basis and a Wendland C2 weight (radius 2.5 element sizes by default), and the design surface is moved onto the level set of this smooth field that keeps the design volume; the smooth STEP is fitted to it with larger faces and finer knots. The numbers of parts and through-holes are compared with the normal export. Available as `export.very_smooth` (true or a radius) in project files, `adaptosop export DIR --very-smooth [R]`, a question after a 3D topology run of `adaptosop run` in a terminal (`--very-smooth` writes it without asking, `--no-ask` skips the question), the study property *Very Smooth* in the FreeCAD workbench (the very smooth design is imported), `export_very_smooth` in Python, and `export.smooth_radius` for the main design files. On the FreeCAD bracket of #20: 117 fitted and 11 plane faces, volume within 0.25 %, re-meshable, and 22 % less tip deflection than `design.step` when both STEP files are re-analysed.
+- `adaptosop.fem.nodal_stress`: nodal stress by superconvergent patch recovery.
+
+### Changed
+- **Nodal stress of static analyses** ([#22](https://github.com/D-NguyenKien/AdaptOSOP/issues/22)): `von_mises_nodal` is recovered by superconvergent patch recovery instead of averaging the element-centroid stresses, which lost the stress gradient inside quadratic elements. Clamped tet10 beam of the issue: 25.04 MPa at mid-span with 40 mm elements (beam theory 25, Ansys 24.998; before: 20.1). `max_von_mises` of a static analysis is the largest recovered nodal value; the old value is `max_von_mises_centroid`.
+- The smooth 3D STEP is built faster: sparse least-squares fits of the B-spline faces, and the trimmed faces are checked by OpenCASCADE once after all faces are made (with a rebuild only when one fails). Bracket of #20: 41 s instead of 71 s.
+
+### Fixed
+- Smooth 3D STEP: triangles on a curved face of the design domain (a bolt hole the design touches) were treated as a plane, so a curved strip with a hole could become a plane face and give an invalid solid. Only flat patches become plane faces now, and patches with holes that are not flat are merged.
+
 ## 0.23.1 – 2026-12-26
 
 Fix for GitHub issue #20: a smooth 3D STEP that can be meshed again.

@@ -92,6 +92,7 @@ def study_dict(study, step_name="part.step") -> dict:
         "problem": study.Problem, "volfrac": study.VolumeFraction, "stress_limit": study.StressLimit,
         "rmin": float(study.FilterRadius) or None, "method": study.Method,
         "max_iter": study.MaxIterations, "adaptive": study.AdaptiveMesh, "export": True,
+        "very_smooth": bool(getattr(study, "VerySmooth", False)),
         "supports": sup, "loads": lds,
     }
 
@@ -158,6 +159,9 @@ def finish(study, result_dir) -> list:
     study.Summary = lines
     study.Status = "finished"
     step = os.path.join(result_dir, "design.step")
+    smooth = os.path.join(result_dir, "design_smooth.step")
+    if getattr(study, "VerySmooth", False) and os.path.exists(smooth):
+        step = smooth                     # the very smooth design asked for in the study
     if study.ImportDesign and os.path.exists(step):
         import_design(study, step)
     lines += results.summary_lines(result_dir)

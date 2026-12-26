@@ -52,8 +52,10 @@ or with options:
 | `fillet` | none | 2D: radius of fillets at sharp corners where the design meets a support or a load (`"auto"`: 2 element sizes); see [Corners at supports and loads](#corners-at-supports-and-loads) |
 | `step_mesh_check` | 300 | 3D: every smooth STEP attempt is meshed once with Gmsh within this time (seconds, and half the RAM); an attempt that fails counts as failed, and when all fail the faceted STEP is written. 0 skips the check |
 | `refine` | 1 | 3D: Loop subdivision levels of the surface before the STL and STEP are written (0–3; each level gives 4 times the triangles) |
+| `very_smooth` | false | also write the very smooth design `design_smooth.step` / `.stl` for 3D printing and assembly CAD: `true` (blending radius 2.5 element sizes) or a radius from 0 to 10; see [Very smooth design](#very-smooth-design-3d-printing-assembly-cad) |
+| `smooth_radius` | 0 | the same blending for the main `design` files themselves (0: off) |
 
-The files are written to the result folder, and `results.json` gets an `export` entry: files, exported area or volume, volume fraction, threshold, number of parts and holes, and whether the STL surface is closed and consistently oriented. In 3D, `curves` is `"smooth"` or `"faceted"`, and `step_info` gives the number of faces, the volume difference and the largest and mean distance of the triangle surface to the smooth faces (in mesh edge lengths), or, under `fallback`, why the faceted STEP was written. Export works with every topology method (SIMP, BESO, frequency, stress, IPOPT) and with adaptive meshes.
+The files are written to the result folder, and `results.json` gets an `export` entry (and `export_smooth` for the very smooth design): files, exported area or volume, volume fraction, threshold, number of parts and holes, and whether the STL surface is closed and consistently oriented. In 3D, `curves` is `"smooth"` or `"faceted"`, and `step_info` gives the number of faces, the volume difference and the largest and mean distance of the triangle surface to the smooth faces (in mesh edge lengths), or, under `fallback`, why the faceted STEP was written. Export works with every topology method (SIMP, BESO, frequency, stress, IPOPT) and with adaptive meshes.
 
 ## From a finished run
 
@@ -65,12 +67,23 @@ adaptosop export results/lbracket3d --faceted -o faceted            # 3D: facete
 
 `adaptosop export` reads `results.vtu` (the `density` field) and, for 2D, takes the thickness from the `project.json` in the same folder.
 
+```bash
+adaptosop export results/bracket --very-smooth        # design_smooth.step, design_smooth.stl
+adaptosop export results/bracket --very-smooth 3      # blending radius 3 element sizes
+```
+
+After a 3D topology run in a terminal, `adaptosop run` asks whether to write the very smooth design as well (`--very-smooth` writes it without asking, `--no-ask` skips the question). In the FreeCAD workbench, set the study's **Very Smooth** property (group Result) before the run: the very smooth design is written and imported instead of `design.step`.
+
 ## In Python
 
 ```python
 from adaptosop.export import ExportOptions, export_design
 r = export_design(mesh, result.xphys, "out/design", ExportOptions(formats=("step", "stl")), thickness=8.0)
 print(r.files, r.volume_fraction, r.watertight)
+
+from adaptosop.export import export_very_smooth
+r = export_very_smooth(mesh, result.xphys, "out/design")     # out/design_smooth.step, .stl
+print(r.smoothing)            # {"radius": 2.5, "n_parts": [1, 1], "holes": [3, 3], "changed": False}
 ```
 
 ## How it works
@@ -93,7 +106,7 @@ The triangle surface is turned into a solid with a few hundred smooth faces (`ad
 
 1. **Patches.** The surface is cut into disk-shaped patches of about 8 mesh edge lengths across. Sharp edges (dihedral angle above 40°, such as where the iso-surface meets a face of the design domain) always separate patches. Seeds are spread by farthest-point sampling and triangles go to the nearest seed along the surface; a patch that is not a disk, or whose normals turn by more than 70°, is split. Patches smaller than a tenth of the target area are then merged into a neighbour where the result is still a valid patch, and triangles with two neighbours in another patch are moved to it, which removes the zigzag of the patch boundaries. A flat region on a face of the design domain stays one patch, holes included.
 2. **Curves.** The boundary between two patches is cut at the vertices shared by three or more patches, and each piece becomes a cubic B-spline fitted by least squares (through its end points, with a small bending penalty). The surface vertices on the boundary are then moved onto their curve, and their neighbours by a decreasing part of that move, so that the faces fitted next meet the curves exactly.
-3. **Faces.** A flat patch becomes a plane face, with holes where it has them. Every other patch becomes a bicubic B-spline surface fitted by least squares as a height field over the mean plane of the patch (knot spacing about one mesh edge length, more where the patch is steep), with the curve points weighted 100 times, and is trimmed by its boundary curves. A patch that cannot be written as a height field (its normals turn too far from the mean plane), or whose fitted face OpenCASCADE cannot trim, gets an OpenCASCADE filling surface instead.
+3. **Faces.** A flat patch becomes a plane face, with holes where it has them (since 0.24.0 only a patch that is flat: triangles on a curved face of the design domain, such as a bolt hole, are patches like the others; 0.23.1 could build a plane face across a curved strip with a hole, which gave an invalid solid). Every other patch becomes a bicubic B-spline surface fitted by least squares as a height field over the mean plane of the patch (knot spacing about one mesh edge length, more where the patch is steep), with the curve points weighted 100 times, and is trimmed by its boundary curves. A patch that cannot be written as a height field (its normals turn too far from the mean plane), or whose fitted face OpenCASCADE cannot trim, gets an OpenCASCADE filling surface instead.
 4. **Solid.** All faces are sewn (tolerance 5% of the mean edge length) into closed shells; an inner closed surface becomes a cavity of the solid around it, and separate parts become separate solids.
 5. **Checks.** The solid volume must agree with the triangle surface within 3%, the triangle vertices must lie within 1.5 edge lengths of their face, the written file must read back as the same number of closed solids with the same volume, and Gmsh must mesh it into tetrahedra (`step_mesh_check`). Otherwise the construction is repeated with other patch sizes (6 and 11 edge lengths), and if all fail, the faceted STEP is written.
 
@@ -103,12 +116,36 @@ The mesh check was added in 0.23.0 ([#17](https://github.com/D-NguyenKien/AdaptO
 
 | Design | Triangles | Faces (B-spline + planar) | Volume difference | Distance to the surface, max / mean | Mesh check | Time |
 |---|---|---|---|---|---|---|
-| FreeCAD bracket of [#20](https://github.com/D-NguyenKien/AdaptOSOP/issues/20) (tet4, h = 5 mm) | 61 352 | 194 + 8 | 0.05% | 0.14 / 0.006 edge lengths | 19 566 tetrahedra, 7 s | 71 s |
+| FreeCAD bracket of [#20](https://github.com/D-NguyenKien/AdaptOSOP/issues/20) (tet4, h = 5 mm) | 61 352 | 193 + 22 | 0.05% | 0.14 / 0.006 edge lengths | 19 821 tetrahedra, 7 s | 41 s |
 | plate with a hole and two struts (24 × 12 × 12 hex8, as in `tests/test_issue_20.py`) | 48 800 | 124 + 6 | 0.01% | 0.09 / 0.008 | 9 121 tetrahedra, 4 s | 44 s |
 
 The distances are in edge lengths of the surface before refinement.
 
 ![The STEP file of the bracket of #20 in FreeCAD, 0.23.0 and 0.23.1](../figures/step_issue20.png)
+
+## Very smooth design (3D printing, assembly CAD)
+
+The smooth STEP follows the iso-surface of the element densities, which still shows the element size of the optimization mesh as small bumps and creases. For a part to be printed, drawn or used in an assembly, the very smooth design (since 0.24.0) removes them: `export.very_smooth`, `adaptosop export --very-smooth`, the question after `adaptosop run`, or the study's **Very Smooth** property in FreeCAD. It writes `design_smooth.step` and `design_smooth.stl` next to the normal design files, which stay as they are.
+
+1. **Blended density.** The element densities \(\rho_e\) (at the centroids \(c_e\), volumes \(v_e\)) are blended by moving least squares with a linear basis and the Wendland C2 weight \(w\) of radius \(R\) (2.5 element sizes by default): at each point \(x\), \(\varphi(x) = a\) where \((a, b)\) minimize \(\sum_e w(|x - c_e|/R)\, v_e\, (a + b\cdot(c_e - x)/R - \rho_e)^2\). \(\varphi\) is twice continuously differentiable, and it reproduces linear fields exactly, also at the boundary of the design domain.
+2. **Level set.** The design surface is the level set \(\varphi = s\). The iso-surface of \(\varphi\) sampled at the mesh points is extracted as usual; its vertices are moved onto the level set by Newton steps along the gradient (vertices on a plane of the design domain stay in it), alternated with a tangential relaxation that keeps the triangles even. With `iso: "volume"` the level \(s\) is adjusted until the surface encloses the volume of the density design. The surface is refined (`refine`) and moved onto the level set again.
+3. **STEP.** The smooth STEP is built as in the previous section, with patches of 12 edge lengths across and B-spline knots every 0.75 edge lengths (the level set has no element-size bumps to follow).
+4. **Topology.** The numbers of parts and through-holes are compared with the normal export (`smoothing` in the export entry). If the blending closed a hole or cut a thin member, the run prints a note; a smaller radius keeps more of the design.
+
+Details smaller than about \(R\) are blended away, so the radius is a trade-off between smoothness and faithfulness: 2–3 element sizes is usually right.
+
+The linear basis matters. A plain kernel average of the densities (Shepard) lowers the density where the kernel reaches past the boundary of the design domain, and the design pulls away from the supports and the loaded faces: on the bracket below, the loaded face shrank from 20 to 14 mm wide, and the compliance of the shape (analysed on a fine mesh of the design domain with the project's loads) rose by 1.6 times with a radius of 2.3 element sizes and 2.6 times with 3.9. With the linear basis the design keeps its contact with the domain boundary.
+
+![The STEP files of the bracket of #20 in FreeCAD: design.step and design_smooth.step](../figures/very_smooth.png)
+
+Bracket of [#20](https://github.com/D-NguyenKien/AdaptOSOP/issues/20) (tet4, h = 5 mm, volume fraction 0.29), both STEP files meshed again with quadratic tetrahedra (h = 3 mm) and analysed with the supports on the bolt holes and a 1 kN load on the end face:
+
+| File | Faces (B-spline + planar) | Volume | Tip displacement | Time |
+|---|---|---|---|---|
+| `design.step` | 193 + 22 | 54 795 mm³ | 0.449 µm per N | 41 s |
+| `design_smooth.step` (radius 2.5) | 117 + 11 | 54 842 mm³ | 0.349 µm per N | 93 s |
+
+The very smooth design is 22% stiffer here: it touches the bolt holes over a larger area (59 mesh nodes on the hole surfaces against 18), because the blended field keeps its value up to the domain boundary, where the nodal averaging of the normal export lowers it. Re-analyse the file you use, as for any exported design.
 
 !!! note "Meshing the smooth STEP"
     The smooth faces are a fit of the exported triangle surface, not a new shape: they are as smooth as the iso-surface allows and follow it within about one mesh edge length. Where the iso-surface meets a face of the design domain at a grazing angle, two face boundaries meet at a sharp cusp. CAD systems accept this, but Gmsh can stall when it meshes such a face finer than about the design's mesh edge length (on `lbracket3d_adaptive`: meshing at element size 3 takes 1 s, at size 2 it did not finish). To mesh an exported design for analysis, use `design.stl` (`stl_file` geometry) or the faceted STEP.

@@ -71,13 +71,19 @@ class Study(_Proxy):
 
     @staticmethod
     def add_result_properties(obj):
-        """Properties added in 0.23 (also added to studies of older documents when they are opened)."""
+        """Properties added in 0.23 and later (also added to studies of older documents when they are
+        opened)."""
         if "ImportResults" not in obj.PropertiesList:
             obj.addProperty("App::PropertyBool", "ImportResults", "Result",
                             "Show the stress and displacement of the design (FEM results pipeline) after the run")
             obj.ImportResults = True
         if "Results" not in obj.PropertiesList:
             obj.addProperty("App::PropertyLink", "Results", "Result", "The results pipeline of the last run", 1)
+        if "VerySmooth" not in obj.PropertiesList:       # added in 0.24
+            obj.addProperty("App::PropertyBool", "VerySmooth", "Result",
+                            "Also write a very smooth design (design_smooth.step / .stl) for 3D printing and "
+                            "assembly CAD, and import it (takes a few minutes more)")
+            obj.VerySmooth = False
 
     def onDocumentRestored(self, obj):
         obj.Proxy = self

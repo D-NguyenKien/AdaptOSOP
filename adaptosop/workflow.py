@@ -17,7 +17,7 @@ import numpy as np
 from . import io, viz
 from . import mesh as M
 from .benchmarks.registry import provenance
-from .fem import element_stress, nodal_average, solve, von_mises
+from .fem import element_stress, nodal_average, nodal_stress, solve, von_mises
 from .model import DirichletBC, LoadCase, Material, Mesh, NodalLoad, PressureLoad, TractionLoad
 
 
@@ -186,12 +186,27 @@ def _point_masses(spec: list, mesh: Mesh) -> list:
 
 
 EXPORT_KEYS = ("iso", "smooth", "min_part", "thickness", "formats", "mesh_size", "splines", "step_surfaces",
-               "smooth_timeout", "step_mesh_check", "fillet", "refine")
+               "smooth_timeout", "step_mesh_check", "fillet", "refine", "smooth_radius", "very_smooth")
+
+
+def very_smooth_radius(spec) -> float:
+    """export.very_smooth: true (the default radius), false / absent (0: off) or a radius in
+    element sizes (0-10): also write design_smooth.step / .stl."""
+    from .export import VERY_SMOOTH_RADIUS
+    v = spec.get("very_smooth", False) if isinstance(spec, dict) else False
+    if v is True:
+        return VERY_SMOOTH_RADIUS
+    if v is False or v is None:
+        return 0.0
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 10:
+        raise ValueError("very_smooth must be true, false or a radius from 0 to 10 element sizes")
+    return float(v)
 
 
 def _export_options(spec):
     """optimization.export: true or {iso, smooth, min_part, thickness, formats, mesh_size, splines,
-    step_surfaces, smooth_timeout, step_mesh_check, fillet, refine}."""
+    step_surfaces, smooth_timeout, step_mesh_check, fillet, refine, smooth_radius, very_smooth}
+    (very_smooth: see :func:`very_smooth_radius`; it is not an ExportOptions field)."""
     from .export import ExportOptions
     if spec is True:
         return ExportOptions()
@@ -200,7 +215,8 @@ def _export_options(spec):
     unknown = set(spec) - set(EXPORT_KEYS)
     if unknown:
         raise ValueError(f"unknown export options {sorted(unknown)}; allowed: {list(EXPORT_KEYS)}")
-    return ExportOptions(**spec)
+    very_smooth_radius(spec)
+    return ExportOptions(**{k: v for k, v in spec.items() if k != "very_smooth"})
 
 
 def _anchor_sets(project: dict, mesh: Mesh) -> list:
@@ -244,7 +260,7 @@ def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, 
     with export.fillet)."""
     if not opt.get("export"):
         return
-    from .export import SHARP_CORNER, export_design
+    from .export import SHARP_CORNER, export_design, export_very_smooth
     eo = _export_options(opt["export"])
     step("export design (" + ", ".join(eo.formats) + ")")
     thick = eo.thickness if eo.thickness is not None else material.thickness
@@ -255,6 +271,12 @@ def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, 
     s = r.summary()
     s["files"] = {k: os.path.basename(v) for k, v in s["files"].items()}
     results["export"] = s
+    radius = very_smooth_radius(opt["export"])
+    if radius > 0:
+        step(f"very smooth export (design_smooth: densities blended over {radius:g} element sizes)")
+        results["export_smooth"] = very_smooth_summary(
+            export_very_smooth(mesh, np.asarray(xphys, float), os.path.join(outdir, "design"), radius, eo,
+                               thickness=thick, anchors=anchors), step)
     if mesh.dim == 2 and r.corners:
         h = float(np.median(mesh.element_size()))
         where = _nearest_anchor([[c["x"], c["y"]] for c in r.corners], mesh, sets, 1.5 * h)
@@ -276,6 +298,58 @@ def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, 
             step(f"exported design: sharp corner(s) where the design meets a support or load ({txt}); "
                  "consider fillets (export.fillet) or a protected region (optimization.protect)")
         s["sharp_corners"] = len(sharp)
+
+
+def very_smooth_summary(r, step=print) -> dict:
+    """Summary of a very smooth export, with a note when the blending changed the topology of
+    the design (parts or through-holes) or the smooth STEP could not be built."""
+    s = r.summary()
+    s["files"] = {k: os.path.basename(v) for k, v in s["files"].items()}
+    sm = s.get("smoothing") or {}
+    if sm.get("changed"):
+        step(f"note: the very smooth design has {sm['n_parts'][1]} part(s) and {sm['holes'][1]} through-hole(s) "
+             f"(design: {sm['n_parts'][0]} and {sm['holes'][0]}); a smaller very_smooth radius keeps more "
+             "of the design")
+    if "fallback" in (s.get("step_info") or {}):
+        step("note: " + s["step_info"]["fallback"])
+    return s
+
+
+def export_result_very_smooth(source: str, radius: float | None = None, formats=("step", "stl"),
+                              output: str | None = None, verbose: bool = True) -> dict:
+    """The very smooth files of a finished topology run (result folder or results.vtu):
+    ``design_smooth.step`` / ``.stl`` next to the design files, with the export settings of the
+    project file in the folder (if any). Returns the export summary."""
+    from .export import VERY_SMOOTH_RADIUS, export_very_smooth
+    from .io import read_vtu
+    vtu = os.path.join(source, "results.vtu") if os.path.isdir(source) else source
+    if not os.path.exists(vtu):
+        raise FileNotFoundError(f"no results.vtu in {source}")
+    mesh, _, cells = read_vtu(vtu)
+    if "density" not in cells:
+        raise ValueError(f"{vtu} has no 'density' cell field (not a topology optimization result)")
+    folder = os.path.dirname(os.path.abspath(vtu))
+    eo, thick = None, None
+    pj = os.path.join(folder, "project.json")
+    if os.path.exists(pj):
+        with open(pj) as f:
+            proj = json.load(f)
+        spec = (proj.get("optimization") or {}).get("export")
+        if spec:
+            eo = _export_options(spec)
+        thick = (eo.thickness if eo is not None else None) or proj.get("material", {}).get("thickness")
+    if eo is not None:
+        from dataclasses import replace
+        eo = replace(eo, formats=tuple(formats))
+    else:
+        from .export import ExportOptions
+        eo = ExportOptions(formats=tuple(formats))
+    radius = VERY_SMOOTH_RADIUS if radius is None else float(radius)
+    base = output or os.path.join(folder, "design")
+    say = print if verbose else (lambda *a: None)
+    r = export_very_smooth(mesh, cells["density"], base, radius, eo,
+                           thickness=float(thick) if thick else None)
+    return very_smooth_summary(r, say)
 
 
 # ----------------------------------------------------------------------------- plane frames
@@ -915,15 +989,19 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
     if opt is None or mesh.etype == "bar2" and opt.get("type") != "sizing":
         sig = element_stress(mesh, mat, res.u)
         vm = von_mises(sig)
+        # nodal stress by patch recovery (issue #22: the average of the centroid stresses loses
+        # the stress gradient inside quadratic elements); max_von_mises is its largest value,
+        # max_von_mises_centroid the largest element-centroid value (max_von_mises up to 0.23)
+        vm_n = von_mises(nodal_stress(mesh, mat, res.u)) if mesh.etype != "bar2" else vm
         results.update({"compliance": res.compliance, "max_displacement": float(np.abs(res.u).max()),
-                        "max_von_mises": float(vm.max()), "solver": res.stats})
+                        "max_von_mises": float(vm_n.max()), "max_von_mises_centroid": float(vm.max()),
+                        "solver": res.stats})
         if mesh.etype != "bar2":
             io.write_vtu(os.path.join(outdir, "results.vtu"), mesh,
-                         point_data={"displacement": res.displacement,
-                                     "von_mises_nodal": nodal_average(mesh, vm)},
+                         point_data={"displacement": res.displacement, "von_mises_nodal": vm_n},
                          cell_data={"von_mises": vm})
         if mesh.dim == 2 and mesh.etype != "bar2":
-            ax = viz.plot_field(mesh, nodal_average(mesh, vm), title="von Mises stress (deformed shape, magnified)", cmap="turbo",
+            ax = viz.plot_field(mesh, vm_n, title="von Mises stress (deformed shape, magnified)", cmap="turbo",
                                 deformed=res.displacement,
                                 scale=0.05 * np.ptp(mesh.nodes) / max(np.abs(res.u).max(), 1e-30))
             viz.save(ax, os.path.join(outdir, "von_mises.png"))
