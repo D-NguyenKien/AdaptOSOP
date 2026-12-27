@@ -1,44 +1,45 @@
 {
   "metrics": {
     "simp_oc": {
-      "compliance": 228.98038308873134,
-      "volume_fraction": 0.49999999912257237,
-      "iterations": 116,
+      "compliance": 233.814555654536,
+      "volume_fraction": 0.4999999932707758,
+      "iterations": 125,
       "converged": true,
-      "grayness": 0.3058814989198784
+      "grayness": 0.3308214158427777
     },
     "simp_oc_heaviside": {
-      "compliance": 189.7098273544332,
-      "volume_fraction": 0.5000000000160555,
-      "iterations": 162,
+      "compliance": 189.55334654849534,
+      "volume_fraction": 0.5000000007962043,
+      "iterations": 161,
       "converged": true,
-      "grayness": 0.0003806618089681792
+      "grayness": 0.00504816963677733
     },
     "beso": {
-      "compliance": 190.03935127568482,
+      "compliance": 191.58618765892473,
       "volume_fraction": 0.5,
-      "iterations": 61,
+      "iterations": 55,
       "converged": true,
       "grayness": 0.0
     },
     "max_rel_sensitivity_error": {
-      "beta_1": 2.597225906746467e-06,
-      "beta_8": 2.1568797930584688e-05,
-      "beta_32": 1.636593949369602e-06
+      "beta_1": 4.610918789523895e-06,
+      "beta_8": 3.463067496491076e-05,
+      "beta_32": 1.1164778331753471e-05
     },
-    "beso_vs_heaviside_rel_diff": 0.001736989200016371
+    "beso_vs_heaviside_rel_diff": 0.01072437468103105,
+    "heaviside_last10_compliance_spread": 0.00048226295732896996
   },
   "figures": [
-    "docs/benchmarks/mbb_beso_heaviside.png"
+    "out/mbb_beso_heaviside.png"
   ],
-  "criterion": "all converged with |V-0.5|<1e-3; Heaviside design grayness < 0.01; BESO compliance within 3% of the Heaviside design; projected FD sensitivity error < 1e-4 (beta = 1, 8, 32)",
+  "criterion": "all converged (Heaviside: or compliance spread over the last 10 iterations < 0.5%) with |V-0.5|<1e-3; Heaviside design grayness < 0.01; BESO compliance within 3% of the Heaviside design; projected FD sensitivity error < 1e-4 (beta = 1, 8, 32)",
   "passed": true,
   "name": "opt_mbb_beso_heaviside",
   "group": "OPT",
   "description": "MBB beam: crisp 0/1 designs by two routes - SIMP with Heaviside projection (beta continuation 1 -> 32, OC update) and soft-kill BESO (bi-directional evolutionary optimization) - against plain SIMP-OC. Checks convergence, the volume constraint, agreement of the two crisp designs and projected sensitivities vs finite differences.",
-  "runtime_s": 5.42,
+  "runtime_s": 5.179,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -46,12 +47,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:15:41",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:20:26",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

@@ -1,0 +1,112 @@
+{
+  "metrics": {
+    "reference_software": "GNU Octave 8.4.0 on Linux x86_64",
+    "cases": {
+      "top88_mbb_60x20_sensitivity": {
+        "reference_call": "top88(60,20,0.5,3,1.5,1)",
+        "top88_bisection": {
+          "iterations": 94,
+          "iterations_reference": 94,
+          "compliance": 203.1924576401602,
+          "compliance_reference": 203.19245764,
+          "compliance_rel_diff": 7.884803920887862e-13,
+          "identical_iterations": 94,
+          "max_rel_diff_identical": 1.5412338072451348e-11,
+          "volume_fraction": 0.4999700902788522,
+          "time_s": 1.2,
+          "max_density_diff": 5.0406013807346994e-09
+        },
+        "default_bisection": {
+          "iterations": 94,
+          "iterations_reference": 94,
+          "compliance": 203.18121824701313,
+          "compliance_reference": 203.19245764,
+          "compliance_rel_diff": -5.531402650171824e-05,
+          "identical_iterations": 1,
+          "max_rel_diff_identical": 1.5206502723685844e-11,
+          "volume_fraction": 0.5000000610585243,
+          "time_s": 1.14,
+          "max_density_diff": 0.000762235057334415
+        }
+      },
+      "top88_mbb_60x20_density": {
+        "reference_call": "top88(60,20,0.5,3,1.5,2)",
+        "top88_bisection": {
+          "iterations": 127,
+          "iterations_reference": 127,
+          "compliance": 218.80322107731743,
+          "compliance_reference": 218.803221063,
+          "compliance_rel_diff": 6.543521280377718e-11,
+          "identical_iterations": 127,
+          "max_rel_diff_identical": 1.0812450934594153e-10,
+          "volume_fraction": 0.49998063598351555,
+          "time_s": 1.51,
+          "max_density_diff": 6.3644642889215675e-09
+        },
+        "default_bisection": {
+          "iterations": 126,
+          "iterations_reference": 127,
+          "compliance": 218.80277877793915,
+          "compliance_reference": 218.803221063,
+          "compliance_rel_diff": -2.021382768946367e-06,
+          "identical_iterations": 1,
+          "max_rel_diff_identical": 1.6890711052042207e-11,
+          "volume_fraction": 0.49999997499591453,
+          "time_s": 1.54,
+          "max_density_diff": 0.10337553664620891
+        }
+      },
+      "top88_mbb_150x50_density": {
+        "reference_call": "top88(150,50,0.5,3,4,2)",
+        "top88_bisection": {
+          "iterations": 451,
+          "iterations_reference": 451,
+          "compliance": 223.18513607735153,
+          "compliance_reference": 223.185136098,
+          "compliance_rel_diff": -9.251721611036601e-11,
+          "identical_iterations": 451,
+          "max_rel_diff_identical": 2.867753812196838e-10,
+          "volume_fraction": 0.5000023362820316,
+          "time_s": 9.82
+        },
+        "default_bisection": {
+          "iterations": 305,
+          "iterations_reference": 451,
+          "compliance": 223.27279299351434,
+          "compliance_reference": 223.185136098,
+          "compliance_rel_diff": 0.00039275418178319477,
+          "identical_iterations": 1,
+          "max_rel_diff_identical": 1.36362698910375e-10,
+          "volume_fraction": 0.5000000050083561,
+          "time_s": 6.17
+        }
+      }
+    }
+  },
+  "figures": [
+    "out/xcode_top88.png"
+  ],
+  "passed": true,
+  "criterion": "top88 bisection: every iteration identical (relative compliance difference < 1e-6), same iteration count, final densities within 1e-6; default bisection: final compliance within 0.1%",
+  "name": "xcode_top88",
+  "group": "Cross-code",
+  "description": "Half MBB beam against the 88-line code of Andreassen et al. (2011), run in GNU Octave: 60x20 with the sensitivity and the density filter, 150x50 with the density filter (full level). With the bisection of top88 (oc_bisection='top88') AdaptOSOP must repeat every iteration; with its own finer bisection the final compliance must agree within 0.1%.",
+  "runtime_s": 21.662,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:24:26",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

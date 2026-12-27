@@ -1,0 +1,223 @@
+{
+  "metrics": {
+    "target": -5.38,
+    "results": {
+      "hex20": [
+        {
+          "etype": "hex20",
+          "n": 2,
+          "elements": 16,
+          "dofs": 423,
+          "value": -4.90912078307986,
+          "error": -0.08752401801489584,
+          "value_direct": -5.061477960981503,
+          "error_direct": -0.059204839966263356,
+          "time_s": 0.024
+        },
+        {
+          "etype": "hex20",
+          "n": 4,
+          "elements": 128,
+          "dofs": 2355,
+          "value": -5.045151530453321,
+          "error": -0.0622394924807953,
+          "value_direct": -5.325367691825493,
+          "error_direct": -0.010154704121655533,
+          "time_s": 0.163
+        },
+        {
+          "etype": "hex20",
+          "n": 8,
+          "elements": 1024,
+          "dofs": 15363,
+          "value": -5.2099452830918205,
+          "error": -0.031608683440182084,
+          "value_direct": -5.4432387949817524,
+          "error_direct": 0.011754422859061808,
+          "time_s": 5.281
+        },
+        {
+          "etype": "hex20",
+          "n": 16,
+          "elements": 8192,
+          "dofs": 110211,
+          "value": -5.2764951082559515,
+          "error": -0.01923882746171901,
+          "value_direct": -5.422821896050657,
+          "error_direct": 0.007959460232464188,
+          "time_s": 48.971
+        }
+      ],
+      "tet10": [
+        {
+          "etype": "tet10",
+          "n": 2,
+          "elements": 672,
+          "dofs": 3876,
+          "value": -5.665751385134966,
+          "error": 0.05311364035965904,
+          "value_direct": -5.234600052107748,
+          "error_direct": -0.02702601261937776,
+          "time_s": 0.157
+        },
+        {
+          "etype": "tet10",
+          "n": 4,
+          "elements": 1176,
+          "dofs": 6549,
+          "value": -5.68565337977296,
+          "error": 0.05681289586857985,
+          "value_direct": -5.29820281215734,
+          "error_direct": -0.01520393826071742,
+          "time_s": 0.352
+        },
+        {
+          "etype": "tet10",
+          "n": 8,
+          "elements": 5438,
+          "dofs": 27195,
+          "value": -5.480896223718288,
+          "error": 0.018753944929049915,
+          "value_direct": -5.3560348826030575,
+          "error_direct": -0.004454482787535796,
+          "time_s": 1.28
+        },
+        {
+          "etype": "tet10",
+          "n": 16,
+          "elements": 34287,
+          "dofs": 157299,
+          "value": -5.419639938106232,
+          "error": 0.007368018235359042,
+          "value_direct": -5.357741202417665,
+          "error_direct": -0.004137322970694246,
+          "time_s": 20.503
+        }
+      ],
+      "hex8": [
+        {
+          "etype": "hex8",
+          "n": 4,
+          "elements": 128,
+          "dofs": 675,
+          "value": -4.941688199588547,
+          "error": -0.08147059487201735,
+          "value_direct": -5.118104213755222,
+          "error_direct": -0.04867951417189176,
+          "time_s": 0.044
+        },
+        {
+          "etype": "hex8",
+          "n": 8,
+          "elements": 1024,
+          "dofs": 4131,
+          "value": -5.518916155594244,
+          "error": 0.0258208467647294,
+          "value_direct": -5.540855502333175,
+          "error_direct": 0.02989879225523695,
+          "time_s": 0.389
+        },
+        {
+          "etype": "hex8",
+          "n": 16,
+          "elements": 8192,
+          "dofs": 28611,
+          "value": -5.566591198257827,
+          "error": 0.03468237885833214,
+          "value_direct": -5.593026508057603,
+          "error_direct": 0.03959600521516782,
+          "time_s": 2.447
+        },
+        {
+          "etype": "hex8",
+          "n": 32,
+          "elements": 65536,
+          "dofs": 212355,
+          "value": -5.503832406514069,
+          "error": 0.023017175931983047,
+          "value_direct": -5.533827026001363,
+          "error_direct": 0.028592384015123207,
+          "time_s": 33.078
+        }
+      ],
+      "tet4": [
+        {
+          "etype": "tet4",
+          "n": 4,
+          "elements": 1176,
+          "dofs": 1074,
+          "value": -4.492218570537318,
+          "error": -0.16501513558785907,
+          "value_direct": -2.937814840784666,
+          "error_direct": -0.4539377619359357,
+          "time_s": 0.054
+        },
+        {
+          "etype": "tet4",
+          "n": 8,
+          "elements": 5438,
+          "dofs": 4131,
+          "value": -4.618457237841435,
+          "error": -0.14155069928597863,
+          "value_direct": -3.654746792262636,
+          "error_direct": -0.3206790348954207,
+          "time_s": 0.277
+        },
+        {
+          "etype": "tet4",
+          "n": 16,
+          "elements": 34287,
+          "dofs": 22086,
+          "value": -5.782826678799589,
+          "error": 0.07487484736051853,
+          "value_direct": -4.866881104653876,
+          "error_direct": -0.09537525935801561,
+          "time_s": 1.765
+        },
+        {
+          "etype": "tet4",
+          "n": 32,
+          "elements": 257141,
+          "dofs": 143592,
+          "value": -5.847845189340648,
+          "error": 0.08696007236815007,
+          "value_direct": -5.339689820521596,
+          "error_direct": -0.007492598416060092,
+          "time_s": 18.484
+        }
+      ]
+    },
+    "finest_error": {
+      "hex20": -0.01923882746171901,
+      "tet10": 0.007368018235359042,
+      "hex8": 0.023017175931983047,
+      "tet4": 0.08696007236815007
+    }
+  },
+  "figures": [
+    "out/nafems_le10.png"
+  ],
+  "passed": true,
+  "criterion": "finest mesh within 3% of -5.38 MPa for hex20 and tet10, 5% for hex8 and 10% for tet4 (quick, two coarse meshes: hex20 and tet10 within 10%)",
+  "name": "nafems_le10",
+  "group": "NAFEMS",
+  "description": "NAFEMS LE10 thick plate under 1 MPa pressure: sigma_yy at D on the upper surface against the target -5.38 MPa, for hex8 and hex20 (swept mapped meshes) and tet4 and tet10 (unstructured).",
+  "runtime_s": 143.389,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:40:19",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

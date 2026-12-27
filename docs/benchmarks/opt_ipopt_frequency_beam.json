@@ -1,31 +1,31 @@
 {
   "metrics": {
-    "omega1_oc": 337.0547300697516,
-    "omega1_ipopt": 378.6076013286825,
-    "ratio": 1.1232822670974882,
+    "omega1_oc": 356.30493283695085,
+    "omega1_ipopt": 371.57496034646016,
+    "ratio": 1.042856626732409,
     "frequencies_ipopt": [
-      60.25727124362546,
-      60.303317263949964,
-      79.26109503502872,
-      80.34893710280784
+      59.137991668314136,
+      59.21886541896981,
+      78.19328522998778,
+      80.59437679674777
     ],
-    "grayness_oc": 0.19239494718113678,
-    "grayness_ipopt": 0.3624238150175894,
-    "iterations_ipopt": 619,
-    "volume_fraction": 0.500002001248917,
-    "gradient_fd_error": 8.570777999084678e-07
+    "grayness_oc": 0.17608131526207393,
+    "grayness_ipopt": 0.3892501266560467,
+    "iterations_ipopt": 620,
+    "volume_fraction": 0.5000039110168821,
+    "gradient_fd_error": 1.0164988032806585e-07
   },
   "figures": [
-    "docs/benchmarks/ipopt_frequency_beam.png"
+    "out/ipopt_frequency_beam.png"
   ],
   "passed": true,
   "criterion": "IPOPT omega1 at least 95% of SIMP-OC on the same mesh; volume 0.5; NLP gradient FD error < 1e-4",
   "name": "opt_ipopt_frequency_beam",
   "group": "OPT",
   "description": "Clamped-clamped beam 8 x 1, V = 0.5: maximum fundamental eigenfrequency with the bound formulation (max beta, beta <= lambda_i) solved by IPOPT, against the SIMP-OC result on the same mesh; NLP gradients against finite differences.",
-  "runtime_s": 137.971,
+  "runtime_s": 86.907,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -33,12 +33,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:25:34",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:24:02",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

@@ -1,0 +1,121 @@
+{
+  "metrics": {
+    "target": -105.0,
+    "results": {
+      "hex20": [
+        {
+          "etype": "hex20",
+          "n": 1,
+          "elements": 864,
+          "dofs": 13599,
+          "value": -103.63683940053949,
+          "error": -0.012982481899623921,
+          "value_direct": -103.62461909915484,
+          "error_direct": -0.013098865722334874,
+          "time_s": 2.255
+        },
+        {
+          "etype": "hex20",
+          "n": 2,
+          "elements": 6912,
+          "dofs": 95451,
+          "value": -104.81054682409874,
+          "error": -0.00180431596096442,
+          "value_direct": -105.12520844494189,
+          "error_direct": 0.001192461380398857,
+          "time_s": 29.299
+        }
+      ],
+      "hex8": [
+        {
+          "etype": "hex8",
+          "n": 1,
+          "elements": 864,
+          "dofs": 3705,
+          "value": -100.28307880006344,
+          "error": -0.04492305904701488,
+          "value_direct": -97.38365093310877,
+          "error_direct": -0.07253665777991647,
+          "time_s": 0.334
+        },
+        {
+          "etype": "hex8",
+          "n": 2,
+          "elements": 6912,
+          "dofs": 24975,
+          "value": -103.4866286868517,
+          "error": -0.014413060125221921,
+          "value_direct": -101.85114847677895,
+          "error_direct": -0.02998906212591479,
+          "time_s": 2.467
+        },
+        {
+          "etype": "hex8",
+          "n": 4,
+          "elements": 55296,
+          "dofs": 182427,
+          "value": -104.93602851089288,
+          "error": -0.0006092522772106479,
+          "value_direct": -104.03105249663935,
+          "error_direct": -0.009228071460577691,
+          "time_s": 29.45
+        }
+      ],
+      "tet10": [
+        {
+          "etype": "tet10",
+          "n": 1,
+          "elements": 6423,
+          "dofs": 32526,
+          "value": -104.7754577423512,
+          "error": -0.0021384976918934484,
+          "value_direct": -103.061347279369,
+          "error_direct": -0.018463359244104693,
+          "time_s": 3.096
+        },
+        {
+          "etype": "tet10",
+          "n": 2,
+          "elements": 43442,
+          "dofs": 197502,
+          "value": -105.0528243205064,
+          "error": 0.0005030887667276662,
+          "value_direct": -104.7176525902766,
+          "error_direct": -0.002689022949746711,
+          "time_s": 28.583
+        }
+      ]
+    },
+    "finest_error": {
+      "hex20": -0.00180431596096442,
+      "hex8": -0.0006092522772106479,
+      "tet10": 0.0005030887667276662
+    }
+  },
+  "figures": [
+    "out/nafems_le11.png"
+  ],
+  "passed": true,
+  "criterion": "finest mesh within 2% of -105 MPa for hex20 and within 3% for tet10; hex8 reported",
+  "name": "nafems_le11",
+  "group": "NAFEMS",
+  "description": "NAFEMS LE11 solid cylinder/taper/sphere under the temperature field T = r + z (thermal stress): sigma_zz at A against the target -105 MPa, for hex20 (revolved mapped mesh, as in the NAFEMS drawing) and tet10 (unstructured).",
+  "runtime_s": 97.899,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:41:57",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

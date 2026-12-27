@@ -1,0 +1,84 @@
+{
+  "metrics": {
+    "ccx_version": "2.21",
+    "cantilever_step_info": {
+      "fallback": "faceted STEP written: smooth STEP export failed: the smooth STEP could not be meshed again (Gmsh did not finish meshing 'out/cantilever_3d.step' within 300 s (stalled on a difficult surface?)); time limit reached"
+    },
+    "cases": {
+      "cantilever_step": {
+        "etype": "tet10",
+        "nodes": 60429,
+        "elements": 34753,
+        "dofs": 181287,
+        "max_displacement_adaptosop": 571.6398494021732,
+        "max_displacement_ccx": 571.6398,
+        "displacement_rel_diff": 8.746591672669844e-08,
+        "compliance_adaptosop": 570.4773226150205,
+        "compliance_ccx": 570.477324,
+        "compliance_rel_diff": 2.4277555521479144e-09,
+        "max_von_mises_adaptosop": 64.17561945171686,
+        "max_von_mises_ccx": 64.17562071670008,
+        "von_mises_rel_diff": 1.639870382726341e-07,
+        "time_adaptosop_s": 7.28,
+        "time_ccx_s": 19.46
+      },
+      "cantilever_stl": {
+        "etype": "tet10",
+        "nodes": 60475,
+        "elements": 34779,
+        "dofs": 181425,
+        "max_displacement_adaptosop": 571.6691032818416,
+        "max_displacement_ccx": 571.6691,
+        "displacement_rel_diff": 8.746189039696833e-08,
+        "compliance_adaptosop": 570.4457336479488,
+        "compliance_ccx": 570.445744,
+        "compliance_rel_diff": 1.8147302327520265e-08,
+        "max_von_mises_adaptosop": 64.17323877514002,
+        "max_von_mises_ccx": 64.1732423964866,
+        "von_mises_rel_diff": 1.577739924593288e-07,
+        "time_adaptosop_s": 7.19,
+        "time_ccx_s": 19.09
+      },
+      "lbracket_step": {
+        "etype": "tet10",
+        "nodes": 37123,
+        "elements": 20623,
+        "dofs": 111369,
+        "max_displacement_adaptosop": 0.03286255655009368,
+        "max_displacement_ccx": 0.03286256,
+        "displacement_rel_diff": 1.5214928948510208e-07,
+        "compliance_adaptosop": 3.264512766626128,
+        "compliance_ccx": 3.2645127522123896,
+        "compliance_rel_diff": -4.415280252523246e-09,
+        "max_von_mises_adaptosop": 16.929903188754366,
+        "max_von_mises_ccx": 16.929902241689142,
+        "von_mises_rel_diff": 2.735362926723721e-07,
+        "time_adaptosop_s": 3.58,
+        "time_ccx_s": 6.39
+      }
+    }
+  },
+  "passed": true,
+  "criterion": "same mesh and loads: displacements and compliance within 1e-5, integration-point von Mises stresses within 1e-4 (relative to the largest)",
+  "name": "xcode_calculix_export",
+  "group": "Cross-code",
+  "description": "Exported designs re-analysed by AdaptOSOP and by CalculiX on the same quadratic tetrahedral mesh: the STEP and the STL of the optimized 3D cantilever of cad_export_reanalysis and (full level) the STEP of an optimized L-bracket. Compares displacements, compliance and von Mises stresses at the integration points.",
+  "runtime_s": 493.187,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:33:22",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

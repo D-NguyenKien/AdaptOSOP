@@ -13,7 +13,7 @@ After installation the `adaptosop` command is on your PATH. `adaptosop --help` l
 | `adaptosop freecad install [--mod-dir DIR] [--copy]` / `adaptosop freecad path` | install the FreeCAD workbench (see [FreeCAD workbench](freecad.md)) |
 | `adaptosop examples [DIR]` | copy the example projects (and their CAD files) into `DIR`; without `DIR`, print the folder of the examples. An installation from PyPI carries them in the package |
 | `adaptosop bench list` | list the verification benchmarks |
-| `adaptosop bench run [NAMES…] [--quick] [-o DIR]` | run benchmarks and write the JSON and figures |
+| `adaptosop bench run [NAMES…] [--level full\|quick] [--group G] [-o DIR]` | run benchmarks (all, by name, or one group: FEM, NAFEMS, Cross-code, OPT, AMR, CAD) and write the JSON and figures; `--quick` = `--level quick` |
 | `adaptosop mcp` | start the MCP server for AI agents (see [AI agents](../ai-agents-mcp.md)) |
 | `adaptosop about` / `adaptosop --version` | author, license and version |
 
@@ -30,6 +30,7 @@ adaptosop view results/adaptive --screenshot design.png --section y
 adaptosop run examples/bracket_topology_adaptive.json --no-adaptive   # same project on a uniform mesh
 adaptosop bench run fem_patch_test opt_sizing_10bar -o bench
 adaptosop bench run --quick          # all benchmarks, reduced sizes (as in CI)
+adaptosop bench run --level full --group NAFEMS -o nafems   # one group of the verification report
 ```
 
 Under MPI, `mpiexec -n N adaptosop run PROJECT.json` runs a project with `"distributed": true` on all ranks ([Distributed optimization](distributed-optimization.md)); for other projects, rank 0 runs AdaptOSOP and the other ranks join the PETSc linear solves ([Linear solvers](solvers.md#parallel-runs-with-mpi-and-petsc)).

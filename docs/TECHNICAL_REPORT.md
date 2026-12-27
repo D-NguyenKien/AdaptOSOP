@@ -2,10 +2,12 @@
 
 **Software:** AdaptOSOP 0.24.1 – Adaptive Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
-**Date:** 17 December 2026
+**Date:** 27 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.
 
-This report describes what AdaptOSOP 0.22.3 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+This report describes what AdaptOSOP 0.24.1 implements and how it was verified. All figures and numbers come from `adaptosop bench run -o docs/benchmarks`. The full JSON results are stored in `docs/benchmarks/`, together with library versions, parameters and run times. Running the same command reproduces them.
+
+The **[verification report](verification.md)** (0.24.1, [#21](https://github.com/D-NguyenKien/AdaptOSOP/issues/21)) records the full run of every benchmark on one machine, with the reference, criterion, result, run time, memory and software versions, the NAFEMS benchmarks (section 2.2), the comparisons with top88, top3d and CalculiX (section 2.3) and the regression tests per feature. 0.24.1 fixed an error of the density filter found by the comparison with top88 (the element's own weight was counted twice); numbers quoted in the sections below from earlier versions were produced before that fix, and the stored JSON results and the verification report are those of the 0.24.1 run.
 
 ---
 
@@ -14,14 +16,14 @@ This report describes what AdaptOSOP 0.22.3 implements and how it was verified. 
 | Area | Implemented | Verification |
 |---|---|---|
 | CAD and meshing | Parametric OpenCASCADE geometry, STEP/IGES/BREP import, STEP export, 2D/3D Gmsh meshing | 7 tests; figures `docs/figures/cad_mesh_*.png` |
-| Finite element analysis | Linear static elasticity: bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8, hex20, plane frames (beam2); modal and linear buckling analysis; heat conduction, thermal stress, dynamics, hyperelasticity, J2 plasticity; SuperLU, PARDISO, pyamg and PETSc solvers, parallel PETSc/MPI assembly and solve | 15 benchmarks against analytical solutions and CalculiX |
-| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of AdaptOSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients; topology optimization coupled with heat conduction, thermal stress and hyperelasticity; fully distributed (MPI) compliance topology optimization on structured grids | 19 benchmarks with literature, closed-form or comparative references |
+| Finite element analysis | Linear static elasticity: bar2, tri3, tri6, quad4, quad8, quad9, tet4, tet10, hex8, hex20, plane frames (beam2); modal and linear buckling analysis; heat conduction, thermal stress, dynamics, hyperelasticity, J2 plasticity; SuperLU, PARDISO, pyamg and PETSc solvers, parallel PETSc/MPI assembly and solve | 15 benchmarks against analytical solutions and CalculiX; 4 NAFEMS benchmarks over element types and meshes; 1 CalculiX comparison of modal, buckling and heat analyses |
+| Optimization | SIMP topology (OC, Heaviside projection), BESO, several load cases, stress-based and frequency topology (2D and 3D), gradient-based topology with several constraints including buckling (MMA and GCMMA of AdaptOSOP's own; IPOPT with L-BFGS or exact Hessian, falling back to MMA), truss and frame sizing, RBF shape with adjoint gradients; topology optimization coupled with heat conduction, thermal stress and hyperelasticity; fully distributed (MPI) compliance topology optimization on structured grids | 22 benchmarks with literature, closed-form or comparative references, including top88 and top3d repeated iteration by iteration |
 | Adaptive mesh refinement | ZZ error estimator (SPR for quadratic elements), adaptive FEM with linear or quadratic elements, adaptive topology optimization in 2D and 3D (compliance, frequency, MMA or IPOPT with stress constraints) | 6 benchmarks against uniform refinement |
 | Design export | STEP (2D extruded solid with B-spline edges, 3D solid with smooth B-spline faces or faceted) and STL export of topology designs with a volume-preserving threshold; STL re-meshing | 1 benchmark (re-analysis of the exported files); 14 tests |
 | Workflow | JSON project files with validation, pre-flight checks, automatic retries and plain-language diagnosis, adaptive mesh as the default of topology optimization (`--no-adaptive` to switch it off), command-line interface, Python API, MCP server, provenance records | 39 example projects; workflow and MCP tests |
 | FreeCAD workbench | Study, supports, loads and material set on a FreeCAD solid; AdaptOSOP run in the background; design imported as a solid, stress and displacement shown in a FEM results pipeline; faces passed as points on them | 7 tests (one runs inside `freecadcmd` when FreeCAD is installed); GUI commands and result views run in FreeCAD 26.3 under Xvfb |
 
-**Test suite:** 332 tests (`pytest -q`): 327 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, FreeCAD for one test (`freecadcmd` on the PATH or `ADAPTOSOP_FREECADCMD`) and a display (or `xvfb-run`) for one test; the five tests that need PyMFEM pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 44 benchmarks (`opt_mfem` in the PyMFEM environment; about 55 min; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only). With the library versions of December 2026, the finite-difference gradient checks of `opt_stress_lbracket_3d` and `opt_ipopt_stress_lbracket` are just above their limit (1.0e-4 and 1.2e-4 for 1e-4) and these two report a failure; the 0.22.2 code gives the same values, and the optimization results are unchanged (issue #18).
+**Test suite:** 358 tests (`pytest -q`): 353 pass with the optional NLopt, IPOPT, pyamg, PETSc, MPI and PARDISO packages installed, FreeCAD for one test (`freecadcmd` on the PATH or `ADAPTOSOP_FREECADCMD`) and a display (or `xvfb-run`) for one test; the five tests that need PyMFEM pass in a separate environment with PyMFEM (its MPICH conflicts with the Open MPI build of petsc4py). Tests that need a missing optional package are skipped. **Benchmark Hub:** 52 benchmarks (`opt_mfem` in the PyMFEM environment; about 45 min at full level on 4 cores; the six IPOPT benchmarks are skipped without IPOPT, and `opt_mma_comparison` then compares with SIMP-OC only; the CalculiX comparisons are skipped without `ccx`). The gradient checks compare each derivative at two finite-difference steps (since 0.24.1, issue #18). Results of the 0.24.1 run: [verification report](verification.md).
 
 ---
 
@@ -106,6 +108,14 @@ Both nonlinear tangents are consistent (checked against finite differences in th
 ![Elastica](benchmarks/hyperelastic_elastica.png)
 
 ![Plasticity](benchmarks/plasticity.png)
+
+### 2.2 NAFEMS standard benchmarks (`nafems_le1`, `nafems_le10`, `nafems_le11`, `nafems_fv32`)
+
+Since 0.24.1 the NAFEMS benchmarks LE1 (elliptic membrane, σyy(D) = 92.7 MPa), LE10 (thick plate under pressure, σyy(D) = −5.38 MPa), LE11 (solid cylinder, taper and sphere under a temperature field, σzz(A) = −105 MPa) and FV32 (tapered membrane, six frequencies) are solved with every applicable element type on four mesh refinements (LE11: one to three). On the finest meshes the quadratic elements are within 0.1 % (LE1 quad8, tri6, quad9), 1.9 % (LE10 hex20; tet10 0.7 %), 0.2 % (LE11 hex20 and tet10) and 0.04 % (FV32 quad8, quad9, tri6) of the targets. The stress at the target point is the recovered nodal stress (patch recovery); the direct nodal average of the element stresses, also recorded, is closer on coarse quad8 and hex20 meshes and much worse on linear elements. Tables and convergence plots: [verification report, section 1](verification.md#1-nafems-standard-benchmarks).
+
+### 2.3 Comparison with other codes (`xcode_*`, `fem_crosscheck_calculix`)
+
+The topology optimizer repeats the reference codes top88 (Andreassen et al. 2011) iteration by iteration and top3d (Liu & Tovar 2014) for its first iterations, when it uses their bisection of the OC update (`SIMPOptions(oc_bisection="top88")`); the histories and densities of the reference codes, run in GNU Octave, are stored with the package. CalculiX solves the same meshes as AdaptOSOP: exported STEP and STL designs re-analysed with tet10 (displacements, compliance and integration-point stresses within 1e-6), natural frequencies, buckling load factors and steady heat conduction with flux and convection on hex20 and tet10 meshes (within 3e-7 to 3e-5). [Verification report, section 2](verification.md#2-comparison-with-other-codes).
 
 ## 3. Optimization
 
@@ -693,7 +703,8 @@ All solvers agree on the compliance to 8–10 digits, and a full SIMP run on two
 
 ```bash
 pip install -e ".[dev,mcp,ipopt,amg]" && pytest -q   # all tests
-adaptosop bench run -o docs/benchmarks             # 44 benchmarks + figures
+adaptosop bench run -o docs/benchmarks             # 52 benchmarks + figures (about 45 min on 4 cores)
+python examples/make_verification_report.py   # docs/verification.md from the results
 python examples/make_figures.py               # CAD/mesh and FEM figures
 ```
 

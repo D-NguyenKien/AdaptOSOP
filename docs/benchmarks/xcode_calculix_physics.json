@@ -1,0 +1,130 @@
+{
+  "metrics": {
+    "ccx_version": "2.21",
+    "modal_column_hex20": {
+      "etype": "hex20",
+      "dofs": 5160,
+      "frequencies_adaptosop": [
+        209.23245023718653,
+        209.23245026261435,
+        1296.321851219959,
+        1296.3218512237675,
+        3566.0941357291354,
+        3566.0941357302304
+      ],
+      "frequencies_ccx": [
+        209.2325,
+        209.2325,
+        1296.322,
+        1296.322,
+        3566.094,
+        3566.094
+      ],
+      "max_rel_diff": 2.3783506519770015e-07,
+      "time_adaptosop_s": 0.45,
+      "time_ccx_s": 0.39
+    },
+    "modal_bracket_tet10": {
+      "etype": "tet10",
+      "dofs": 13773,
+      "frequencies_adaptosop": [
+        614.4565961968879,
+        2231.9020307026813,
+        3601.24242796617,
+        3705.4811688793598,
+        7124.8659930822305,
+        9850.034513224024
+      ],
+      "frequencies_ccx": [
+        614.4567,
+        2231.904,
+        3601.242,
+        3705.495,
+        7124.961,
+        9850.283
+      ],
+      "max_rel_diff": 2.522699546303464e-05,
+      "time_adaptosop_s": 1.52,
+      "time_ccx_s": 0.89
+    },
+    "buckling_column_hex20": {
+      "etype": "hex20",
+      "dofs": 5160,
+      "load_factors_adaptosop": [
+        10.812260361480655,
+        10.812260369186356,
+        95.74513877758069,
+        95.74513877547976
+      ],
+      "load_factors_ccx": [
+        10.81226,
+        10.81226,
+        95.74514,
+        95.74514
+      ],
+      "max_rel_diff": 3.4145159588661045e-08,
+      "time_adaptosop_s": 0.43,
+      "time_ccx_s": 0.48
+    },
+    "buckling_bracket_tet10": {
+      "etype": "tet10",
+      "dofs": 13773,
+      "load_factors_adaptosop": [
+        785.8354866729034,
+        2015.637774537011,
+        3274.120663617948,
+        4343.69119551052
+      ],
+      "load_factors_ccx": [
+        785.8355,
+        2015.638,
+        3274.121,
+        4343.691
+      ],
+      "max_rel_diff": 1.1185689796633369e-07,
+      "time_adaptosop_s": 3.16,
+      "time_ccx_s": 1.7
+    },
+    "heat_column_hex20": {
+      "etype": "hex20",
+      "nodes": 1720,
+      "T_max_adaptosop": 21.948386915061807,
+      "T_max_ccx": 21.94839,
+      "max_rel_diff": 2.540673280026514e-06,
+      "time_adaptosop_s": 0.04,
+      "time_ccx_s": 0.1
+    },
+    "heat_bracket_tet10": {
+      "etype": "tet10",
+      "nodes": 4591,
+      "T_max_adaptosop": 40.0,
+      "T_max_ccx": 40.0,
+      "max_rel_diff": 3.092188272724172e-06,
+      "time_adaptosop_s": 0.08,
+      "time_ccx_s": 0.23
+    }
+  },
+  "passed": true,
+  "criterion": "same mesh: frequencies and buckling load factors within 1e-4 (relative), temperatures within 2e-5 of the temperature range (CalculiX prints 7 significant digits)",
+  "name": "xcode_calculix_physics",
+  "group": "Cross-code",
+  "description": "Natural frequencies (*FREQUENCY), linear buckling load factors (*BUCKLE) and steady heat conduction with fixed temperatures, surface flux and convection (*HEAT TRANSFER) of 3D parts, solved by AdaptOSOP and by CalculiX on the same mesh: a square column on hex20 and the 3D bracket on tet10.",
+  "runtime_s": 10.807,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:33:33",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

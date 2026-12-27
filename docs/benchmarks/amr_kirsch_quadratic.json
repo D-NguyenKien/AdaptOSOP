@@ -6,146 +6,167 @@
           "cycle": 0,
           "n_dofs": 660,
           "n_elements": 149,
-          "est_rel_error": 0.03560940526485573,
-          "compliance": 25.933291330554475,
-          "exact_rel_error": 0.026302917514546803,
-          "effectivity": 1.3542123334318923,
-          "time_s": 0.025712698999996064
+          "est_rel_error": 0.035609405264855766,
+          "compliance": 25.933291330554546,
+          "q_min": 0.8818955225185386,
+          "q_mean": 0.979406679652435,
+          "n_poor": 0,
+          "exact_rel_error": 0.026302917514546786,
+          "effectivity": 1.3542123334318963,
+          "time_s": 0.02816867900037323
         },
         {
           "cycle": 1,
           "n_dofs": 4446,
           "n_elements": 1074,
-          "est_rel_error": 0.0023349300922820113,
-          "compliance": 25.95068600038796,
-          "exact_rel_error": 0.0024239860651671455,
-          "effectivity": 0.9632602662102624,
-          "time_s": 0.21787418399981107
+          "est_rel_error": 0.002334930092281892,
+          "compliance": 25.95068600038749,
+          "q_min": 0.7268688605802015,
+          "q_mean": 0.9470082364401321,
+          "n_poor": 0,
+          "exact_rel_error": 0.002423986065167213,
+          "effectivity": 0.9632602662101778,
+          "time_s": 0.17473950600015087
         },
         {
           "cycle": 2,
           "n_dofs": 15106,
           "n_elements": 3702,
-          "est_rel_error": 0.00027986555751353975,
-          "compliance": 25.95083727911379,
-          "exact_rel_error": 0.0002823320710125737,
-          "effectivity": 0.9912637844203304,
-          "time_s": 0.914507195000624
+          "est_rel_error": 0.0002798655575134159,
+          "compliance": 25.950837279113372,
+          "q_min": 0.7202277893581476,
+          "q_mean": 0.9473534136026798,
+          "n_poor": 0,
+          "exact_rel_error": 0.00028233207101254626,
+          "effectivity": 0.99126378441998,
+          "time_s": 0.6622966919994724
         },
         {
           "cycle": 3,
           "n_dofs": 22398,
           "n_elements": 5504,
-          "est_rel_error": 0.0001775587103076105,
-          "compliance": 25.95083853612958,
-          "exact_rel_error": 0.00017832467507626623,
-          "effectivity": 0.9957046616948113,
-          "time_s": 1.0808718009975564
+          "est_rel_error": 0.0001775587103077203,
+          "compliance": 25.950838536129297,
+          "q_min": 0.7075621018571108,
+          "q_mean": 0.9475715855287308,
+          "n_poor": 0,
+          "exact_rel_error": 0.000178324675076383,
+          "effectivity": 0.9957046616947695,
+          "time_s": 0.8335179069999867
         }
       ],
       "uniform": [
         {
           "h": 0.4,
           "n_dofs": 1662,
-          "exact_rel_error": 0.013024039062870148
+          "exact_rel_error": 0.013024039062870143
         },
         {
           "h": 0.2,
           "n_dofs": 5966,
-          "exact_rel_error": 0.003815830023557072
+          "exact_rel_error": 0.003815830023557078
         },
         {
           "h": 0.1,
           "n_dofs": 23242,
-          "exact_rel_error": 0.0011152776351294844
+          "exact_rel_error": 0.0011152776351294916
         },
         {
           "h": 0.05,
           "n_dofs": 91418,
-          "exact_rel_error": 0.00029254635662285356
+          "exact_rel_error": 0.0002925463566228121
         }
       ],
-      "uniform_dofs_for_same_error": 156901.50654331376,
-      "dof_saving_factor": 7.005157002558879,
+      "uniform_dofs_for_same_error": 156901.50654318556,
+      "dof_saving_factor": 7.005157002553155,
       "effectivity_range": [
-        0.9632602662102624,
-        0.9957046616948113
+        0.9632602662101778,
+        0.9957046616947695
       ]
     },
     "tet10_3d": {
       "adaptive": [
         {
           "cycle": 0,
-          "n_dofs": 3558,
-          "n_elements": 550,
-          "est_rel_error": 0.02207767353394963,
-          "compliance": 11.811121590895958,
-          "exact_rel_error": 0.02358411021704057,
-          "effectivity": 0.9360914086793707,
-          "time_s": 0.4245116259990027
+          "n_dofs": 4248,
+          "n_elements": 710,
+          "est_rel_error": 0.019856433302386147,
+          "compliance": 11.813247142167286,
+          "q_min": 0.5433172146257987,
+          "q_mean": 0.7975329015894865,
+          "n_poor": 0,
+          "exact_rel_error": 0.01957896390040791,
+          "effectivity": 1.0141790896177996,
+          "time_s": 0.5214224719993581
         },
         {
           "cycle": 1,
-          "n_dofs": 11322,
-          "n_elements": 1966,
-          "est_rel_error": 0.004274137880972487,
-          "compliance": 11.81741949774723,
-          "exact_rel_error": 0.00479235136421581,
-          "effectivity": 0.8918644533943882,
-          "time_s": 2.8836287680023815
+          "n_dofs": 13170,
+          "n_elements": 2382,
+          "est_rel_error": 0.00306395054066433,
+          "compliance": 11.817568647972145,
+          "q_min": 0.41117817192252876,
+          "q_mean": 0.8002248590642361,
+          "n_poor": 0,
+          "exact_rel_error": 0.003217875189391553,
+          "effectivity": 0.9521652959288162,
+          "time_s": 2.3125141780001286
         },
         {
           "cycle": 2,
-          "n_dofs": 14661,
-          "n_elements": 2616,
-          "est_rel_error": 0.002619218917128909,
-          "compliance": 11.81759566066729,
-          "exact_rel_error": 0.0028323870080922526,
-          "effectivity": 0.9247385236369118,
-          "time_s": 3.2234987999981968
+          "n_dofs": 16074,
+          "n_elements": 2909,
+          "est_rel_error": 0.0026228189874357897,
+          "compliance": 11.817603451118616,
+          "q_min": 0.39600852153399874,
+          "q_mean": 0.8131492591575723,
+          "n_poor": 0,
+          "exact_rel_error": 0.002716001854913199,
+          "effectivity": 0.9656909222786619,
+          "time_s": 2.9940716259998226
         }
       ],
       "uniform": [
         {
           "h": 0.8,
-          "n_dofs": 3558,
-          "exact_rel_error": 0.02358411021704057
+          "n_dofs": 4248,
+          "exact_rel_error": 0.01957896390040791
         },
         {
           "h": 0.5,
-          "n_dofs": 5577,
-          "exact_rel_error": 0.014780296140058411
+          "n_dofs": 6429,
+          "exact_rel_error": 0.012250699277611753
         },
         {
           "h": 0.35,
           "n_dofs": 11352,
-          "exact_rel_error": 0.009728562307281814
+          "exact_rel_error": 0.009728562307281804
         },
         {
           "h": 0.25,
           "n_dofs": 25515,
-          "exact_rel_error": 0.006518262398197819
+          "exact_rel_error": 0.00651826239819781
         }
       ],
-      "uniform_dofs_for_same_error": 82391.0292224386,
-      "dof_saving_factor": 5.619741437994585,
+      "uniform_dofs_for_same_error": 96516.38007579508,
+      "dof_saving_factor": 6.004502928691992,
       "effectivity_range": [
-        0.8918644533943882,
-        0.9247385236369118
+        0.9521652959288162,
+        0.9656909222786619
       ]
     }
   },
   "figures": [
-    "docs/benchmarks/amr_kirsch_quadratic.png"
+    "out/amr_kirsch_quadratic.png"
   ],
   "criterion": "for tri6 and tet10, uniform quadratic refinement needs > 2x more DOF for the same exact error; SPR effectivity in [0.8, 1.25] (2D) and [0.7, 1.3] (3D) after the first cycle",
   "passed": true,
   "name": "amr_kirsch_quadratic",
   "group": "AMR",
   "description": "Error-driven AMR with quadratic elements: tri6 on the 2D Kirsch plate and tet10 on the thick 3D plate (plane strain, exact Kirsch solution). ZZ estimator with superconvergent patch recovery (SPR), equidistribution with the h^(2 + dim/2) element error model, vs uniform quadratic meshes, measured with the EXACT energy error.",
-  "runtime_s": 29.656,
+  "runtime_s": 20.817,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -153,12 +174,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:16:32",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:21:11",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

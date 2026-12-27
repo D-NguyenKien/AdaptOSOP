@@ -1,0 +1,270 @@
+{
+  "metrics": {
+    "target": 92.7,
+    "results": {
+      "tri3": [
+        {
+          "etype": "tri3",
+          "n": 4,
+          "elements": 64,
+          "dofs": 90,
+          "value": 58.12462868944798,
+          "error": -0.3729813517858902,
+          "value_direct": 50.299948117157655,
+          "error_direct": -0.4573899879486769,
+          "time_s": 0.006
+        },
+        {
+          "etype": "tri3",
+          "n": 8,
+          "elements": 256,
+          "dofs": 306,
+          "value": 77.25746218800852,
+          "error": -0.16658616841414764,
+          "value_direct": 67.00070713447606,
+          "error_direct": -0.2772307752483705,
+          "time_s": 0.013
+        },
+        {
+          "etype": "tri3",
+          "n": 16,
+          "elements": 1024,
+          "dofs": 1122,
+          "value": 87.54370633297297,
+          "error": -0.05562344840374356,
+          "value_direct": 78.61049500449249,
+          "error_direct": -0.15199034515110588,
+          "time_s": 0.044
+        },
+        {
+          "etype": "tri3",
+          "n": 32,
+          "elements": 4096,
+          "dofs": 4290,
+          "value": 91.5170025519135,
+          "error": -0.012761569019271835,
+          "value_direct": 85.47563318000007,
+          "error_direct": -0.07793275965479962,
+          "time_s": 0.177
+        }
+      ],
+      "tri6": [
+        {
+          "etype": "tri6",
+          "n": 4,
+          "elements": 64,
+          "dofs": 306,
+          "value": 81.38590614436137,
+          "error": -0.12205063490440815,
+          "value_direct": 80.43201478317437,
+          "error_direct": -0.13234072510060013,
+          "time_s": 0.008
+        },
+        {
+          "etype": "tri6",
+          "n": 8,
+          "elements": 256,
+          "dofs": 1122,
+          "value": 90.9926301313604,
+          "error": -0.018418229435162914,
+          "value_direct": 87.90284924189137,
+          "error_direct": -0.05174919911659792,
+          "time_s": 0.024
+        },
+        {
+          "etype": "tri6",
+          "n": 16,
+          "elements": 1024,
+          "dofs": 4290,
+          "value": 92.74922612819663,
+          "error": 0.000531026194138251,
+          "value_direct": 91.08315115834768,
+          "error_direct": -0.01744173507715563,
+          "time_s": 0.094
+        },
+        {
+          "etype": "tri6",
+          "n": 32,
+          "elements": 4096,
+          "dofs": 16770,
+          "value": 92.7373478250408,
+          "error": 0.0004028891590162065,
+          "value_direct": 92.19711414404664,
+          "error_direct": -0.005424874390003942,
+          "time_s": 0.479
+        }
+      ],
+      "quad4": [
+        {
+          "etype": "quad4",
+          "n": 4,
+          "elements": 32,
+          "dofs": 90,
+          "value": 80.86882974389007,
+          "error": -0.12762858960204881,
+          "value_direct": 86.80685225343844,
+          "error_direct": -0.06357225185071813,
+          "time_s": 0.006
+        },
+        {
+          "etype": "quad4",
+          "n": 8,
+          "elements": 128,
+          "dofs": 306,
+          "value": 92.63226383341316,
+          "error": -0.0007307029836768342,
+          "value_direct": 92.85410879772894,
+          "error_direct": 0.0016624465774426334,
+          "time_s": 0.017
+        },
+        {
+          "etype": "quad4",
+          "n": 16,
+          "elements": 512,
+          "dofs": 1122,
+          "value": 94.43086556929437,
+          "error": 0.018671688989151836,
+          "value_direct": 94.29397596995013,
+          "error_direct": 0.017194994282094145,
+          "time_s": 0.063
+        },
+        {
+          "etype": "quad4",
+          "n": 32,
+          "elements": 2048,
+          "dofs": 4290,
+          "value": 93.77635767027515,
+          "error": 0.01161119385410081,
+          "value_direct": 94.00009083989801,
+          "error_direct": 0.014024712404509199,
+          "time_s": 0.235
+        }
+      ],
+      "quad8": [
+        {
+          "etype": "quad8",
+          "n": 4,
+          "elements": 32,
+          "dofs": 242,
+          "value": 77.25165940119473,
+          "error": -0.16664876589865452,
+          "value_direct": 88.9662369672898,
+          "error_direct": -0.04027791836796335,
+          "time_s": 0.009
+        },
+        {
+          "etype": "quad8",
+          "n": 8,
+          "elements": 128,
+          "dofs": 866,
+          "value": 90.20438159124942,
+          "error": -0.026921449932584496,
+          "value_direct": 92.55864633516009,
+          "error_direct": -0.0015248507533971445,
+          "time_s": 0.024
+        },
+        {
+          "etype": "quad8",
+          "n": 16,
+          "elements": 512,
+          "dofs": 3266,
+          "value": 92.8115183178422,
+          "error": 0.0012030023499698395,
+          "value_direct": 92.883900719402,
+          "error_direct": 0.0019838265307658975,
+          "time_s": 0.095
+        },
+        {
+          "etype": "quad8",
+          "n": 32,
+          "elements": 2048,
+          "dofs": 12674,
+          "value": 92.79460564650698,
+          "error": 0.0010205571359975796,
+          "value_direct": 92.75692143033051,
+          "error_direct": 0.0006140391621414221,
+          "time_s": 0.456
+        }
+      ],
+      "quad9": [
+        {
+          "etype": "quad9",
+          "n": 4,
+          "elements": 32,
+          "dofs": 306,
+          "value": 77.1910198207667,
+          "error": -0.16730291455483604,
+          "value_direct": 92.2830038988975,
+          "error_direct": -0.004498339817718411,
+          "time_s": 0.009
+        },
+        {
+          "etype": "quad9",
+          "n": 8,
+          "elements": 128,
+          "dofs": 1122,
+          "value": 90.19430911013005,
+          "error": -0.027030106686838806,
+          "value_direct": 93.13260728633648,
+          "error_direct": 0.004666745267923211,
+          "time_s": 0.025
+        },
+        {
+          "etype": "quad9",
+          "n": 16,
+          "elements": 512,
+          "dofs": 4290,
+          "value": 92.8142789572107,
+          "error": 0.001232782709932101,
+          "value_direct": 92.91755822498052,
+          "error_direct": 0.002346906418344341,
+          "time_s": 0.101
+        },
+        {
+          "etype": "quad9",
+          "n": 32,
+          "elements": 2048,
+          "dofs": 16770,
+          "value": 92.79550661063783,
+          "error": 0.0010302762744103244,
+          "value_direct": 92.74811422575944,
+          "error_direct": 0.0005190315615903884,
+          "time_s": 0.529
+        }
+      ]
+    },
+    "finest_error": {
+      "tri3": -0.012761569019271835,
+      "tri6": 0.0004028891590162065,
+      "quad4": 0.01161119385410081,
+      "quad8": 0.0010205571359975796,
+      "quad9": 0.0010302762744103244
+    }
+  },
+  "figures": [
+    "out/nafems_le1.png"
+  ],
+  "passed": true,
+  "criterion": "finest mesh (32 x 64 elements) within 0.5% of 92.7 MPa for the quadratic elements (tri6, quad8, quad9) and within 2% for the linear elements (tri3, quad4); quick (8 x 16): 5% and 20%",
+  "name": "nafems_le1",
+  "group": "NAFEMS",
+  "description": "NAFEMS LE1 elliptic membrane (plane stress, 10 MPa normal tension on the outer ellipse): sigma_yy at D against the target 92.7 MPa, for tri3, tri6, quad4, quad8 and quad9 on mapped meshes refined three times.",
+  "runtime_s": 2.836,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:37:54",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

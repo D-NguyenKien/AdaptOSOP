@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/D-NguyenKien/AdaptOSOP/main/docs/assets/logo/adaptosop-logo-dark@2x.png">
+    <img src="https://raw.githubusercontent.com/D-NguyenKien/AdaptOSOP/main/docs/assets/logo/adaptosop-logo@2x.png" alt="AdaptOSOP – Adaptive Open Structural Optimization Platform" width="460">
+  </picture>
+</p>
+
 # AdaptOSOP – Adaptive Open Structural Optimization Platform
 
 [![CI](https://github.com/D-NguyenKien/AdaptOSOP/actions/workflows/ci.yml/badge.svg)](https://github.com/D-NguyenKien/AdaptOSOP/actions/workflows/ci.yml)
@@ -122,7 +129,7 @@ adaptosop export results/lbracket3d_adaptive --very-smooth   # very smooth desig
 adaptosop view results/bracket_topology_heaviside       # look at it: sections, thresholds, pictures
 adaptosop mesh '{"type": "bracket"}' -s 3 -o mesh.png   # mesh a geometry
 adaptosop bench list                                    # list the Benchmark Hub
-adaptosop bench run -o benchmark_results                # run all benchmarks (~40 min)
+adaptosop bench run -o benchmark_results                # run all benchmarks (~45 min; --group NAFEMS for one group)
 ```
 
 Every `adaptosop run` writes a self-contained result folder:
@@ -193,7 +200,7 @@ Tools: `list_capabilities`, `list_examples`, `get_example`, `validate_project`, 
 
 ## Verification (Benchmark Hub)
 
-All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and figures are in [`docs/TECHNICAL_REPORT.md`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/TECHNICAL_REPORT.md).
+All 52 benchmarks pass in the full run of 0.24.1 (`opt_mfem` in an environment with PyMFEM). The [verification report](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/verification.md) records the run: reference, criterion, result, run time, memory and software versions of every benchmark, the NAFEMS benchmarks, the comparisons with top88, top3d and CalculiX, and the regression tests per feature. Details and figures are in [`docs/TECHNICAL_REPORT.md`](https://github.com/D-NguyenKien/AdaptOSOP/blob/main/docs/TECHNICAL_REPORT.md).
 
 | Benchmark | Reference | AdaptOSOP result |
 |---|---|---|
@@ -201,39 +208,45 @@ All 44 benchmarks pass (`opt_mfem` in an environment with PyMFEM). Details and f
 | Cantilever, Timoshenko–Goodier | exact elasticity solution | quad4 tip error 0.18%, energy rate 1.00; tri6 / quad8 / quad9 tip error ~1e-6, energy rate 1.91 / 2.00 / 2.00 (theory 2) |
 | Plate with hole (Kirsch) | exact solution, Kt = 3 | Kt = 2.89 on the finest mesh; rate 1.00 |
 | Cross-check with CalculiX | same mesh and loads | 3D difference: tet4 3.7e-7, tet10 2.2e-7, hex8 2.8e-7, hex20 2.2e-7 |
+| NAFEMS LE1 elliptic membrane | σyy(D) = 92.7 MPa | finest mesh: quad8 +0.10%, tri6 +0.04%, quad4 +1.2%, tri3 −1.3% |
+| NAFEMS LE10 thick plate | σyy(D) = −5.38 MPa | finest mesh: tet10 +0.7%, hex20 −1.9%, hex8 +2.3%, tet4 +8.7% |
+| NAFEMS LE11 thermal stress | σzz(A) = −105 MPa | hex20 −0.18%, tet10 +0.05%, hex8 −0.06% |
+| NAFEMS FV32 tapered membrane | six natural frequencies | largest error: quad8 / quad9 / tri6 0.04%, tri3 2.0% |
+| top88 and top3d (reference codes, GNU Octave) | iteration histories and densities | top88: every iteration identical (1e-11), densities within 1e-8; top3d: first 59 iterations identical, final compliance within 0.07% |
+| CalculiX: exported STEP / STL, frequencies, buckling, heat | same mesh and loads | displacements and stresses within 3e-7; frequencies and load factors within 3e-5; temperatures within 4e-6 |
 | 3D cantilever, beam theory | Timoshenko beam | tet10 on the coarsest mesh 0.9%, hex20 with one element through the thickness 2.0%; tet4 and hex8 need much finer meshes |
-| Large 3D model (107 163 DOF) | sparse direct solver | AMG-preconditioned CG: 19 iterations, 5.0 s instead of 357 s; PETSc GAMG 5.4 s; same solution |
+| Large 3D model (107 163 DOF) | sparse direct solver | PARDISO 2.2 s; AMG-preconditioned CG 19 iterations, 5.2 s; PETSc GAMG 5.8 s; same solution (1e-10) |
 | Heat conduction | exact solutions (cylinder, flux, convection, source) | cylinder: max error 1.2e-5 (tri6), heat rate 3e-7; others exact |
 | Transient conduction | Fourier series, mode decay | Crank–Nicolson rate 2.00, backward Euler 0.97; step response error 0.2% |
 | Thermal stress | free expansion, full constraint, thermal bending | exact to round-off |
 | Dynamics, cantilever | exact modal superposition | Newmark rate 1.97; step load amplification 1.96; harmonic response error 2e-10 |
 | Large-deflection cantilever (elastica) | Mattiasson (1981), P L²/EI up to 10 | tip displacement error < 1e-4 L |
 | J2 plasticity: uniaxial cycle, thick cylinder (Hill) | exact stress path; plastic radius, limit pressure | stress path exact; plastic radius within 0.1%; equilibrium up to 99.94% of the limit pressure |
-| MBB beam, SIMP + Heaviside projection vs BESO | same optimum, crisp design | BESO within 0.2% of SIMP + Heaviside in 61 vs 162 iterations; projected grayness 4e-4 |
+| MBB beam, SIMP + Heaviside projection vs BESO | same optimum, crisp design | BESO within 1.1% of SIMP + Heaviside in 55 vs 161 iterations; projected grayness 5e-3 |
 | 10-bar truss sizing | 5060.8 lb (literature) | 5060.85 lb |
 | RBF hole shape, biaxial 1:2 | ellipse with axis ratio 2, peak stress 3 | axis ratio 2.18, peak stress 5.03 → 3.28; adjoint gradient error 4.7e-6 |
 | Modal analysis, cantilever | Euler–Bernoulli frequencies | f1 error 0.08% (quad4) |
 | Plane frame element | closed-form beam and frame results | error ~1e-12 |
 | Frame sizing, stepped cantilever | closed-form fully stressed design | weight error 2e-14 |
-| Two mirrored load cases | symmetric design | asymmetry 6e-10 |
-| Stress-based topology, L-bracket | minimum-compliance BESO design | peak von Mises 94.6 → 70.2 (−25.9%) for +3.6% compliance |
-| Frequency topology, clamped beam | uniform beam of the same mass | ω1 145.6 → 337.1 (×2.32) |
-| IPOPT, MBB beam | SIMP-OC on the same problem | compliance 209.4 vs 210.9 |
-| IPOPT, L-bracket with max von Mises ≤ 60 | same problem without stress constraint | peak 82.5 → 62.7 for +2.0% compliance; minimum volume at the limit 0.428 |
-| IPOPT, clamped beam, bound formulation | SIMP-OC on the same mesh | ω1 378.6 vs 337.1 (+12%) |
+| Two mirrored load cases | symmetric design | asymmetry 1e-10 |
+| Stress-based topology, L-bracket | minimum-compliance BESO design | peak von Mises 94.8 → 69.9 (−26.3%) for +3.6% compliance |
+| Frequency topology, clamped beam | uniform beam of the same mass | ω1 145.6 → 345.1 (×2.37) |
+| IPOPT, MBB beam | SIMP-OC on the same problem | compliance 214.5 vs 218.8 |
+| IPOPT, L-bracket with max von Mises ≤ 60 | same problem without stress constraint | peak 82.3 → 61.9 for +2.3% compliance; minimum volume at the limit 0.461 |
+| IPOPT, clamped beam, bound formulation | SIMP-OC on the same mesh | ω1 371.6 vs 356.3 (+4.3%) |
 | MMA / GCMMA (AdaptOSOP's own), Svanberg's test problems | analytic optimum; SLSQP | x error < 1e-6 |
-| MMA / GCMMA, four topology problems (compliance, stress, frequency) | IPOPT on the same problems | within 0.9% of IPOPT, or better (GCMMA min. volume 0.393 vs 0.395) |
+| MMA / GCMMA, four topology problems (compliance, stress, frequency) | IPOPT on the same problems | within 0.5% of IPOPT, or better (GCMMA min. volume 0.409 vs 0.410) |
 | AMR, Kirsch problem | uniform refinement | 5.2× fewer DOF for the same exact error |
 | 3D AMR, thick plate with hole (exact plane-strain solution) | uniform tet4 refinement | 6.6× fewer DOF for the same exact error; effectivity 0.91–0.96 |
 | AMR with quadratic elements (SPR estimator) | uniform tri6 / tet10 refinement | 7.0× (2D) and 5.6× (3D) fewer DOF; effectivity 0.89–1.0 |
-| Adaptive topology optimization, bracket | uniform fine mesh | same compliance (+0.01%) with 66% of the DOF, 1.6× faster |
+| Adaptive topology optimization, bracket | uniform fine mesh | same compliance (−0.1%) with 66% of the DOF |
 | Euler buckling of a cantilever column | π²EI/(4L²) | quad8 −0.17%, hex20 −0.15%; λ2/λ1 = 8.9 (theory 9) |
-| IPOPT, column with buckling constraint λ ≥ 2λ1 | minimum-compliance column | λ1 0.308 → 0.618 for +40% compliance (braced frame) |
+| IPOPT, column with buckling constraint λ ≥ 2λ1 | minimum-compliance column | λ1 0.290 → 0.597 for +43% compliance (braced frame) |
 | 3D stress-based L-bracket (13 356 tets) | minimum-compliance design | peak von Mises −24% for +2.2% compliance |
-| 3D frequency, clamped beam with mid-span mass | uniform beam of the same mass | ω1 × 2.06 |
-| Adaptive frequency / IPOPT stress topology | uniform fine mesh | equal or better objective with 39% / 73% of the DOF |
-| Exact IPOPT Hessian (MBB beam) | finite differences; L-BFGS | error 1.4e-7; 25× slower than L-BFGS on 300 elements (dense Hessian) |
-| Design export to STEP / STL, re-meshed and re-analysed | density design (SIMP cantilevers) | volume kept (1.000 / 0.999); compliance ratio 0.98 (2D, STEP face) and 0.95 (3D, STL with tet10); watertight STL; smooth 3D STEP volume within 0.5% (faceted: exact) |
+| 3D frequency, clamped beam with mid-span mass | uniform beam of the same mass | ω1 × 1.95 |
+| Adaptive frequency / IPOPT stress topology | uniform fine mesh | frequency +3.9% with 40% of the DOF; stress design within the limit (57.1 ≤ 60; uniform mesh 62.3) with 78% of the DOF |
+| Exact IPOPT Hessian (MBB beam) | finite differences; L-BFGS | error 2.3e-7; 37× slower than L-BFGS on 300 elements (dense Hessian) |
+| Design export to STEP / STL, re-meshed and re-analysed | density design (SIMP cantilevers) | volume kept (1.000 / 0.999); compliance ratio 0.98 (2D, STEP face) and 0.93 (3D, STL with tet10; 0.97 against the thresholded design); watertight STL; STEP and STL volume exact |
 
 ## Repository layout
 

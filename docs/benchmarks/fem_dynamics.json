@@ -1,35 +1,35 @@
 {
   "metrics": {
     "n_dofs": 170,
-    "f1": 0.05086912171066434,
+    "f1": 0.05086912170797888,
     "newmark_dt": [
-      0.3145326567854958,
-      0.1572663283927479,
-      0.07863316419637395,
-      0.039316582098186975
+      0.31453265680210046,
+      0.15726632840105023,
+      0.07863316420052512,
+      0.03931658210026256
     ],
     "newmark_max_rel_error": [
-      0.0017964676254634518,
-      0.0004655625024728267,
-      0.00011915368348771735,
-      3.0390833493387934e-05
+      0.0017964677220705652,
+      0.0004655625873449462,
+      0.00011915377906522199,
+      3.039094093333895e-05
     ],
-    "newmark_rate": 1.97111540373461,
-    "step_dynamic_amplification": 1.958717627383535,
-    "harmonic_max_rel_error": 1.559681329866489e-10,
+    "newmark_rate": 1.9711114606577675,
+    "step_dynamic_amplification": 1.9587176273827207,
+    "harmonic_max_rel_error": 2.0963074684357074e-09,
     "resonance_peak_f_over_f1": 1.0
   },
   "figures": [
-    "docs/benchmarks/dynamics_cantilever.png"
+    "out/dynamics_cantilever.png"
   ],
   "passed": true,
   "criterion": "Newmark rate > 1.8 (theory 2); step-load amplification in [1.85, 2.05] (theory 2 for the undamped fundamental mode); harmonic response equals modal superposition (< 1e-8); resonance peak within 3% of f1",
   "name": "fem_dynamics",
   "group": "FEM",
   "description": "Structural dynamics of a cantilever (quad8): Newmark average-acceleration integration of a smooth load pulse against the exact modal superposition of the same discrete system (second-order convergence in dt); step load (dynamic amplification ~2); harmonic response with Rayleigh damping against exact modal superposition; resonance at the first natural frequency.",
-  "runtime_s": 0.532,
+  "runtime_s": 0.429,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -37,12 +37,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:40:23",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:48:44",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

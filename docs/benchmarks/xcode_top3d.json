@@ -1,0 +1,55 @@
+{
+  "metrics": {
+    "reference_software": "GNU Octave 8.4.0 on Linux x86_64",
+    "case": "top3d_cantilever_60x20x4",
+    "reference_call": "top3d(60,20,4,0.3,3,1.5)",
+    "top88_bisection": {
+      "iterations": 200,
+      "iterations_reference": 150,
+      "compliance": 2416.696595351866,
+      "compliance_reference": 2417.66638971,
+      "compliance_rel_diff": -0.0004011282790138404,
+      "identical_iterations": 59,
+      "max_rel_diff_identical": 7.720696617585787e-07,
+      "volume_fraction": 0.29999757905628754,
+      "time_s": 19.22
+    },
+    "default_bisection": {
+      "iterations": 200,
+      "iterations_reference": 150,
+      "compliance": 2416.060753085666,
+      "compliance_reference": 2417.66638971,
+      "compliance_rel_diff": -0.0006641266268861967,
+      "identical_iterations": 1,
+      "max_rel_diff_identical": 8.763323400273748e-12,
+      "volume_fraction": 0.29999999113531595,
+      "time_s": 21.26
+    }
+  },
+  "figures": [
+    "out/xcode_top3d.png"
+  ],
+  "passed": true,
+  "criterion": "top88 bisection: first 50 iterations identical (relative compliance difference < 1e-6); final compliance within 0.5% with both bisections",
+  "name": "xcode_top3d",
+  "group": "Cross-code",
+  "description": "3D cantilever against the 169-line code of Liu & Tovar (2014), run in GNU Octave: 30x10x2 (quick) and 60x20x4 (full) hexahedra, volume fraction 0.3, density filter rmin 1.5. With the bisection of top88/top3d the first 50 iterations must be identical (rounding differences grow afterwards on this problem); the final compliance must agree within 0.5% with both bisections.",
+  "runtime_s": 40.753,
+  "provenance": {
+    "adaptosop_version": "0.24.1",
+    "software_author": "D. Nguyen Kien",
+    "copyright": "Copyright (c) 2026 D. Nguyen Kien",
+    "license": "MIT",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "gmsh": "4.15.2",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:25:08",
+    "params": {
+      "seed": 0,
+      "level": "full"
+    },
+    "git_commit": "80d395f"
+  }
+}

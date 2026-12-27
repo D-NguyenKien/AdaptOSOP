@@ -1,27 +1,28 @@
 {
   "metrics": {
-    "omega1_uniform": 145.5692020113806,
-    "omega1": 337.0547300697516,
-    "gain": 2.3154261025859073,
-    "omega2_over_omega1": 1.2003061225315634,
-    "grayness": 0.19239494718113678,
+    "omega1_uniform": 145.56920201143402,
+    "omega1": 345.137147399226,
+    "gain": 2.3709489550689202,
+    "omega2_over_omega1": 1.151034672847663,
+    "grayness": 0.1852455980050718,
     "iterations": 300,
     "converged": false,
-    "volume_fraction": 0.49999999973673187,
-    "sensitivity_fd_error": 2.860784980794022e-07,
-    "n_elements": 3200
+    "volume_fraction": 0.49999999996464156,
+    "sensitivity_fd_error": 8.377041828993684e-07,
+    "n_elements": 3200,
+    "min_section_density": 0.5339716695749924
   },
   "figures": [
-    "docs/benchmarks/frequency_beam.png"
+    "out/frequency_beam.png"
   ],
   "passed": true,
-  "criterion": "omega1 more than doubled (quick mesh: x1.5) with respect to the uniform design, volume 0.5, eigenvalue sensitivity FD error < 1e-4",
+  "criterion": "omega1 more than doubled with respect to the uniform design, connected beam (every cross-section keeps density > 0.3), volume 0.5, eigenvalue sensitivity FD error < 1e-4",
   "name": "opt_frequency_beam",
   "group": "OPT",
   "description": "Maximum fundamental eigenfrequency of a clamped-clamped beam 8 x 1 (E = 1e7, rho = 1, V = 0.5; Du & Olhoff 2007 setting): SIMP with the Du-Olhoff mass interpolation, damped OC and Heaviside projection. Eigenvalue sensitivities against finite differences.",
-  "runtime_s": 35.07,
+  "runtime_s": 67.107,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -29,12 +30,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:15:00",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:10:21",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

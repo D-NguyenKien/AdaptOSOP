@@ -3,56 +3,56 @@
     "tri3": {
       "element": "tri3",
       "field": "linear",
-      "rel_disp_error": 7.589415207398531e-16,
-      "rel_stress_error": 8.621251860555865e-15,
+      "rel_disp_error": 3.2526065174565133e-16,
+      "rel_stress_error": 7.915876708328568e-15,
       "n_elements": 136,
       "interior_nodes": 54
     },
     "quad4": {
       "element": "quad4",
       "field": "linear",
-      "rel_disp_error": 9.75781955236954e-16,
-      "rel_stress_error": 1.8104628907167265e-14,
+      "rel_disp_error": 1.1926223897340549e-15,
+      "rel_stress_error": 1.692900365345509e-14,
       "n_elements": 260,
       "interior_nodes": 229
     },
     "tet4": {
       "element": "tet4",
       "field": "linear",
-      "rel_disp_error": 7.806255641895632e-16,
-      "rel_stress_error": 1.0838145196127355e-14,
+      "rel_disp_error": 6.071532165918825e-16,
+      "rel_stress_error": 1.4122431619196239e-14,
       "n_elements": 1008,
       "interior_nodes": 50
     },
     "tri6": {
       "element": "tri6",
       "field": "quadratic",
-      "rel_disp_error": 1.4681904419074539e-15,
-      "rel_stress_error": 1.5160491051326454e-14,
+      "rel_disp_error": 1.1293772630057337e-15,
+      "rel_stress_error": 1.3340626352766768e-14,
       "n_elements": 136,
       "interior_nodes": 243
     },
     "tet10": {
       "element": "tet10",
       "field": "quadratic",
-      "rel_disp_error": 1.4182877256351074e-15,
-      "rel_stress_error": 2.435705680357449e-14,
+      "rel_disp_error": 1.8122565383115263e-15,
+      "rel_stress_error": 2.920538090665567e-14,
       "n_elements": 1008,
       "interior_nodes": 839
     },
     "quad8": {
       "element": "quad8",
       "field": "linear",
-      "rel_disp_error": 3.469446951953614e-15,
-      "rel_stress_error": 3.9736133575470855e-14,
+      "rel_disp_error": 3.903127820947816e-15,
+      "rel_stress_error": 3.848213330484446e-14,
       "n_elements": 260,
       "interior_nodes": 717
     },
     "quad9": {
       "element": "quad9",
       "field": "linear",
-      "rel_disp_error": 2.8189256484623115e-15,
-      "rel_stress_error": 3.1506756799485675e-14,
+      "rel_disp_error": 3.0357660829594124e-15,
+      "rel_stress_error": 2.9939256461202806e-14,
       "n_elements": 260,
       "interior_nodes": 977
     },
@@ -60,23 +60,23 @@
       "element": "hex8",
       "field": "linear",
       "rel_disp_error": 3.1225022567582528e-15,
-      "rel_stress_error": 5.468336894409625e-14,
+      "rel_stress_error": 6.092351314792702e-14,
       "n_elements": 4032,
       "interior_nodes": 3593
     },
     "hex20": {
       "element": "hex20",
       "field": "linear",
-      "rel_disp_error": 1.1622647289044608e-14,
-      "rel_stress_error": 2.601975918676038e-13,
+      "rel_disp_error": 3.2612801348363973e-14,
+      "rel_stress_error": 2.5937652026184797e-13,
       "n_elements": 4032,
       "interior_nodes": 14441
     },
     "quad8_affine": {
       "element": "quad8",
       "field": "quadratic",
-      "rel_disp_error": 8.470329472543003e-16,
-      "rel_stress_error": 4.5417350928044956e-15,
+      "rel_disp_error": 1.1293772630057337e-15,
+      "rel_stress_error": 4.920231520513077e-15,
       "n_elements": 20,
       "interior_nodes": 43
     },
@@ -91,8 +91,8 @@
     "hex20_affine": {
       "element": "hex20",
       "field": "quadratic",
-      "rel_disp_error": 1.4117215787571671e-15,
-      "rel_stress_error": 3.3546669279712346e-15,
+      "rel_disp_error": 2.032879073410321e-15,
+      "rel_stress_error": 3.5178577656348117e-15,
       "n_elements": 36,
       "interior_nodes": 64
     }
@@ -102,9 +102,9 @@
   "name": "fem_patch_test",
   "group": "FEM",
   "description": "Patch tests: a linear displacement field on unstructured meshes (tri3, quad4, quad8 and quad9 with curved edges, tet4, hex8, hex20) and a quadratic pure-bending field (tri6, tet10, and quad8, quad9, hex20 on graded affine grids) imposed on the boundary must be reproduced exactly (to round-off) in the interior.",
-  "runtime_s": 68.392,
+  "runtime_s": 5.983,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -112,12 +112,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:06:02",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:07:38",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

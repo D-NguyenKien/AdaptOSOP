@@ -21,6 +21,7 @@ Verification record (GitHub issue #21), a fix of the density filter that it foun
 - `adaptosop bench run --level full|quick --group NAME`: one command per group of the verification report.
 - `adaptosop.io.ccx_mesh_lines` and `run_ccx_deck` for CalculiX input decks.
 - Verification report in the documentation (`docs/verification.md`).
+- **AdaptOSOP logo**: an icon (the optimized MBB beam, computed with AdaptOSOP and smoothed) and the logo with the name, in `docs/assets/logo/` (SVG, PNG, ICO). It is the FreeCAD workbench icon, the favicon of `results.html` and of the documentation, and heads the README.
 
 ## 0.24.0 – 2026-12-26
 

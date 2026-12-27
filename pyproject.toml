@@ -60,6 +60,7 @@ osop-mcp = "adaptosop._legacy_cli:mcp_main"
 include = ["adaptosop*", "osop"]   # osop: former name, forwards to adaptosop
 
 [tool.setuptools.package-data]
+"adaptosop" = ["assets/*.png", "assets/*.svg"]
 "adaptosop.benchmarks" = ["data/*.json"]
 "adaptosop.freecad_workbench" = ["AdaptOSOP/*.py", "AdaptOSOP/*.xml", "AdaptOSOP/LICENSE", "AdaptOSOP/adaptosop_fc/*.py",
                             "AdaptOSOP/Resources/icons/*.svg"]

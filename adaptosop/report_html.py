@@ -247,7 +247,7 @@ def write_results_html(path: str, mesh: Mesh, cell_data: dict | None = None, poi
                        max_bytes: float = MAX_BYTES, units: dict | None = None) -> str:
     """Write the self-contained viewer page and return its path."""
     data = results_payload(mesh, cell_data, point_data, summary, max_bytes, units)
-    page = _TEMPLATE.replace("__TITLE__", html.escape(title)).replace(
+    page = _TEMPLATE.replace("__FAVICON__", _favicon()).replace("__TITLE__", html.escape(title)).replace(
         "__DATA__", json.dumps(data).replace("</", "<\\/")).replace("__SCRIPT__", _SCRIPT)
     with open(path, "w", encoding="utf-8") as f:
         f.write(page)
@@ -312,10 +312,22 @@ def write_report(outdir: str, title: str | None = None, max_bytes: float = MAX_B
                               max_bytes, units)
 
 
+def _favicon() -> str:
+    """The AdaptOSOP icon as a data URI (the page stays self-contained)."""
+    import base64
+    path = os.path.join(os.path.dirname(__file__), "assets", "adaptosop-icon-64.png")
+    try:
+        with open(path, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    except OSError:
+        return "data:,"
+
+
 _TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<link rel="icon" type="image/png" href="__FAVICON__">
 <!-- Written by AdaptOSOP (MIT License, Copyright (c) 2026 D. Nguyen Kien). The viewer below is
      part of AdaptOSOP; it uses no third-party code. The colour map is FreeCAD's
      blue-cyan-green-yellow-red, as in the other AdaptOSOP result views. -->

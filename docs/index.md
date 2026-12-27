@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/adaptosop-logo-dark@2x.png">
+    <img src="assets/logo/adaptosop-logo@2x.png" alt="AdaptOSOP – Adaptive Open Structural Optimization Platform" width="460">
+  </picture>
+</p>
+
 # AdaptOSOP – Adaptive Open Structural Optimization Platform
 
 **An open, adaptive and AI-ready computational platform for structural optimization in mechanical and automotive engineering.**

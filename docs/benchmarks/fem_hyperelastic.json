@@ -57,16 +57,16 @@
     }
   },
   "figures": [
-    "docs/benchmarks/hyperelastic_elastica.png"
+    "out/hyperelastic_elastica.png"
   ],
   "passed": true,
   "criterion": "uniaxial nominal stress exact (< 1e-8) with quadratic Newton convergence (<= 6 iterations); elastica tip displacements within 0.002 L of Mattiasson's values",
   "name": "fem_hyperelastic",
   "group": "FEM",
   "description": "Geometrically nonlinear analysis (total Lagrangian, neo-Hookean): homogeneous uniaxial stretch of a cube (exact nominal stress) and the large-deflection cantilever under an end load (elastica; reference values of Mattiasson 1981 for P L^2 / EI = 1, 2, 5, 10).",
-  "runtime_s": 2.944,
+  "runtime_s": 2.896,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -74,12 +74,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:40:26",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:48:48",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

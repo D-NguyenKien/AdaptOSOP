@@ -4,27 +4,27 @@
       120,
       40
     ],
-    "compliance_distributed": 205.08263477327623,
-    "compliance_serial_mma": 200.64322381028603,
-    "difference_to_serial": 0.022125895301541743,
-    "reanalysis_difference": 3.2429614549300823e-13,
-    "volume_fraction": 0.49999383523257335,
+    "compliance_distributed": 205.0826348828038,
+    "compliance_serial_mma": 203.8648084430883,
+    "difference_to_serial": 0.005973696240248794,
+    "reanalysis_difference": 6.006084518617172e-12,
+    "volume_fraction": 0.4999938351392709,
     "iterations": 56,
-    "serial_iterations": 305,
+    "serial_iterations": 506,
     "mg_levels": 4,
-    "two_ranks_difference": 6.796065932235251e-10
+    "two_ranks_difference": 4.756080973500332e-09
   },
   "figures": [
-    "docs/benchmarks/opt_distributed.png"
+    "out/opt_distributed.png"
   ],
   "passed": true,
-  "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of OSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)",
+  "criterion": "serial re-analysis of the distributed design within 1e-6; volume 0.5; compliance within 5% of AdaptOSOP's serial MMA optimizer; 2 MPI ranks give the compliance of 1 rank within 1e-6 (30 iterations)",
   "name": "opt_distributed",
   "group": "OPT",
-  "description": "Fully distributed topology optimization (TopOpt_in_PETSc design: structured grid, distributed filter, multigrid CG and MMA with global sums): half MBB beam, 50% material. The distributed result is compared with OSOP's serial MMA optimizer on the same grid, its design is re-analysed with the serial direct solver, and the same project on 2 MPI ranks is compared with 1 rank.",
-  "runtime_s": 14.327,
+  "description": "Fully distributed topology optimization (TopOpt_in_PETSc design: structured grid, distributed filter, multigrid CG and MMA with global sums): half MBB beam, 50% material. The distributed result is compared with AdaptOSOP's serial MMA optimizer on the same grid, its design is re-analysed with the serial direct solver, and the same project on 2 MPI ranks is compared with 1 rank.",
+  "runtime_s": 15.273,
   "provenance": {
-    "osop_version": "0.18.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -32,12 +32,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-17T14:39:51",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:12:32",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "023a7c9"
+    "git_commit": "80d395f"
   }
 }

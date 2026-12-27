@@ -1,17 +1,17 @@
 {
   "metrics": {
-    "hessian_fd_error": 1.3780140633022386e-07,
-    "lbfgs_compliance": 201.67094859516186,
+    "hessian_fd_error": 2.2991825081743014e-07,
+    "lbfgs_compliance": 201.670948595171,
     "lbfgs_iterations": 54,
-    "lbfgs_runtime_s": 0.30650639300074545,
+    "lbfgs_runtime_s": 0.2671541529998649,
     "lbfgs_converged": true,
-    "lbfgs_grayness": 0.03766461523965986,
-    "exact_compliance": 195.72975832300946,
+    "lbfgs_grayness": 0.03766461524680505,
+    "exact_compliance": 195.72975831831056,
     "exact_iterations": 211,
-    "exact_runtime_s": 7.822616314999323,
+    "exact_runtime_s": 9.820899758999985,
     "exact_converged": true,
-    "exact_grayness": 0.07986252131575813,
-    "compliance_difference": -0.029459822118846013,
+    "exact_grayness": 0.07986249148781692,
+    "compliance_difference": -0.029459822142189895,
     "n_elements": 300
   },
   "passed": true,
@@ -19,9 +19,9 @@
   "name": "opt_ipopt_exact_hessian",
   "group": "OPT",
   "description": "Exact Hessian of the compliance / volume Lagrangian for IPOPT (density filter and Heaviside projection, several load cases) against finite differences of the gradient, and IPOPT with the exact Hessian against the limited-memory (L-BFGS) Hessian on the MBB beam (V = 0.5): iterations, run time and compliance.",
-  "runtime_s": 8.163,
+  "runtime_s": 10.134,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -29,12 +29,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:40:22",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:48:40",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

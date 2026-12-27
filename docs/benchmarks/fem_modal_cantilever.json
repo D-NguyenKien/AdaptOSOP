@@ -7,40 +7,40 @@
     "quad4": {
       "n_dofs": 16842,
       "frequencies": [
-        203.68771016348427,
-        1261.9656553351763,
-        3471.5171284670823,
-        6313.270191476885
+        203.6877101936968,
+        1261.9656553388857,
+        3471.5171284685653,
+        6313.270191477682
       ],
       "rel_error": [
-        -0.0007724061870758581,
-        -0.01214127570347645
+        -0.0007724060388626386,
+        -0.012141275700572773
       ]
     },
     "tri3": {
       "n_dofs": 5162,
       "frequencies": [
-        204.8844572761126,
-        1269.4034273918635,
-        3492.085336892678,
-        6313.57720216732
+        204.88445724838573,
+        1269.4034273877783,
+        3492.085336891969,
+        6313.577202167089
       ],
       "rel_error": [
-        0.005098457287182834,
-        -0.006319034833081383
+        0.005098457151163416,
+        -0.006319034836279269
       ]
     },
     "tri6": {
       "n_dofs": 3666,
       "frequencies": [
-        203.57657755554774,
-        1261.258758147201,
-        3469.4754343953164,
-        6313.374697568853
+        203.57657752663982,
+        1261.258758144952,
+        3469.4754343942845,
+        6313.374697568033
       ],
       "rel_error": [
-        -0.0013175876726619906,
-        -0.012694630346187785
+        -0.0013175878144751074,
+        -0.012694630347948266
       ]
     }
   },
@@ -49,9 +49,9 @@
   "name": "fem_modal_cantilever",
   "group": "FEM",
   "description": "Natural frequencies of a slender cantilever (L/H = 20, plane stress): first two bending frequencies against Euler-Bernoulli beam theory, f_n = (beta_n L)^2 / (2 pi L^2) sqrt(EI / (rho A)), for quad4, tri3 and tri6 elements.",
-  "runtime_s": 1.021,
+  "runtime_s": 0.827,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -59,12 +59,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:13:53",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:08:29",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

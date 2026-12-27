@@ -4,14 +4,15 @@ The Benchmark Hub is a set of reproducible verification problems with **exact or
 
 ```bash
 adaptosop bench list
-adaptosop bench run              # full versions (about 40 minutes)
-adaptosop bench run --quick      # coarse versions (about a minute; run by CI)
+adaptosop bench run              # full versions (about 45 minutes on 4 cores)
+adaptosop bench run --quick      # coarse versions (run by CI)
+adaptosop bench run --level full --group NAFEMS -o nafems   # one group
 adaptosop bench run fem_kirsch_plate -o bench_results
 ```
 
-Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a provenance record. `summary.json` collects them all. The reference results of the current version are in `docs/benchmarks/`.
+Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a provenance record. `summary.json` collects them all. The reference results of the current version are in `docs/benchmarks/`; the [verification report](verification.md) tabulates them with the machine, run times and memory.
 
-## Results (full run, AdaptOSOP 0.11.0)
+## Results (full run, AdaptOSOP 0.24.1)
 
 | Group | Benchmark | Reference | Pass criterion | Status |
 |---|---|---|---|---|
@@ -23,7 +24,7 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 | FEM | `fem_modal_cantilever` | Euler–Bernoulli cantilever frequencies (quad4, tri3, tri6) | f1 within 1%, f2 within 4% | PASS |
 | FEM | `fem_frame_beams` | closed-form beam and frame results | relative error < 1e-9 | PASS |
 | FEM | `fem_buckling_euler` | Euler load of a cantilever column (quad4, quad8, hex8, hex20) | λ1 within 1% (quad8, hex20) and 3% (quad4); λ2/λ1 within 3% of 9; FD error < 1e-4; hex8 reported only | PASS |
-| FEM | `fem_large_model_solvers` | direct solve of a 107 163-DOF hex8 cantilever | iterative solutions within 1e-6 of direct; > 1e5 DOF and AMG-CG faster than direct | PASS |
+| FEM | `fem_large_model_solvers` | direct solve (PARDISO or SuperLU) of a 107 163-DOF hex8 cantilever | iterative solutions within 1e-6 of direct; > 1e5 DOF in at most 30 AMG-CG iterations; times reported | PASS |
 | PHYS | `fem_heat_conduction` | radial conduction in a cylinder (tri6, quad8); flux/convection bar; heat source slab | ring: errors decrease, finest < 2e-4 of T1, heat rate within 1e-5; others exact (< 1e-9) | PASS |
 | PHYS | `fem_transient_heat` | mode decay; sudden surface temperature (Fourier series) | CN rate > 1.8, BE rate ≈ 1; step error < 1% | PASS |
 | PHYS | `fem_thermal_stress` | free expansion, full constraint, thermal bending | relative error < 1e-8 | PASS |
@@ -37,7 +38,7 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 | OPT | `opt_frame_sizing` | fully stressed stepped cantilever (closed form); portal frame | weight within 1e-6; FD error < 1e-5; constraints met | PASS |
 | OPT | `opt_multiload_symmetry` | two mirrored load cases → symmetric design | asymmetry < 1e-6; FD error < 1e-5 | PASS |
 | OPT | `opt_stress_lbracket` | minimum-compliance BESO design of the same L-bracket | peak von Mises −15% or more with < 10% more compliance; adjoint FD error < 1e-4 | PASS |
-| OPT | `opt_frequency_beam` | uniform clamped–clamped beam of the same mass | ω1 more than doubled; volume exact; FD error < 1e-4 | PASS |
+| OPT | `opt_frequency_beam` | uniform clamped–clamped beam of the same mass | ω1 more than doubled; connected beam (every cross-section keeps material); volume exact; FD error < 1e-4 | PASS |
 | OPT | `opt_ipopt_mbb` | SIMP-OC on the same MBB beam | IPOPT compliance within 2%; FD error < 1e-4 | PASS |
 | OPT | `opt_ipopt_stress_lbracket` | L-bracket without stress constraint | max von Mises ≤ limit (5% p-norm tolerance) for min. compliance and min. volume; < 15% compliance cost | PASS |
 | OPT | `opt_ipopt_frequency_beam` | SIMP-OC on the same clamped beam | ω1 ≥ 95% of OC; volume 0.5; FD error < 1e-4 | PASS |
@@ -59,6 +60,14 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 | AMR | `amr_topology_frequency` | uniform fine-mesh frequency OC | ω1 ≥ 98% of the uniform design with < 80% of its DOF | PASS |
 | AMR | `amr_topology_stress` | uniform fine-mesh IPOPT with stress constraint | both feasible (vM ≤ 60 with 5% tolerance); compliance within 5% with < 85% of the DOF | PASS |
 | CAD | `cad_export_reanalysis` | SIMP cantilever designs (2D quad4, 3D hex8) exported to STEP/STL, re-meshed from the files and re-analysed | STL closed and oriented; exported volume within 1%; 2D STEP face and STL within 1% of the exported area/volume; 3D STEP volume within 2% (smooth; faceted exact) and meshed again; re-analysed compliance within 5% (2D) and 10% (3D, STL and STEP) | PASS |
+| NAFEMS | `nafems_le1` | NAFEMS LE1 elliptic membrane, σyy(D) = 92.7 MPa; tri3, tri6, quad4, quad8, quad9 on four meshes | finest mesh within 0.5% (quadratic) and 2% (linear) | PASS |
+| NAFEMS | `nafems_le10` | NAFEMS LE10 thick plate under pressure, σyy(D) = −5.38 MPa; hex8, hex20, tet4, tet10 on four meshes | finest mesh within 3% (hex20, tet10), 5% (hex8), 10% (tet4) | PASS |
+| NAFEMS | `nafems_le11` | NAFEMS LE11 cylinder, taper and sphere under temperature, σzz(A) = −105 MPa; hex8, hex20, tet10 | finest mesh within 2% (hex20) and 3% (tet10) | PASS |
+| NAFEMS | `nafems_fv32` | NAFEMS FV32 tapered membrane, six frequencies; five 2D elements on four meshes | largest error on the finest mesh < 0.5% (quadratic), < 3% (linear) | PASS |
+| Cross-code | `xcode_top88` | top88 (Andreassen et al. 2011), run in GNU Octave: MBB 60 × 20 (both filters), 150 × 50 | every iteration identical with the top88 bisection; final compliance within 0.1% with AdaptOSOP's own | PASS |
+| Cross-code | `xcode_top3d` | top3d (Liu & Tovar 2014), run in GNU Octave: cantilever 60 × 20 × 4 | first 50 iterations identical; final compliance within 0.5% | PASS |
+| Cross-code | `xcode_calculix_export` | CalculiX on the same tet10 mesh of exported STEP/STL designs (3D cantilever, L-bracket) | displacements and compliance within 1e-5, integration-point von Mises within 1e-4 | PASS |
+| Cross-code | `xcode_calculix_physics` | CalculiX `*FREQUENCY`, `*BUCKLE`, `*HEAT TRANSFER` on hex20 and tet10 meshes | frequencies and load factors within 1e-4; temperatures within 2e-5 of the range | PASS |
 
 ![MBB](benchmarks/mbb_simp.png)
 ![BESO and Heaviside projection](benchmarks/mbb_beso_heaviside.png)
@@ -90,6 +99,12 @@ Each benchmark writes `<name>.json` with metrics, the criterion, pass/fail and a
 ![Geometrically nonlinear design](benchmarks/opt_hyperelastic_snap.png)
 ![Distributed and serial optimizer](benchmarks/opt_distributed.png)
 ![MFEM core and serial optimizer](benchmarks/opt_mfem.png)
+![NAFEMS LE1](benchmarks/nafems_le1.png)
+![NAFEMS LE10](benchmarks/nafems_le10.png)
+![NAFEMS LE11](benchmarks/nafems_le11.png)
+![NAFEMS FV32](benchmarks/nafems_fv32.png)
+![top88](benchmarks/xcode_top88.png)
+![top3d](benchmarks/xcode_top3d.png)
 
 The methods, results and discussion are in the [technical report](TECHNICAL_REPORT.md).
 

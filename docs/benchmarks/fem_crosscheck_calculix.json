@@ -2,36 +2,36 @@
   "metrics": {
     "tet4_bracket3d": {
       "n_dofs": 4854,
-      "rel_max_diff": 3.719085815586173e-07,
-      "max_disp_osop": 0.1342134204154139,
+      "rel_max_diff": 3.7190668539211923e-07,
+      "max_disp_adaptosop": 0.1342134204157327,
       "max_disp_ccx": 0.1342134
     },
     "tet10_bracket3d": {
       "n_dofs": 13773,
-      "rel_max_diff": 2.214383816261877e-07,
-      "max_disp_osop": 0.22572616138651838,
+      "rel_max_diff": 2.2144032170990774e-07,
+      "max_disp_adaptosop": 0.2257261613857108,
       "max_disp_ccx": 0.2257262
     },
     "hex8_bracket3d": {
       "n_dofs": 15492,
-      "rel_max_diff": 2.834326672264424e-07,
-      "max_disp_osop": 0.17633713777653898,
+      "rel_max_diff": 2.8343288774469944e-07,
+      "max_disp_adaptosop": 0.1763371377765501,
       "max_disp_ccx": 0.1763371
     },
     "hex20_bracket3d": {
       "n_dofs": 56799,
-      "rel_max_diff": 2.202911568354911e-07,
-      "max_disp_osop": 0.22697017988359028,
+      "rel_max_diff": 2.202468061692169e-07,
+      "max_disp_adaptosop": 0.2269701798725129,
       "max_disp_ccx": 0.2269702
     },
     "tri3_bracket2d": {
       "n_dofs": 1240,
-      "rel_max_diff": 0.002903870806845808,
+      "rel_max_diff": 0.002903870806874355,
       "note": "ccx expands 2D elements into 3D bricks/wedges, so a small difference is expected"
     },
     "quad8_bracket2d": {
       "n_dofs": 12388,
-      "rel_max_diff": 0.001517077471603887,
+      "rel_max_diff": 0.0015170774732124663,
       "note": "ccx expands 2D elements into 3D bricks/wedges, so a small difference is expected"
     }
   },
@@ -39,10 +39,10 @@
   "passed": true,
   "name": "fem_crosscheck_calculix",
   "group": "FEM",
-  "description": "Same mesh, loads and constraints solved by OSOP and by CalculiX (ccx): 3D bracket with tet4 (C3D4), tet10 (C3D10), hex8 (C3D8) and hex20 (C3D20) elements, and 2D bracket with tri3 (CPS3) and quad8 (CPS8). Reports the max nodal displacement difference.",
-  "runtime_s": 66.259,
+  "description": "Same mesh, loads and constraints solved by AdaptOSOP and by CalculiX (ccx): 3D bracket with tet4 (C3D4), tet10 (C3D10), hex8 (C3D8) and hex20 (C3D20) elements, and 2D bracket with tri3 (CPS3) and quad8 (CPS8). Reports the max nodal displacement difference.",
+  "runtime_s": 13.707,
   "provenance": {
-    "osop_version": "0.8.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -50,12 +50,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-06T19:07:10",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:07:55",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "32e8dc8"
+    "git_commit": "80d395f"
   }
 }

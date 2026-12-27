@@ -8,6 +8,8 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  logo: assets/logo/adaptosop-icon.svg
+  favicon: assets/logo/adaptosop-icon-64.png
   features:
     - navigation.sections
     - navigation.top

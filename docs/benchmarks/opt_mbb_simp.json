@@ -1,25 +1,25 @@
 {
   "metrics": {
-    "compliance": 229.11480553008107,
-    "initial_compliance": 1007.0221007355622,
-    "volume_fraction": 0.5000000044295451,
-    "iterations": 89,
+    "compliance": 233.814555654536,
+    "initial_compliance": 1007.0221007359911,
+    "volume_fraction": 0.4999999932707758,
+    "iterations": 125,
     "converged": true,
-    "grayness": 0.3073444167024843,
-    "max_rel_sensitivity_error": 7.707279453804767e-09,
+    "grayness": 0.3308214158427777,
+    "max_rel_sensitivity_error": 1.7108249336354595e-09,
     "n_elements": 1200
   },
   "figures": [
-    "/tmp/claude-0/s/210172170804/scratchpad/bench_new/mbb_simp.png"
+    "out/mbb_simp.png"
   ],
   "criterion": "|V-0.5|<1e-4, converged, FD sensitivity error < 1e-4, compliance halved",
   "passed": true,
   "name": "opt_mbb_simp",
   "group": "OPT",
   "description": "MBB beam (half model, 60x20 quad4, volume fraction 0.5, p=3): SIMP + density filter + OC. Checks volume constraint, convergence and analytic sensitivities vs finite differences.",
-  "runtime_s": 1.666,
+  "runtime_s": 2.023,
   "provenance": {
-    "adaptosop_version": "0.22.1.dev0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -27,12 +27,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-19T14:47:11",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:20:20",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "8c2d27d"
+    "git_commit": "80d395f"
   }
 }

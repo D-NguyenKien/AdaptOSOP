@@ -1,38 +1,38 @@
 {
   "metrics": {
-    "a_compliance": 1.2045501920837264e-05,
+    "a_compliance": 1.2224741004014117e-05,
     "a_load_factors": [
-      0.30808877696945064,
-      2.2394631531374323,
-      6.4084250983920406,
-      11.951994522643297
+      0.2897101931946414,
+      2.2951348040022554,
+      6.127601015172707,
+      11.34000641144581
     ],
-    "b_compliance": 1.6834338002391245e-05,
+    "b_compliance": 1.7526978894297572e-05,
     "b_load_factors": [
-      0.6184868195971568,
-      1.1160883986548003,
-      2.3425165149580973,
-      2.6743226376712728
+      0.5973739268892764,
+      1.0666233512321122,
+      2.2928352307083704,
+      2.582468451759613
     ],
-    "buckling_limit": 0.6161775539389013,
-    "compliance_increase": 0.3975621865345331,
-    "b_volume_fraction": 0.2499999999687538,
-    "a_grayness": 0.07626597361819099,
-    "b_grayness": 0.16561949998919556,
+    "buckling_limit": 0.5794203863892828,
+    "compliance_increase": 0.43373007972458577,
+    "b_volume_fraction": 0.24999999304701281,
+    "a_grayness": 0.08814570530366148,
+    "b_grayness": 0.18367442910101667,
     "n_elements": 2824,
-    "gradient_fd_error": 8.804992235766917e-06
+    "gradient_fd_error": 1.0327142404120693e-05
   },
   "figures": [
-    "/tmp/claude-0/s/210172170804/scratchpad/bk/bench/buckling_column.png"
+    "out/buckling_column.png"
   ],
   "passed": true,
   "criterion": "design (b) feasible: volume <= 0.25 and lowest load factor >= 2 lambda_1(a); NLP gradient (with buckling constraints) within 1e-4 of finite differences",
   "name": "opt_ipopt_buckling_column",
   "group": "OPT",
   "description": "Buckling-constrained topology optimization (IPOPT) of a column 1 x 3 compressed by a central top load, V <= 0.25: (a) minimum compliance; (b) minimum compliance with the four lowest buckling load factors >= 2 lambda_1(a) (Ferrari, Sigmund & Guest 2021 setting). NLP gradients against finite differences.",
-  "runtime_s": 95.355,
+  "runtime_s": 135.427,
   "provenance": {
-    "osop_version": "0.21.0",
+    "adaptosop_version": "0.24.1",
     "software_author": "D. Nguyen Kien",
     "copyright": "Copyright (c) 2026 D. Nguyen Kien",
     "license": "MIT",
@@ -40,12 +40,12 @@
     "numpy": "2.5.3",
     "scipy": "1.18.1",
     "gmsh": "4.15.2",
-    "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
-    "timestamp": "2026-12-17T19:54:58",
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "timestamp": "2026-12-27T05:44:17",
     "params": {
       "seed": 0,
       "level": "full"
     },
-    "git_commit": "c7db294"
+    "git_commit": "80d395f"
   }
 }
