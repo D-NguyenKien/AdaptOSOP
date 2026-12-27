@@ -5,7 +5,7 @@
   adaptosop mesh SPEC.json -s H [-o mesh.vtu]   mesh a geometry spec and print statistics
   adaptosop cad SPEC.json -o part.step          export a parametric geometry to STEP
   adaptosop bench list                          list benchmarks of the Benchmark Hub
-  adaptosop bench run [NAMES...] [--quick] [-o DIR]   run benchmarks, write JSON + figures + report
+  adaptosop bench run [NAMES...] [--level full|quick] [--group G] [-o DIR]   run benchmarks (JSON + figures)
   adaptosop freecad install [--mod-dir DIR] [--copy]  install the FreeCAD workbench
   adaptosop validate PROJECT.json               check a project without solving it
   adaptosop mcp                                 start the MCP server (stdio) for AI agents
@@ -214,9 +214,12 @@ def cmd_bench(a):
     reg = load_all()
     if a.action == "list":
         for name, b in reg.items():
-            print(f"{b.group:3s}  {name:28s} {b.description[:90]}...")
+            print(f"{b.group:10s}  {name:28s} {b.description[:80]}...")
         return
-    names = a.names or list(reg)
+    names = a.names or [n for n, b in reg.items() if not a.group or b.group.lower() in [g.lower() for g in a.group]]
+    if not names:
+        sys.exit(f"no benchmark in group(s) {', '.join(a.group)}; groups: {', '.join(sorted({b.group for b in reg.values()}))}")
+    quick = a.quick or a.level == "quick"
     out = a.output or "benchmark_results"
     os.makedirs(out, exist_ok=True)
     from .io import write_json
@@ -225,7 +228,7 @@ def cmd_bench(a):
         if n not in reg:
             sys.exit(f"unknown benchmark {n}")
         print(f"running {n} ...", flush=True)
-        r = reg[n].run(level="quick" if a.quick else "full", outdir=out)
+        r = reg[n].run(level="quick" if quick else "full", outdir=out)
         write_json(os.path.join(out, f"{n}.json"), r)
         status = "SKIP" if r.get("skipped") else ("PASS" if r["passed"] else "FAIL")
         summary.append({"name": n, "group": r["group"], "status": status, "runtime_s": r["runtime_s"],
@@ -362,7 +365,11 @@ def main(argv=None):
     b = sub.add_parser("bench", help="Benchmark Hub")
     b.add_argument("action", choices=["list", "run"])
     b.add_argument("names", nargs="*")
-    b.add_argument("--quick", action="store_true")
+    b.add_argument("--quick", action="store_true", help="same as --level quick")
+    b.add_argument("--level", choices=["full", "quick"], default="full",
+                   help="full: the meshes and criteria of the verification report (default); quick: small meshes")
+    b.add_argument("--group", action="append", help="only the benchmarks of this group (FEM, OPT, NAFEMS, "
+                   "Cross-code, ...); repeat for several groups")
     b.add_argument("-o", "--output")
     b.set_defaults(fn=cmd_bench)
     e = sub.add_parser("export", help="export a topology design (result folder or results.vtu) to STEP/STL")

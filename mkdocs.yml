@@ -82,6 +82,7 @@ nav:
       - Python API: user-guide/python-api.md
   - AI agents (MCP): ai-agents-mcp.md
   - Verification:
+      - Verification report: verification.md
       - Benchmark Hub: benchmarks.md
       - Technical report: TECHNICAL_REPORT.md
   - API reference:
@@ -92,6 +93,7 @@ nav:
       - Adaptive refinement: reference/amr.md
       - Workflow and I/O: reference/workflow.md
   - Release notes:
+      - 0.24.1: release-notes/v0.24.1.md
       - 0.24.0: release-notes/v0.24.0.md
       - 0.23.1: release-notes/v0.23.1.md
       - 0.23.0: release-notes/v0.23.0.md

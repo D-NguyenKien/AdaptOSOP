@@ -78,6 +78,8 @@ def ipopt_stress_lbracket(level: str = "full", outdir=None):
     # max von Mises of the reference design (relaxed stresses, as in the constraint)
     vm_a = float(StressModel(prob, 3.0, 0.5, 8.0, Emin=1e-9).evaluate(ra.xphys, gradient=False)["sigma"][0].max())
     x = np.random.default_rng(0).uniform(0.3, 0.9, prob.mesh.n_elements)
+    # smallest error over the steps 1e-6 and 1e-5 (issue #18): at 1e-6 the round-off of the p-norm
+    # stress alone gives ~1e-4 (1.2e-4, 6e-6, 7e-7 for steps 1e-6, 1e-5, 1e-4 on the full mesh)
     err = max(nlp_gradient_check(prob, ob, x), nlp_gradient_check(prob, oc, x))
     path = _out(outdir, "ipopt_stress_lbracket.png")
     if path:

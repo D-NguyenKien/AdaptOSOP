@@ -214,9 +214,13 @@ def clamped_beam_problem(nx: int):
     "Du & Olhoff 2007 setting): SIMP with the Du-Olhoff mass interpolation, damped OC and Heaviside "
     "projection. Eigenvalue sensitivities against finite differences."))
 def frequency_beam(level: str = "full", outdir=None):
-    nx = 80 if level == "full" else 40
+    # quick level: the same mesh with fewer iterations; on coarser meshes (40 to 64 elements along
+    # the beam) the design cuts the beam in the middle into two clamped stubs, whose fundamental
+    # frequency is higher - admissible for this formulation, but not the beam of the benchmark
+    nx = 80
     prob, h = clamped_beam_problem(nx)
-    r = run_frequency(prob, FrequencyOptions(volfrac=0.5, rmin=3 * h, projection=True, max_iter=300))
+    r = run_frequency(prob, FrequencyOptions(volfrac=0.5, rmin=3 * h, projection=True,
+                                             max_iter=300 if level == "full" else 150))
     rng = np.random.default_rng(0)
     x = rng.uniform(0.05, 1.0, prob.mesh.n_elements)
     _, g = eigenvalue_and_gradient(prob, x)
@@ -239,16 +243,20 @@ def frequency_beam(level: str = "full", outdir=None):
         axs[1].set_xlabel("iteration")
         axs[1].legend()
         viz.save(fig, path)
-    min_gain = 2.0 if level == "full" else 1.5     # the coarse quick mesh cannot resolve the full gain
-    ok = gain > min_gain and abs(r.volume_fraction - 0.5) < 1e-3 and max(errs) < 1e-4
+    min_gain = 2.0
+    # connected beam: every cross-section x = const keeps solid material
+    c = prob.mesh.centroids()
+    cols = np.floor(c[:, 0] / (8.0 / 40)).astype(int)
+    min_section = float(min(r.xphys[cols == k].max() for k in np.unique(cols)))
+    ok = gain > min_gain and abs(r.volume_fraction - 0.5) < 1e-3 and max(errs) < 1e-4 and min_section > 0.3
     return {"metrics": {"omega1_uniform": float(w0), "omega1": r.omega, "gain": float(gain),
                         "omega2_over_omega1": float(r.frequencies[1] / r.frequencies[0]),
                         "grayness": r.grayness, "iterations": len(r.history), "converged": r.converged,
                         "volume_fraction": r.volume_fraction, "sensitivity_fd_error": float(max(errs)),
-                        "n_elements": int(prob.mesh.n_elements)},
+                        "n_elements": int(prob.mesh.n_elements), "min_section_density": min_section},
             "figures": [path] if path else [], "passed": bool(ok),
-            "criterion": "omega1 more than doubled (quick mesh: x1.5) with respect to the uniform design, volume 0.5, "
-                         "eigenvalue sensitivity FD error < 1e-4"}
+            "criterion": "omega1 more than doubled with respect to the uniform design, connected beam (every "
+                         "cross-section keeps density > 0.3), volume 0.5, eigenvalue sensitivity FD error < 1e-4"}
 
 
 # --------------------------------------------------------------------------- multiple load cases

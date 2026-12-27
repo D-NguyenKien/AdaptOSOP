@@ -2,6 +2,26 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## 0.24.1 – 2026-12-27
+
+Verification record (GitHub issue #21), a fix of the density filter that it found, and #18.
+
+### Fixed
+
+- **Density and sensitivity filter** (`filter_matrix`, used by SIMP, BESO and the gradient-based optimizers): the weight of an element in its own filtered value was counted twice (2 rmin instead of rmin), because SciPy returns the zero-distance pairs that the code then added again. The filter is now the linear hat filter of the literature, and AdaptOSOP repeats the 88-line code of Andreassen et al. (2011) iteration by iteration (relative difference < 1e-9 in every iteration, same final densities) and the first 59 iterations of the 3D code of Liu & Tovar (2014). Designs and compliances of earlier versions change: half MBB beam 60 × 20 with the density filter, rmin 1.5: compliance 218.80 (top88: 218.80) instead of 210.94; designs are slightly smoother.
+- Gradient-based topology optimization with hyperelasticity (MMA): once the load continuation had reached the full load, a trial design without an equilibrium lowered the load again, and the run could end below the full load or stop with an error. The load now stays at the full load, and MMA steps back towards the last design with an equilibrium. `opt_hyperelastic_snap` failed with the corrected filter without it.
+- `opt_frequency_beam` benchmark: with the corrected filter, the coarse quick mesh (40 elements along the beam) cuts the clamped-clamped beam in the middle into two stubs, whose fundamental frequency is higher; the quick level now uses the full mesh with 150 iterations, and every cross-section must keep material.
+- `fem_large_model_solvers`: the criterion "AMG-preconditioned CG faster than the direct solver" depended on the machine and failed with PARDISO (pypardiso), which solves the 1e5-DOF model in 2 s against 4 s for AMG; SuperLU needs more than 13 GB on it. The benchmark now checks that all solvers agree and that AMG needs at most 30 iterations at 1e5 DOF; wall-clock times of PARDISO or SuperLU, AMG and PETSc (and SuperLU on a 2.5e4-DOF model) are reported.
+- **Gradient check at the noise level** ([#18](https://github.com/D-NguyenKien/AdaptOSOP/issues/18)): `nlp_gradient_check` compares each derivative at the steps 1e-6 and 1e-5 and keeps the smaller error (`h` may be one step or several). With 1e-6 alone the round-off of the p-norm stress measure was about 1e-4 relative, so `opt_stress_lbracket_3d` (1.02e-4) and `opt_ipopt_stress_lbracket` (1.2e-4) failed their 1e-4 criterion with current NumPy/SciPy although the gradients are right: 9.3e-6 and 6e-6 now; on the 2D stress problem the error falls from 1.2e-4 to 6e-6 to 7e-7 for steps 1e-6, 1e-5 and 1e-4, as round-off and not a gradient error does.
+
+### Added
+- **NAFEMS benchmarks** (group NAFEMS): LE1 (elliptic membrane, tri3, tri6, quad4, quad8, quad9), LE10 (thick plate under pressure, hex8, hex20, tet4, tet10), LE11 (solid cylinder, taper and sphere under a temperature field, hex8, hex20, tet10) and FV32 (tapered membrane, six frequencies, five 2D elements), each on four (LE11: one to three) mesh refinements, with the stress at the target point from patch recovery and, for comparison, from direct nodal averaging. Finest meshes: LE1 quad8 +0.10 %, LE10 hex20 −1.9 % and tet10 +0.7 %, LE11 hex20 −0.18 % and tet10 +0.05 %, FV32 quad8 0.04 %.
+- **Cross-code benchmarks** (group Cross-code): `xcode_top88` and `xcode_top3d` against the reference codes (histories and densities from GNU Octave stored in `adaptosop/benchmarks/data/topopt_reference.json`); `xcode_calculix_export` re-analyses the exported STEP and STL of a 3D cantilever and the STEP of an L-bracket in AdaptOSOP and CalculiX on the same mesh (displacements, compliance, integration-point stresses within 1e-7); `xcode_calculix_physics` compares natural frequencies, buckling load factors and steady temperatures (fixed temperature, surface flux, convection) on hex20 and tet10 meshes.
+- `SIMPOptions(oc_bisection="top88")`: the bisection of the 88-line code, to reproduce it exactly.
+- `adaptosop bench run --level full|quick --group NAME`: one command per group of the verification report.
+- `adaptosop.io.ccx_mesh_lines` and `run_ccx_deck` for CalculiX input decks.
+- Verification report in the documentation (`docs/verification.md`).
+
 ## 0.24.0 – 2026-12-26
 
 Very smooth design export for 3D printing and assembly CAD; fix for GitHub issue #22.

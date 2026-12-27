@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "adaptosop"
-version = "0.24.0"
+version = "0.24.1"
 description = "AdaptOSOP - Adaptive Open Structural Optimization Platform (CAD -> Mesh -> FEM -> Optimization -> AMR)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -60,6 +60,7 @@ osop-mcp = "adaptosop._legacy_cli:mcp_main"
 include = ["adaptosop*", "osop"]   # osop: former name, forwards to adaptosop
 
 [tool.setuptools.package-data]
+"adaptosop.benchmarks" = ["data/*.json"]
 "adaptosop.freecad_workbench" = ["AdaptOSOP/*.py", "AdaptOSOP/*.xml", "AdaptOSOP/LICENSE", "AdaptOSOP/adaptosop_fc/*.py",
                             "AdaptOSOP/Resources/icons/*.svg"]
 

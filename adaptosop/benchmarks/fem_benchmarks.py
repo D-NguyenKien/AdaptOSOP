@@ -337,41 +337,53 @@ def cantilever3d(level: str = "full"):
 
 @benchmark("fem_large_model_solvers", group="FEM", description=(
     "Solvers for large 3D models: structured hex8 cantilever with more than 1e5 DOF (full run; "
-    "4e4 quick) solved by the sparse direct solver (SuperLU), by CG "
+    "2.5e4 quick) solved by the sparse direct solver (PARDISO when pypardiso is installed, else SuperLU), by CG "
     "preconditioned with smoothed-aggregation algebraic multigrid (pyamg, rigid body modes as "
-    "near-null space) and, when petsc4py is installed, by PETSc CG + GAMG. Same solution, "
-    "wall-clock times and iteration counts."))
+    "near-null space) and, when petsc4py is installed, by PETSc CG + GAMG; the 2.5e4-DOF model also by "
+    "SuperLU. Same solution, wall-clock times and iteration counts."))
 def large_model_solvers(level: str = "full"):
     import time
 
     from ..fem.solver import Assembler, petsc_available, pyamg_available
-    n = 20 if level == "full" else 12
-    m = M.structured_hex(4 * n, n, n, 10.0, 2.5, 2.5)
-    mat = Material(E=1000.0, nu=0.3)
-    lc = LoadCase(bcs=[DirichletBC(m.node_sets["left"], (0, 1, 2))],
-                  loads=[TractionLoad(m.facet_sets["right"], np.array([0.0, 0.0, -1.0]))])
-    t0 = time.perf_counter()
-    asm = Assembler(m, mat)
-    t_asm = time.perf_counter() - t0
-    methods = ["direct"] + (["amg"] if pyamg_available() else []) + (["petsc"] if petsc_available() else [])
-    out, sols = {}, {}
-    for meth in methods:
+
+    def run(n, methods):
+        m = M.structured_hex(4 * n, n, n, 10.0, 2.5, 2.5)
+        mat = Material(E=1000.0, nu=0.3)
+        lc = LoadCase(bcs=[DirichletBC(m.node_sets["left"], (0, 1, 2))],
+                      loads=[TractionLoad(m.facet_sets["right"], np.array([0.0, 0.0, -1.0]))])
         t0 = time.perf_counter()
-        r = solve(m, mat, lc, assembler=asm, method=meth, rtol=1e-10)
-        out[meth] = {"wall_s": time.perf_counter() - t0, "t_solve": r.stats["t_solve"], **r.stats["solver"]}
-        sols[meth] = r.u
-    ref = sols["direct"]
-    for meth in methods[1:]:
-        out[meth]["rel_diff_to_direct"] = float(np.abs(sols[meth] - ref).max() / np.abs(ref).max())
-    metrics = {"n_dofs": int(m.n_dofs), "n_elements": int(m.n_elements), "t_assemble": t_asm,
-               "tip_deflection": float(-ref.reshape(-1, 3)[m.node_sets["right"], 2].mean()), "solvers": out,
+        asm = Assembler(m, mat)
+        t_asm = time.perf_counter() - t0
+        out, sols = {}, {}
+        for meth in methods:
+            t0 = time.perf_counter()
+            r = solve(m, mat, lc, assembler=asm, method=meth, rtol=1e-10)
+            out[meth] = {"wall_s": time.perf_counter() - t0, "t_solve": r.stats["t_solve"], **r.stats["solver"]}
+            sols[meth] = r.u
+        ref = sols[methods[0]]
+        for meth in methods[1:]:
+            out[meth]["rel_diff_to_direct"] = float(np.abs(sols[meth] - ref).max() / np.abs(ref).max())
+        return m, ref, t_asm, out
+
+    if not pyamg_available():
+        return {"metrics": {"pyamg": False}, "criterion": "pyamg not installed", "passed": None, "skipped": True}
+    # SuperLU (default COLAMD ordering) on 1e5 hex8 DOF needs more than 13 GB and minutes, so the
+    # comparison with SuperLU is made on the 2.5e4-DOF model; 'direct' is PARDISO when installed
+    ms, _, _, small = run(12, ["superlu", "amg"])
+    methods = ["direct", "amg"] + (["petsc"] if petsc_available() else [])
+    m, ref, t_asm, out = (run(20, methods) if level == "full" else (ms, None, None, small))
+    metrics = {"n_dofs": int(m.n_dofs), "n_elements": int(m.n_elements), "t_assemble": t_asm, "solvers": out,
+               "small_model": {"n_dofs": int(ms.n_dofs), "solvers": small},
+               "amg_speedup_vs_superlu_small": small["superlu"]["t_solve"] / small["amg"]["t_solve"],
                "pyamg": pyamg_available(), "petsc": petsc_available()}
-    if "amg" not in out:
-        return {"metrics": metrics, "criterion": "pyamg not installed", "passed": None, "skipped": True}
-    ok = all(v.get("rel_diff_to_direct", 0) < 1e-6 for v in out.values())
+    ok = all(v.get("rel_diff_to_direct", 0) < 1e-6 for d in (out, small) for v in d.values())
     if level == "full":
-        ok = ok and m.n_dofs > 1e5 and out["amg"]["t_solve"] < out["direct"]["t_solve"]
-    metrics["amg_speedup"] = out["direct"]["t_solve"] / out["amg"]["t_solve"]
+        metrics["tip_deflection"] = float(-ref.reshape(-1, 3)[m.node_sets["right"], 2].mean())
+        metrics["amg_speedup_vs_direct"] = out["direct"]["t_solve"] / out["amg"]["t_solve"]
+        it_ratio = out["amg"]["iterations"] / small["amg"]["iterations"]
+        metrics["amg_iteration_ratio"] = it_ratio
+        ok = ok and m.n_dofs > 1e5 and out["amg"]["iterations"] <= 30
     return {"metrics": metrics, "passed": bool(ok),
-            "criterion": "iterative solutions within 1e-6 of the direct solution; full run: > 1e5 DOF and "
-                         "AMG-preconditioned CG faster than the direct solver"}
+            "criterion": "iterative solutions within 1e-6 of the direct solutions; full run: > 1e5 DOF solved by "
+                         "AMG-preconditioned CG in at most 30 iterations (wall-clock times are reported, not a "
+                         "criterion: they depend on the machine and on the optional PARDISO solver)"}

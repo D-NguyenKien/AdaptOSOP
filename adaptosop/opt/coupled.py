@@ -267,6 +267,7 @@ class HyperelasticModel:
         self.newton_iterations = []
         self.scale = 1.0                 # load factor of the analysis (continuation, see `continuation`)
         self.reduced = False             # set when an evaluation had to lower the load factor
+        self.strict = False              # set by the optimizer: fail instead of lowering the load factor
 
     def max_load_factor(self, xp, n: int = 20) -> float:
         """Largest load factor (<= 1, relative to the full load) reached by load stepping from
@@ -292,8 +293,12 @@ class HyperelasticModel:
         """Load continuation between the outer loops of the optimizer: a gray initial design is
         much softer than the final one and may not carry the full load. The load factor is set
         to 0.8 of the largest load factor the current design carries, at most twice the previous
-        one, and becomes 1 as soon as the design carries the full load. Returns True when it changed."""
+        one, and becomes 1 as soon as the design carries the full load. It then stays 1: the
+        optimizer steps back from trial designs without an equilibrium at the full load (an
+        evaluation lowers it only when the accepted design itself has none). Returns True when it changed."""
         old = self.scale
+        if old >= 1.0:
+            return False
         lam = self.max_load_factor(xp)
         new = 1.0 if lam >= 1.0 else max(min(0.8 * lam, 2.0 * old if old < 1.0 else 1.0), 1e-3)
         self.scale = new
@@ -351,7 +356,8 @@ class HyperelasticModel:
                 self.newton_iterations.append(it)
                 return u
             except errors:
-                pass
+                if self.strict:     # a trial step of the optimizer: it steps back instead
+                    raise RuntimeError("no equilibrium at the full load near the previous design")
         u, lam, total = np.zeros(self.mesh.n_dofs), 0.0, 0
         queue = list(np.linspace(0, 1, self.opts.n_steps + 1)[1:])
         cuts = 0
@@ -378,6 +384,8 @@ class HyperelasticModel:
             u_all = [self._equilibrium(k, xp, self.scale * F, fixed, self.scale * vals)
                      for k, (w, F, fixed, vals) in enumerate(self.loads.cases)]
         except RuntimeError:
+            if self.strict:
+                raise
             # a trial design of the optimizer cannot carry the current load: lower the load
             # factor (the optimizer rescales its functions after this outer loop)
             lam = min(self.max_load_factor(xp), self.scale)

@@ -50,6 +50,8 @@ class SIMPOptions:
     eta: float = 0.5           # projection threshold
     ctol: float = 5e-4         # also converged when the compliance spread over the last 10
                                # iterations (at beta_max with projection) is below ctol (relative)
+    oc_bisection: str = "fine"  # 'fine': geometric bisection to 1e-6; 'top88': the bisection of
+                               # the 88-line code (arithmetic, 0..1e9, to 1e-3), for verification
     verbose: bool = False
 
     def __post_init__(self):
@@ -57,6 +59,8 @@ class SIMPOptions:
             raise ValueError("filter must be 'density' or 'sensitivity'")
         if self.projection and self.filter != "density":
             raise ValueError("Heaviside projection requires filter='density'")
+        if self.oc_bisection not in ("fine", "top88"):
+            raise ValueError("oc_bisection must be 'fine' or 'top88'")
 
 
 @dataclass
@@ -142,16 +146,35 @@ def filter_matrix(mesh: Mesh, rmin: float) -> sp.csr_matrix:
     v = mesh.measures()
     tree = cKDTree(c)
     D = tree.sparse_distance_matrix(tree, rmin, output_type="coo_matrix")
-    w = rmin - D.data
-    H = sp.coo_matrix((w, (D.row, D.col)), shape=(len(c), len(c))).tocsr()
-    H = H + sp.diags(np.full(len(c), float(rmin)))  # diagonal (distance 0 is dropped by sparse_distance_matrix)
+    # the self pairs (distance 0) are left out here and added once below: whether SciPy returns
+    # them depends on its version, and counting them twice doubled the centre weight (before 0.24.1)
+    off = D.row != D.col
+    w = rmin - D.data[off]
+    H = sp.coo_matrix((w, (D.row[off], D.col[off])), shape=(len(c), len(c))).tocsr()
+    H = H + sp.diags(np.full(len(c), float(rmin)))
     H = H @ sp.diags(v)
     rows = np.asarray(H.sum(axis=1)).ravel()
     return (sp.diags(1.0 / rows) @ H).tocsr()
 
 
-def oc_update(x, dc, dv, volume_of, target, move, fixed_mask):
-    """Optimality-criteria update with bisection on the Lagrange multiplier."""
+def oc_update(x, dc, dv, volume_of, target, move, fixed_mask, bisection: str = "fine"):
+    """Optimality-criteria update with bisection on the Lagrange multiplier.
+
+    bisection='top88' repeats the bisection of the 88-line code of Andreassen et al. (2011)
+    step by step (arithmetic midpoint between 0 and 1e9, relative tolerance 1e-3), so that its
+    iterations can be reproduced exactly; 'fine' bisects geometrically to 1e-6."""
+    if bisection == "top88":
+        l1, l2 = 0.0, 1e9
+        while (l2 - l1) / (l1 + l2) > 1e-3:
+            lm = 0.5 * (l2 + l1)
+            xn = np.clip(x * np.sqrt(np.maximum(-dc, 0.0) / (dv * lm)),
+                         np.maximum(0.0, x - move), np.minimum(1.0, x + move))
+            xn[fixed_mask] = x[fixed_mask]
+            if volume_of(xn) > target:
+                l1 = lm
+            else:
+                l2 = lm
+        return xn
     l1, l2 = 1e-12, 1e12
     dc = np.minimum(dc, -1e-30)
     while (l2 - l1) / (l1 + l2) > 1e-6:
@@ -255,7 +278,8 @@ def run_simp(problem: TopologyProblem, opts: SIMPOptions, x0: np.ndarray | None 
         else:  # classic sensitivity filter
             dc = (dmap.W @ (x * dc_p)) / np.maximum(1e-3, x)
             dv = v.copy()
-        xn = oc_update(x, dc, np.maximum(dv, 1e-30), volume_for_oc, target, move, fixed_mask)
+        xn = oc_update(x, dc, np.maximum(dv, 1e-30), volume_for_oc, target, move, fixed_mask,
+                       opts.oc_bisection)
         if dmap.beta is None:
             change = float(np.abs(xn - x).max())
         else:  # with projection, variables in solid/void regions (H' ~ 0) may drift without

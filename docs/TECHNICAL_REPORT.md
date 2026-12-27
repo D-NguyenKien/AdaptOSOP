@@ -1,6 +1,6 @@
 # AdaptOSOP – Technical Report: Verification and Benchmark Results
 
-**Software:** AdaptOSOP 0.24.0 – Adaptive Open Structural Optimization Platform
+**Software:** AdaptOSOP 0.24.1 – Adaptive Open Structural Optimization Platform
 **Author:** D. Nguyen Kien, School of Mechanical and Automotive Engineering, Hanoi University of Industry (HaUI), Hanoi, Vietnam. Email: d.nguyenkien@haui.edu.vn or nkdung@hotmail.com
 **Date:** 17 December 2026
 **License:** MIT. © 2026 D. Nguyen Kien.

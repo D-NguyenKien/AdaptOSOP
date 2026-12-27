@@ -574,10 +574,35 @@ def _solve_mma(resp, z0, lb, ub, opts, history, outer, warm=None):
         g, dg = e["g"], e["dg"]
         zf = solver.step(z[free], fs * e["f"], fs * e["df"][free], g[~eq], dg[~eq][:, free],
                          evaluate=values if solver.gcmma else None, h=g[eq], dh=dg[eq][:, free])
-        step = float(np.abs(zf - z[free]).max()) if free.any() else 0.0
+        z_prev = z
         z = z.copy()
         z[free] = zf
-        e = resp.at(z)
+        cm_ = resp.cmodel
+        # a nonlinear model (hyperelasticity) at the full load: a trial design without an
+        # equilibrium does not lower the load; MMA steps back towards the last design that had one
+        strict = cm_ is not None and getattr(cm_, "scale", 0.0) >= 1.0 and hasattr(cm_, "strict")
+        try:
+            if strict:
+                cm_.strict = True
+            e = resp.at(z)
+        except RuntimeError:
+            if cm_ is None:
+                raise
+            for _ in range(6):
+                z = 0.5 * (z + z_prev)
+                try:
+                    e = resp.at(z)
+                    break
+                except RuntimeError:
+                    continue
+            else:
+                z, e = z_prev, resp.at(z_prev)
+                msg = f"{opts.solver.upper()} stopped after {it + 1} iterations: no equilibrium near the design"
+                break
+        finally:
+            if strict:
+                cm_.strict = False
+        step = float(np.abs(z[free] - z_prev[free]).max()) if free.any() else 0.0
         infeas = float(max(0.0, e["g"][~eq].max(initial=0.0), np.abs(e["g"][eq]).max(initial=0.0)))
         history.append({"outer": outer, "iter": it, "objective": e["f"], "infeasibility": infeas})
         if step < MMA_KKT_STEP and infeas < 1e-4:
@@ -796,9 +821,14 @@ def run_nlp_topology(problem: TopologyProblem, opts: NLPOptions, point_masses=No
 
 
 def nlp_gradient_check(problem: TopologyProblem, opts: NLPOptions, x: np.ndarray, n_checks: int = 5,
-                       h: float = 1e-6, seed: int = 0, point_masses=None) -> float:
+                       h: float | tuple = (1e-6, 1e-5), seed: int = 0, point_masses=None) -> float:
     """Largest relative error of the scaled objective and constraint gradients against central
-    finite differences at the design x (verification)."""
+    finite differences at the design x (verification).
+
+    ``h`` is one step or several: with several, each derivative is compared at every step and the
+    smallest error counts. Truncation error grows and round-off error falls with the step, so a
+    single step can sit at the noise level of a 3D p-norm stress measure (about 1e-4 relative at
+    1e-6, GitHub issue #18) while the gradient is right; a real gradient error shows at every step."""
     resp = _Responses(problem, opts, point_masses)
     if getattr(resp, "bmodel", None) is not None:   # eigenvalues to machine precision: no solver noise in the differences
         resp.bmodel.tol = 0.0
@@ -808,16 +838,20 @@ def nlp_gradient_check(problem: TopologyProblem, opts: NLPOptions, x: np.ndarray
     e = resp._scaled(z)
     rng = np.random.default_rng(seed)
     free = np.setdiff1d(np.arange(resp.ne), np.r_[resp.dmap.solid, resp.dmap.void])
+    steps = np.atleast_1d(np.asarray(h, float))
+    sf = max(np.abs(e["df"]).max(), 1e-30)
+    sg = [max(np.abs(e["dg"][j]).max(), 1e-30) for j in range(len(e["g"]))]
     err = 0.0
     for i in rng.choice(free, n_checks, replace=False):
-        d = np.zeros_like(z)
-        d[i] = h
-        ep, em = resp._scaled(z + d), resp._scaled(z - d)
-        fd_f = (ep["f"] - em["f"]) / (2 * h)
-        fd_g = (ep["g"] - em["g"]) / (2 * h)
-        err = max(err, abs(fd_f - e["df"][i]) / max(np.abs(e["df"]).max(), 1e-30))
-        for j in range(len(fd_g)):
-            err = max(err, abs(fd_g[j] - e["dg"][j, i]) / max(np.abs(e["dg"][j]).max(), 1e-30))
+        best_f, best_g = np.inf, np.full(len(sg), np.inf)
+        for st in steps:
+            d = np.zeros_like(z)
+            d[i] = st
+            ep, em = resp._scaled(z + d), resp._scaled(z - d)
+            best_f = min(best_f, abs((ep["f"] - em["f"]) / (2 * st) - e["df"][i]) / sf)
+            for j in range(len(sg)):
+                best_g[j] = min(best_g[j], abs((ep["g"][j] - em["g"][j]) / (2 * st) - e["dg"][j, i]) / sg[j])
+        err = max(err, best_f, *best_g) if len(sg) else max(err, best_f)
     return float(err)
 
 

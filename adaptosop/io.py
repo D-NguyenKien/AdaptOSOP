@@ -104,13 +104,11 @@ CCX_ELEMENT = {"tri3": "CPS3", "quad4": "CPS4", "tet4": "C3D4", "tri6": "CPS6", 
                "quad8": "CPS8", "hex8": "C3D8", "hex20": "C3D20"}
 
 
-def write_ccx_inp(path: str, mesh: Mesh, material: Material, F: np.ndarray,
-                  fixed: np.ndarray, values: np.ndarray):
-    """Write a CalculiX input deck with the *same* nodal loads and constraints as AdaptOSOP."""
+def ccx_mesh_lines(mesh: Mesh) -> list:
+    """Heading, nodes (set NALL) and elements (set EALL) of a CalculiX input deck; node and
+    element i of AdaptOSOP are number i + 1 in CalculiX."""
     if mesh.etype not in CCX_ELEMENT:
         raise ValueError(f"no CalculiX element for {mesh.etype}")
-    if mesh.dim == 2 and material.plane != "stress":
-        raise ValueError("only plane stress is exported for 2D")
     d = mesh.dim
     lines = ["*HEADING", "AdaptOSOP cross-check", "*NODE, NSET=NALL"]
     for i, x in enumerate(mesh.nodes):
@@ -121,6 +119,33 @@ def write_ccx_inp(path: str, mesh: Mesh, material: Material, F: np.ndarray,
         ids = [str(i + 1)] + [str(n + 1) for n in e]
         # CalculiX reads at most 16 entries per line: continue long records on the next line
         lines += [", ".join(ids[k:k + 16]) + ("," if k + 16 < len(ids) else "") for k in range(0, len(ids), 16)]
+    return lines
+
+
+def run_ccx_deck(lines: list, workdir: str | None = None, job: str = "job") -> str:
+    """Run CalculiX on an input deck (list of lines); returns the text of its .dat file."""
+    wd = workdir or tempfile.mkdtemp(prefix="adaptosop_ccx_")
+    os.makedirs(wd, exist_ok=True)
+    with open(os.path.join(wd, job + ".inp"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    proc = subprocess.run(["ccx", "-i", job], cwd=wd, capture_output=True, text=True,
+                          env={**os.environ, "OMP_NUM_THREADS": "1"})
+    dat = os.path.join(wd, job + ".dat")
+    if proc.returncode != 0 or not os.path.exists(dat) or "*ERROR" in proc.stdout:
+        raise RuntimeError("CalculiX failed:\n" + proc.stdout[-2000:] + proc.stderr[-2000:])
+    with open(dat) as f:
+        return f.read()
+
+
+def write_ccx_inp(path: str, mesh: Mesh, material: Material, F: np.ndarray,
+                  fixed: np.ndarray, values: np.ndarray):
+    """Write a CalculiX input deck with the *same* nodal loads and constraints as AdaptOSOP."""
+    if mesh.etype not in CCX_ELEMENT:
+        raise ValueError(f"no CalculiX element for {mesh.etype}")
+    if mesh.dim == 2 and material.plane != "stress":
+        raise ValueError("only plane stress is exported for 2D")
+    d = mesh.dim
+    lines = ccx_mesh_lines(mesh)
     lines += ["*MATERIAL, NAME=MAT", "*ELASTIC", f"{material.E:.15g}, {material.nu:.15g}",
               "*SOLID SECTION, ELSET=EALL, MATERIAL=MAT"]
     if d == 2:
