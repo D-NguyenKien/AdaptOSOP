@@ -2,7 +2,9 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
-## Unreleased
+## 0.24.3 – 2026-12-27
+
+Straight members in the strongly smoothed 2D design (GitHub issue #24); stress check and fixed criteria of the strongly smoothed 2D design (GitHub issue #25).
 
 ### Added
 
