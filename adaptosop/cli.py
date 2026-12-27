@@ -78,17 +78,18 @@ def cmd_run(a):
 
 
 def _ask_very_smooth(a, r: dict) -> bool:
-    """After a 3D topology run with design files, in a terminal: ask whether to write the very
+    """After a topology run with design files, in a terminal: ask whether to write the very
     smooth design (design_smooth.step / .stl) as well. Not asked with --quiet or --no-ask, when
     not in a terminal, or when the run wrote it already."""
     ex = r.get("export")
-    if not ex or ex.get("dim") != 3 or r.get("export_smooth") or a.quiet or getattr(a, "no_ask", False):
+    if not ex or ex.get("dim") not in (2, 3) or r.get("export_smooth") or a.quiet or getattr(a, "no_ask", False):
         return False
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         return False
     try:
         ans = input("Also write a very smooth design (design_smooth.step / .stl) for 3D printing or "
-                    "assembly CAD? It takes a few minutes. [y/N] ")
+                    "assembly CAD? It takes " + ("a few seconds" if ex.get("dim") == 2 else "a few minutes")
+                    + ". [y/N] ")
     except EOFError:
         return False
     return ans.strip().lower() in ("y", "yes")
@@ -346,10 +347,11 @@ def main(argv=None):
     ad.add_argument("--adaptive", dest="adaptive", action="store_true",
                     help="require the adaptive mesh (an error where it is not available)")
     r.add_argument("--very-smooth", nargs="?", const="default", metavar="RADIUS",
-                   help="3D topology: also write design_smooth.step / .stl, the very smooth design for 3D "
-                        "printing and assembly CAD (densities blended over RADIUS element sizes, default 2.5)")
+                   help="topology: also write design_smooth.step / .stl, the very smooth design for 3D "
+                        "printing and assembly CAD (densities blended over RADIUS element sizes, default 2.5; "
+                        "2D: the smooth outline of design_smoothed.png, extruded)")
     r.add_argument("--no-ask", action="store_true",
-                   help="do not ask about the very smooth design after a 3D topology run")
+                   help="do not ask about the very smooth design after a topology run")
     r.set_defaults(fn=cmd_run)
     m = sub.add_parser("mesh", help="mesh a geometry spec (JSON file or string)")
     m.add_argument("spec")

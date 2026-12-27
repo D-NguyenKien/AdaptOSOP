@@ -28,7 +28,9 @@ Now optimize the same bracket. This run uses topology optimization with adaptive
 adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_topo
 ```
 
-The optimized layout is in `results/bracket_topo/design.png`, and the adapted mesh is in `final_mesh.png`.
+The optimized layout is in `results/bracket_topo/design.png`, and the adapted mesh is in `final_mesh.png`. `design_smoothed.png` shows the design after the run next to the strongly smoothed design:
+
+![design after the run and strongly smoothed](figures/smoothed_bracket.png)
 
 Topology optimization uses an adaptive mesh **by default**; the run log shows `adaptive mesh: ON`. For a uniform mesh, add `"adaptive": false` to `optimization`, or run `adaptosop run <project> --no-adaptive`.
 

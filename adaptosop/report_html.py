@@ -244,9 +244,12 @@ def colour_map(n: int = 256):
 
 def write_results_html(path: str, mesh: Mesh, cell_data: dict | None = None, point_data: dict | None = None,
                        summary: dict | None = None, title: str = "AdaptOSOP results",
-                       max_bytes: float = MAX_BYTES, units: dict | None = None) -> str:
-    """Write the self-contained viewer page and return its path."""
+                       max_bytes: float = MAX_BYTES, units: dict | None = None,
+                       smoothed_png: str | None = None) -> str:
+    """Write the self-contained viewer page and return its path. ``smoothed_png``: the picture
+    of the strongly smoothed design (design_smoothed.png), shown as a second view."""
     data = results_payload(mesh, cell_data, point_data, summary, max_bytes, units)
+    data["smoothed_png"] = _data_uri(smoothed_png) if smoothed_png else None
     page = _TEMPLATE.replace("__FAVICON__", _favicon()).replace("__TITLE__", html.escape(title)).replace(
         "__DATA__", json.dumps(data).replace("</", "<\\/")).replace("__SCRIPT__", _SCRIPT)
     with open(path, "w", encoding="utf-8") as f:
@@ -308,19 +311,24 @@ def write_report(outdir: str, title: str | None = None, max_bytes: float = MAX_B
     if disp is not None:
         summ[_with_unit("max displacement", units)] = float(np.max(np.linalg.norm(np.asarray(disp, float), axis=1)))
     name = title or (f"AdaptOSOP – {rj['name']}" if rj.get("name") else "AdaptOSOP results")
+    png = os.path.join(outdir, "design_smoothed.png")
     return write_results_html(os.path.join(outdir, "results.html"), mesh, cdata, pdata, summ, name,
-                              max_bytes, units)
+                              max_bytes, units, png if os.path.exists(png) else None)
 
 
-def _favicon() -> str:
-    """The AdaptOSOP icon as a data URI (the page stays self-contained)."""
+def _data_uri(path: str) -> str | None:
+    """A PNG file as a data URI (the page stays self-contained); None if it cannot be read."""
     import base64
-    path = os.path.join(os.path.dirname(__file__), "assets", "adaptosop-icon-64.png")
     try:
         with open(path, "rb") as f:
             return "data:image/png;base64," + base64.b64encode(f.read()).decode()
     except OSError:
-        return "data:,"
+        return None
+
+
+def _favicon() -> str:
+    """The AdaptOSOP icon as a data URI."""
+    return _data_uri(os.path.join(os.path.dirname(__file__), "assets", "adaptosop-icon-64.png")) or "data:,"
 
 
 _TEMPLATE = """<!DOCTYPE html>
@@ -348,10 +356,15 @@ _TEMPLATE = """<!DOCTYPE html>
  #bar .t{font-weight:600;margin-bottom:4px;max-width:260px}
  #tip{position:absolute;pointer-events:none;background:rgba(29,36,51,.9);color:#fff;padding:3px 7px;border-radius:4px;display:none;font-variant-numeric:tabular-nums}
  #help{position:absolute;left:12px;bottom:10px;color:#5b6475;font-size:12px}
- button{padding:4px 8px;margin-top:6px}
+ button{padding:4px 8px;margin-top:6px} button.on{background:#1d2433;color:#fff;border-color:#1d2433}
+ #smv{display:none;position:absolute;inset:0;z-index:3;background:#fff;overflow:auto;padding:16px;box-sizing:border-box}
+ #smv img{display:block;max-width:100%;max-height:100%;margin:auto}
 </style></head><body>
 <div id="app"><div id="side">
  <h1>__TITLE__</h1><div class="sub">Interactive results &middot; AdaptOSOP</div>
+ <fieldset id="fs_dv" style="display:none"><legend>Design view</legend>
+  <div class="row"><button id="dv_int">interactive</button><button id="dv_sm">strongly smoothed</button></div>
+ </fieldset>
  <fieldset><legend>Field</legend>
   <select id="field"></select>
   <div class="row"><div><label for="cmin">min</label><input id="cmin" type="number" step="any"></div>
@@ -378,9 +391,15 @@ _TEMPLATE = """<!DOCTYPE html>
  <div id="note"></div>
 </div>
 <div id="view"><canvas id="gl"></canvas><div id="bar"><div class="t" id="bar_t"></div><canvas id="cbar" width="260" height="36"></canvas></div>
+<div id="smv"><img id="smimg" alt="After AdaptOSOP run and strongly smoothed design"></div>
 <div id="tip"></div><div id="help">drag: rotate &middot; right-drag or shift-drag: pan &middot; wheel: zoom &middot; hover: value</div></div></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>__SCRIPT__</script>
+<script>(function(){ const D=JSON.parse(document.getElementById('data').textContent); if(!D.smoothed_png) return;
+ const fs=document.getElementById('fs_dv'), v=document.getElementById('smv'), a=document.getElementById('dv_int'),
+ b=document.getElementById('dv_sm'); document.getElementById('smimg').src=D.smoothed_png; fs.style.display='';
+ function show(sm){ v.style.display=sm?'block':'none'; a.classList.toggle('on',!sm); b.classList.toggle('on',sm); }
+ a.onclick=()=>show(false); b.onclick=()=>show(true); show(false); })();</script>
 </body></html>
 """
 

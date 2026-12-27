@@ -2,6 +2,18 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## 0.24.2 – 2026-12-27
+
+Strongly smoothed design figure (GitHub issue #23).
+
+### Added
+
+- **`design_smoothed.png`** for every topology run (2D and 3D; SIMP, BESO, MMA, IPOPT, frequency, stress, adaptive, distributed and MFEM runs): the design after the run, labelled "After AdaptOSOP run", next to the strongly smoothed design, labelled "Strongly smoothed", at the same scale and view, with supports and loads. The element densities are blended by moving least squares (the field of the very smooth export) and the level set that keeps the design volume is drawn. 2D: the outline and the holes are smooth periodic splines that keep the area they enclose, cut to the design domain (edges and corners of the domain stay straight and sharp); the area is measured exactly with OpenCASCADE and kept within 0.2%; holes smaller than the radius and parts below 1% are dropped. 3D: the surface of the very smooth export next to the surface of `design.stl`. A few seconds for 10⁴ elements in 2D. `results.json` gets a `smoothed_figure` entry (radius, volume ratio, parts and holes before and after); if the blending closed a hole or cut a member, the run prints a note. New module `adaptosop.smooth_design`.
+- Project setting `optimization.smoothed_figure`: `true` (default, radius 2.5 element sizes as `very_smooth`), `false` or a radius from 0 to 10.
+- `results.html`: a **Design view** switch shows the strongly smoothed picture next to the interactive view.
+- **Very smooth design in 2D**: `export.very_smooth`, `adaptosop export --very-smooth` and `adaptosop run --very-smooth` now also work for 2D runs and write `design_smooth.step` (extruded), `design_smooth_2d.step` and `design_smooth.stl` from the smooth outline of the figure (before, 2D gave the iso-line of the blended field sampled at the mesh nodes). `adaptosop run` asks about it after 2D runs too.
+- Example `examples/cantilever3d_smoothed.json`; user guide section "Strongly smoothed design figure" with figures.
+
 ## 0.24.1 – 2026-12-27
 
 Verification record (GitHub issue #21), a fix of the density filter that it found, and #18.

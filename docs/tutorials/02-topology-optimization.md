@@ -69,6 +69,10 @@ adaptosop run examples/bracket_topology_adaptive.json -o results/bracket_adaptiv
 
 ![adaptive vs uniform](../benchmarks/amr_bracket.png)
 
+Every topology run also writes `design_smoothed.png`: the design after the run (left) and the strongly smoothed design (right), with the supports and loads. The smooth shape keeps the design volume (here 100.0%) and its six holes; with `"export": {"very_smooth": true}` it is also written as `design_smooth.step`.
+
+![design after the run and strongly smoothed](../figures/smoothed_bracket.png)
+
 The `export` key writes the final design as `design.step`, `design_2d.step` and `design.stl` for CAD and 3D printing; see [Exporting designs](../user-guide/export.md).
 
 On this problem, the adaptive run reaches the same compliance as a uniform mesh of the finest size (within 0.06%). It uses 60% of the DOF and runs 2.8× faster. The [adaptive refinement guide](../user-guide/adaptive.md) explains the method.

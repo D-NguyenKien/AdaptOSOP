@@ -92,7 +92,7 @@ def test_no_question_after_a_run_outside_a_terminal(monkeypatch):
     monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
     monkeypatch.setattr("builtins.input", lambda *_: "y")
     assert _ask_very_smooth(a, r)
-    assert not _ask_very_smooth(a, {"export": {"dim": 2}})             # 3D only
+    assert _ask_very_smooth(a, {"export": {"dim": 2}})                 # 2D too (0.24.2)
     assert not _ask_very_smooth(a, {"export": {"dim": 3}, "export_smooth": {"files": {}}})   # written already
     assert not _ask_very_smooth(SimpleNamespace(quiet=False, no_ask=True), r)
 

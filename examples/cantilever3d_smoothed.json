@@ -1,0 +1,6 @@
+{"name": "cant3d", "geometry": {"type": "box", "L": 3.0, "H": 1.0, "W": 1.0}, "mesh": {"h": 0.125},
+ "material": {"E": 1.0, "nu": 0.3},
+ "boundary_conditions": [{"set": "xmin"}],
+ "loads": [{"type": "traction", "set": "xmax", "vector": [0.0, -1.0, 0.0]}],
+ "optimization": {"type": "topology", "volfrac": 0.3, "rmin": 0.15, "max_iter": 60, "adaptive": false,
+                  "export": {"formats": ["stl"], "very_smooth": true}}}

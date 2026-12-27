@@ -216,9 +216,11 @@ def run(project: dict, outdir: str, verbose: bool = True) -> dict:
             from .. import viz
             viz.save(viz.plot_density(mesh, gathered, title=f"distributed design, {comm.getSize()} rank(s)"),
                      os.path.join(outdir, "design.png"))
+        from ..workflow import _export, _smoothed_figure
+        say = (lambda s: print(s)) if verbose else (lambda s: None)
+        sm = _smoothed_figure(opt, mesh, gathered, outdir, results, say)
         if opt.get("export"):
-            from ..workflow import _export
-            _export(opt, mesh, gathered, outdir, mat, results, lambda s: print(s) if verbose else None)
+            _export(opt, mesh, gathered, outdir, mat, results, say, smooth=sm)
     elif rank == 0 and opt.get("export"):
         results["export"] = {"skipped": f"the design has {grid.ne:,} elements, more than gather_limit "
                                         f"({gather_limit:,}); open {os.path.basename(path)} in ParaView"}

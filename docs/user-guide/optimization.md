@@ -22,7 +22,7 @@ AdaptOSOP has four structural optimization methods. They share the same FEM core
 - **Update:** Optimality Criteria with move limit `move`, and bisection on the Lagrange multiplier so the volume constraint is met exactly.
 - **Heaviside projection** (`"projection": true`) for crisp 0/1 designs, see below.
 - **Passive regions:** `passive_solid` and `passive_void` take element set names (for example `rings` on the bracket).
-- **Results:** compliance, volume fraction, grayness (the share of intermediate densities), and the history per iteration. The design is in `results.vtu` (`density`) and `design.png`.
+- **Results:** compliance, volume fraction, grayness (the share of intermediate densities), and the history per iteration. The design is in `results.vtu` (`density`) and `design.png`; `design_smoothed.png` shows it next to the strongly smoothed design (see [Strongly smoothed design figure](export.md#strongly-smoothed-design-figure)).
 
 The sensitivities are verified against finite differences (error < 1e-4) in the `opt_mbb_simp` benchmark.
 

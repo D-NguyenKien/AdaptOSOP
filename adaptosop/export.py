@@ -1281,7 +1281,41 @@ def export_very_smooth(mesh: Mesh, x, base: str, radius: float = VERY_SMOOTH_RAD
     """The very smooth design files ``<base>_smooth.step`` / ``.stl`` (for 3D printing and for
     assembly CAD): :func:`export_design` with the element densities blended over ``radius``
     element sizes (``smooth_radius``). ``opts`` gives the other export settings; the files of
-    the normal export are left as they are."""
+    the normal export are left as they are. In 2D the shape is the strongly smoothed design of
+    :func:`~adaptosop.smooth_design.smooth_design_2d` (smooth periodic splines cut to the design
+    domain, also drawn in design_smoothed.png); ``smooth`` (2D, keyword): that design if it was
+    already computed with the same radius."""
     from dataclasses import replace
     opts = replace(opts or ExportOptions(), smooth_radius=float(radius))
+    smooth = kw.pop("smooth", None)
+    if mesh.dim == 2:
+        return _very_smooth_2d(mesh, x, base + "_smooth", opts, smooth, kw.get("thickness"))
     return export_design(mesh, x, base + "_smooth", opts, **kw)
+
+
+def _very_smooth_2d(mesh: Mesh, x, base: str, opts: ExportOptions, smooth=None, thickness=None) -> ExportResult:
+    from .smooth_design import smooth_design_2d, write_smooth_files_2d
+    x = np.asarray(x, float)
+    v = mesh.measures()
+    sdz = smooth if smooth is not None else smooth_design_2d(mesh, x, opts.smooth_radius, min_part=opts.min_part)
+    T = thickness if thickness is not None else (opts.thickness if opts.thickness is not None else 1.0)
+    res = ExportResult(dim=2, design_volume_fraction=float(np.dot(x, v) / v.sum()))
+    res.area = float(sdz.area)
+    res.volume = res.area * T
+    res.volume_fraction = res.area / float(v.sum())
+    res.n_parts, res.n_holes, res.iso = sdz.n_parts, sdz.n_holes, float(sdz.iso)
+    res.n_removed = int(sdz.info.get("dropped_small_parts", 0))
+    res.curves = "splines"
+    lc = opts.mesh_size or float(np.median(mesh.element_size()))
+    res.files = write_smooth_files_2d(sdz, base, T, opts.formats, lc)
+    if "stl" in res.files:
+        Vs, Fs = read_stl(res.files["stl"])
+        res.n_triangles = len(Fs)
+        chk = surface_check(Fs)
+        res.watertight = chk["closed"] and chk["oriented"]
+    from .smooth_design import design_counts_2d
+    raw = design_counts_2d(mesh, x, ExportOptions(iso=opts.iso, smooth=0, min_part=opts.min_part))
+    res.smoothing = {"radius": opts.smooth_radius, "n_parts": [raw[0], sdz.n_parts], "holes": [raw[1], sdz.n_holes]}
+    res.smoothing["changed"] = bool(sdz.exact) and (res.smoothing["n_parts"][0] != sdz.n_parts
+                                                    or res.smoothing["holes"][0] != sdz.n_holes)
+    return res

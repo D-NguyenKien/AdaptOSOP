@@ -72,7 +72,7 @@ adaptosop export results/bracket --very-smooth        # design_smooth.step, desi
 adaptosop export results/bracket --very-smooth 3      # blending radius 3 element sizes
 ```
 
-After a 3D topology run in a terminal, `adaptosop run` asks whether to write the very smooth design as well (`--very-smooth` writes it without asking, `--no-ask` skips the question). In the FreeCAD workbench, set the study's **Very Smooth** property (group Result) before the run: the very smooth design is written and imported instead of `design.step`.
+After a topology run with `export` in a terminal, `adaptosop run` asks whether to write the very smooth design as well (`--very-smooth` writes it without asking, `--no-ask` skips the question). In the FreeCAD workbench, set the study's **Very Smooth** property (group Result) before the run: the very smooth design is written and imported instead of `design.step`.
 
 ## In Python
 
@@ -147,6 +147,10 @@ Bracket of [#20](https://github.com/D-NguyenKien/AdaptOSOP/issues/20) (tet4, h =
 
 The very smooth design is 22% stiffer here: it touches the bolt holes over a larger area (59 mesh nodes on the hole surfaces against 18), because the blended field keeps its value up to the domain boundary, where the nodal averaging of the normal export lowers it. Re-analyse the file you use, as for any exported design.
 
+### 2D designs
+
+Since 0.24.2 the very smooth design is also written for 2D runs: `design_smooth.step` (the smooth shape extruded by the thickness, as `design.step`), `design_smooth_2d.step` (the planar face) and `design_smooth.stl`. The shape is the one drawn on the right of `design_smoothed.png` (see [Strongly smoothed design figure](#strongly-smoothed-design-figure)): smooth closed spline curves, cut to the design domain, so the edges and corners of the domain stay straight and sharp. Its area is measured exactly and kept within 0.2% of the design area. If `optimization.smoothed_figure` and `export.very_smooth` use the same radius, the shape is computed once.
+
 !!! note "Meshing the smooth STEP"
     The smooth faces are a fit of the exported triangle surface, not a new shape: they are as smooth as the iso-surface allows and follow it within about one mesh edge length. Where the iso-surface meets a face of the design domain at a grazing angle, two face boundaries meet at a sharp cusp. CAD systems accept this, but Gmsh can stall when it meshes such a face finer than about the design's mesh edge length (on `lbracket3d_adaptive`: meshing at element size 3 takes 1 s, at size 2 it did not finish). To mesh an exported design for analysis, use `design.stl` (`stl_file` geometry) or the faceted STEP.
 
@@ -219,3 +223,46 @@ The `stl_file` surface is one boundary entity, so select supports and loads by n
     - The smooth 3D STEP is a fitted surface: good for further CAD work (cuts, holes, Boolean operations), but its faces are not features such as cylinders or fillets. The faceted 3D STEP (planar triangles) opens in CAD, but feature-based editing needs re-modelling.
     - Importing a STEP with tens of thousands of faces takes a minute in OpenCASCADE.
     - OpenCASCADE's own mass properties of faces and solids bounded by B-splines are approximate (errors of several percent were seen). The geometry itself is accurate: the meshed face and the STL agree with the exported area and volume.
+
+## Strongly smoothed design figure
+
+Every topology run (since 0.24.2, GitHub issue #23) writes `design_smoothed.png`: the design as it comes out of the optimizer, labelled **After AdaptOSOP run**, next to the same design drawn as a smooth shape, labelled **Strongly smoothed**, at the same scale and view, with the supports (blue triangles) and the loads (red) on both. `design.png` stays as it is. In `results.html` the picture is a second view (**Design view**: interactive / strongly smoothed).
+
+![design_smoothed.png of examples/bracket_topology_adaptive.json](../figures/smoothed_bracket.png)
+
+How the smooth shape is made:
+
+1. The element densities are blended into a smooth field \(\varphi\) by moving least squares with a linear basis over `smoothed_figure` element sizes (2.5 by default, as `very_smooth`); see step 1 of [Very smooth design](#very-smooth-design-3d-printing-assembly-cad). The design stays attached to supports and loads.
+2. The shape is the level set of \(\varphi\) that keeps the design volume.
+3. 2D: \(\varphi\) is sampled on a grid of 4 points per element size; the outline and every hole are fitted with smooth periodic splines (rms deviation 0.35 element sizes; each curve keeps the area it encloses). Holes smaller than a circle of diameter equal to the radius and parts below 1% of the area are dropped, and the shape is cut to the design domain. The area of the cut shape is measured exactly with OpenCASCADE and the level is corrected until it is within 0.2% of the design area.
+4. 3D: the right-hand picture is the iso-surface of the very smooth export (the surface of `design_smooth.stl`), next to the surface of `design.stl`.
+
+![design_smoothed.png of examples/lbracket_stress.json](../figures/smoothed_lbracket.png)
+
+![design_smoothed.png of the 3D cantilever examples/cantilever3d_smoothed.json (tet4)](../figures/smoothed_cantilever3d.png)
+
+`results.json` gets a `smoothed_figure` entry: the radius, the volume ratio of the smoothed design to the design, its numbers of parts and holes and those of the design, and `changed`. If the blending closed a hole or cut a thin member, the run prints a note (here in 3D: 10 through-holes of the design, 6 of the smoothed one); a smaller radius keeps more of the design. Holes smaller than a quarter of an element (pinholes of the iso-line) are not counted.
+
+| Design | Elements | Volume of the smoothed design | Parts, holes (design → smoothed) | Time |
+|---|---|---|---|---|
+| MBB beam, 90 × 30 quad4 | 2 700 | 100.0% | 1, 8 → 1, 8 | 1 s |
+| L-bracket, `examples/lbracket_stress.json` | 6 400 | 100.0% | 1, 3 → 1, 3 | 0.4 s |
+| bracket, `examples/bracket_topology_adaptive.json` (adaptive tri3) | 19 337 | 100.0% | 1, 6 → 1, 6 | 0.8 s |
+| truss of 10 240 quad4 (`tests/test_smooth_design.py`) | 10 240 | 100.1% | 1, 13 → 1, 13 | 2.5 s |
+| cantilever, `examples/cantilever3d_smoothed.json` (tet4) | 14 523 | 100.8% | 1, 10 → 1, 6 | 11 s |
+
+Set the radius, or switch the figure off, in the optimization block:
+
+```json
+"optimization": {"type": "topology", "volfrac": 0.4, "smoothed_figure": 3.0}
+```
+
+`true` (the default) uses 2.5 element sizes, `false` writes no figure. In Python:
+
+```python
+from adaptosop.smooth_design import smooth_design_2d, smoothed_figure
+s = smooth_design_2d(mesh, result.xphys)            # 2D: s.curves, s.area_ratio, s.n_parts, s.n_holes
+smoothed_figure(mesh, result.xphys, "out/design_smoothed.png", smooth=s)
+```
+
+The strongly smoothed design is a picture of what the part can look like. It is not the optimized design: re-analyse the smooth STEP before you use it, as for any exported design.

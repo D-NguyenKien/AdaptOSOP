@@ -203,6 +203,60 @@ def very_smooth_radius(spec) -> float:
     return float(v)
 
 
+def smoothed_figure_radius(opt: dict) -> float:
+    """optimization.smoothed_figure: true / absent (the default radius), false (0: off) or a
+    radius in element sizes (0-10) of the strongly smoothed design drawn in design_smoothed.png."""
+    from .smooth_design import SMOOTH_FIGURE_RADIUS
+    v = opt.get("smoothed_figure", True) if isinstance(opt, dict) else True
+    if v is True or v is None:
+        return SMOOTH_FIGURE_RADIUS
+    if v is False:
+        return 0.0
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 < v <= 10:
+        raise ValueError("smoothed_figure must be true, false or a radius from 0 to 10 element sizes")
+    return float(v)
+
+
+def _anchor_sets_dirs(project, mesh: Mesh) -> list:
+    """:func:`_anchor_sets` with the direction of each load set (for the arrows of figures)."""
+    if project is None:
+        return []
+    dirs = {}
+    for ld in _all_loads(project):
+        vec = ld.get("vector")
+        if isinstance(vec, (list, tuple)) and ld.get("set") is not None and not isinstance(ld.get("set"), list):
+            dirs.setdefault(ld["set"], np.asarray(vec, float))
+    return [(k, n, nodes, dirs.get(n) if k == "load" else None) for k, n, nodes in _anchor_sets(project, mesh)]
+
+
+def _smoothed_figure(opt: dict, mesh: Mesh, xphys, outdir: str, results: dict, step, project=None):
+    """design_smoothed.png (GitHub issue #23): the design after the run next to the strongly
+    smoothed design. Returns the 2D smoothed design (reused by the very smooth export) or None."""
+    radius = smoothed_figure_radius(opt)
+    if radius <= 0:
+        return None
+    from .smooth_design import smooth_design_2d, smoothed_figure
+    try:
+        sdz = None
+        if mesh.dim == 2:
+            eo = _export_options(opt["export"]) if opt.get("export") else None
+            sdz = smooth_design_2d(mesh, np.asarray(xphys, float), radius,
+                                   min_part=eo.min_part if eo is not None else 0.01)
+        s = smoothed_figure(mesh, xphys, os.path.join(outdir, "design_smoothed.png"), radius,
+                            _anchor_sets_dirs(project, mesh), smooth=sdz)
+    except Exception as exc:           # noqa: BLE001 - the run's results are written anyway
+        step(f"strongly smoothed design figure not written: {exc}")
+        return None
+    results["smoothed_figure"] = s
+    step(f"strongly smoothed design: design_smoothed.png (densities blended over {radius:g} element sizes; "
+         f"volume {100 * s['volume_ratio']:.1f}% of the design)")
+    if s.get("changed"):
+        step(f"note: the strongly smoothed design has {s['n_parts']} part(s) and {s['n_holes']} hole(s) "
+             f"(design: {s['design_n_parts']} and {s['design_n_holes']}); a smaller smoothed_figure radius "
+             "keeps more of the design")
+    return sdz
+
+
 def _export_options(spec):
     """optimization.export: true or {iso, smooth, min_part, thickness, formats, mesh_size, splines,
     step_surfaces, smooth_timeout, step_mesh_check, fillet, refine, smooth_radius, very_smooth}
@@ -254,10 +308,12 @@ def _nearest_anchor(points, mesh: Mesh, anchor_sets, tol: float) -> list:
     return [f"{anchor_sets[lab[k]][0]} '{anchor_sets[lab[k]][1]}'" if dd <= tol else None for dd, k in zip(d, j)]
 
 
-def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, step, project=None):
+def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, step, project=None,
+            smooth=None):
     """Write design.step / design.stl (and design_2d.step in 2D) when optimization.export is set.
     In 2D, sharp corners where the design meets a support or a load are reported (and filleted
-    with export.fillet)."""
+    with export.fillet). ``smooth``: the 2D strongly smoothed design of design_smoothed.png,
+    reused by the very smooth export when the radii agree."""
     if not opt.get("export"):
         return
     from .export import SHARP_CORNER, export_design, export_very_smooth
@@ -276,7 +332,8 @@ def _export(opt: dict, mesh: Mesh, xphys, outdir: str, material, results: dict, 
         step(f"very smooth export (design_smooth: densities blended over {radius:g} element sizes)")
         results["export_smooth"] = very_smooth_summary(
             export_very_smooth(mesh, np.asarray(xphys, float), os.path.join(outdir, "design"), radius, eo,
-                               thickness=thick, anchors=anchors), step)
+                               thickness=thick, anchors=anchors,
+                               smooth=smooth if smooth is not None and smooth.radius == radius else None), step)
     if mesh.dim == 2 and r.corners:
         h = float(np.median(mesh.element_size()))
         where = _nearest_anchor([[c["x"], c["y"]] for c in r.corners], mesh, sets, 1.5 * h)
@@ -714,7 +771,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                     _check_adaptive_topology(opt, errors)
                 unknown = set(opt) - set(NLP_KEYS) - {"type", "method", "volfrac", "passive_solid", "passive_void", "adaptive",
                                                        "point_masses", "export", "retry", "preflight", "protect",
-                                                       "on_infeasible"}
+                                                       "on_infeasible", "smoothed_figure"}
                 for k in sorted(unknown):
                     warnings.append(f"option '{k}' is not used by method '{method}'")
             elif objective not in TOPOLOGY_OBJECTIVES:
@@ -758,6 +815,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                 errors.append(f"optimization.method must be one of {TOPOLOGY_METHODS}")
             if opt.get("export"):
                 _export_options(opt["export"])
+            smoothed_figure_radius(opt)
             if "on_infeasible" in opt:
                 from .remedy import mode as _remedy_mode
                 _remedy_mode(opt)
@@ -1104,7 +1162,8 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             io.write_vtu(os.path.join(outdir, "results.vtu"), fm, point_data=pdata, cell_data=cdata)
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
-            _export(opt, fm, r.xphys, outdir, mat, results, step, project)
+            sm = _smoothed_figure(opt, fm, r.xphys, outdir, results, step, project)
+            _export(opt, fm, r.xphys, outdir, mat, results, step, project, sm)
             return _finish(project, outdir, summary, results, log, t0, step)
         if objective == "stress":
             from .opt.stress import StressOptions, run_stress_beso
@@ -1177,7 +1236,8 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
         if fm.dim == 2:
             viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             viz.save(viz.plot_mesh(fm, lw=0.1), os.path.join(outdir, "final_mesh.png"))
-        _export(opt, fm, r.xphys, outdir, mat, results, step, project)
+        sm = _smoothed_figure(opt, fm, r.xphys, outdir, results, step, project)
+        _export(opt, fm, r.xphys, outdir, mat, results, step, project, sm)
     elif opt["type"] == "shape_rbf":
         from .opt.shape_rbf import HoleShapeProblem, solve_hole_shape
         step("RBF shape optimisation")
