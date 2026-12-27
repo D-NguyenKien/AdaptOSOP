@@ -2,6 +2,12 @@
 
 All notable changes to AdaptOSOP (called OSOP up to 0.21.0) are listed here. Author: D. Nguyen Kien.
 
+## Unreleased
+
+### Fixed
+
+- **Straight members in the strongly smoothed 2D design** ([#24](https://github.com/D-NguyenKien/AdaptOSOP/issues/24)): the smoothing spline followed the steps of the element iso-line, so members that are straight in the design came out wavy (L-bracket, MBB beam, any new problem), and the outer boundary showed bumps where members meet. Each curve is now faired: the total variation of its tangent angle is penalized (`fair_curve`, ADMM with an FFT step), which turns waves into straight lines, keeps arcs as arcs and keeps the corners where members meet, which are then rounded to a radius of at least about 3.6 element sizes. Near the boundary of the design domain (within 2 element sizes) the curve blends back into the unfaired spline, so a member keeps its full contact with the support or load it stands on (fairing alone rounded the end of a leg away from its support). The area, the numbers of parts and holes, and the speed stay as before (fairing adds about 0.1–1 s; the area stays within 0.2 %). On a bar with notches and bumps of one element along both edges (`test_straight_members_stay_straight`), the largest deviation of an edge from a straight line falls from 0.78–0.88 to 0.18–0.28 element sizes. New argument `fair` of `smooth_design_2d` (weight in element sizes, default 60; 0 gives the curves of 0.24.2). The figures `smoothed_lbracket.png` and `smoothed_bracket.png` of the user guide are redrawn.
+
 ## 0.24.2 – 2026-12-27
 
 Strongly smoothed design figure (GitHub issue #23).

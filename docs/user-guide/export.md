@@ -234,7 +234,7 @@ How the smooth shape is made:
 
 1. The element densities are blended into a smooth field \(\varphi\) by moving least squares with a linear basis over `smoothed_figure` element sizes (2.5 by default, as `very_smooth`); see step 1 of [Very smooth design](#very-smooth-design-3d-printing-assembly-cad). The design stays attached to supports and loads.
 2. The shape is the level set of \(\varphi\) that keeps the design volume.
-3. 2D: \(\varphi\) is sampled on a grid of 4 points per element size; the outline and every hole are fitted with smooth periodic splines (rms deviation 0.35 element sizes; each curve keeps the area it encloses). Holes smaller than a circle of diameter equal to the radius and parts below 1% of the area are dropped, and the shape is cut to the design domain. The area of the cut shape is measured exactly with OpenCASCADE and the level is corrected until it is within 0.2% of the design area.
+3. 2D: \(\varphi\) is sampled on a grid of 4 points per element size; the outline and every hole are fitted with smooth periodic splines (rms deviation 0.35 element sizes). Each curve is then **faired** (since the fix of GitHub issue #24): among the curves close to it, the one with the least total variation of the tangent angle is taken, that is, the sum of the absolute turning angles is penalized (weight 60 element sizes, less for curves shorter than 60 element sizes). Turning back and forth costs, turning steadily in one direction does not cost more than the turn itself, so a member that is straight in the design comes out as a straight line instead of a wave, an arch stays a smooth arc, and the corners where members meet stay. The problem is convex and is solved by ADMM (alternating direction method of multipliers) with an FFT step in a few hundredths of a second per curve; the corners are then rounded to a radius of at least about 3.6 element sizes. Within 2 element sizes of the domain boundary the curve blends back into the spline, so members meet supports and loads over the same width as in the design. Holes smaller than a circle of diameter equal to the radius and parts below 1% of the area are dropped, and the shape is cut to the design domain. Every curve keeps the area it encloses. The area of the cut shape is measured exactly with OpenCASCADE and the level is corrected until it is within 0.2% of the design area.
 4. 3D: the right-hand picture is the iso-surface of the very smooth export (the surface of `design_smooth.stl`), next to the surface of `design.stl`.
 
 ![design_smoothed.png of examples/lbracket_stress.json](../figures/smoothed_lbracket.png)
@@ -245,10 +245,10 @@ How the smooth shape is made:
 
 | Design | Elements | Volume of the smoothed design | Parts, holes (design → smoothed) | Time |
 |---|---|---|---|---|
-| MBB beam, 90 × 30 quad4 | 2 700 | 100.0% | 1, 8 → 1, 8 | 1 s |
-| L-bracket, `examples/lbracket_stress.json` | 6 400 | 100.0% | 1, 3 → 1, 3 | 0.4 s |
-| bracket, `examples/bracket_topology_adaptive.json` (adaptive tri3) | 19 337 | 100.0% | 1, 6 → 1, 6 | 0.8 s |
-| truss of 10 240 quad4 (`tests/test_smooth_design.py`) | 10 240 | 100.1% | 1, 13 → 1, 13 | 2.5 s |
+| MBB beam, 90 × 30 quad4 | 2 700 | 100.1% | 1, 8 → 1, 8 | 1.4 s |
+| L-bracket, `examples/lbracket_stress.json` | 6 400 | 100.0% | 1, 3 → 1, 3 | 1.7 s |
+| bracket, `examples/bracket_topology_adaptive.json` (adaptive tri3) | 19 337 | 100.0% | 1, 6 → 1, 6 | 2.5 s |
+| truss of 10 240 quad4 (`tests/test_smooth_design.py`) | 10 240 | 99.9% | 1, 13 → 1, 13 | 3.0 s |
 | cantilever, `examples/cantilever3d_smoothed.json` (tet4) | 14 523 | 100.8% | 1, 10 → 1, 6 | 11 s |
 
 Set the radius, or switch the figure off, in the optimization block:

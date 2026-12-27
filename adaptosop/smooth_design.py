@@ -7,8 +7,10 @@ The element densities ``x`` are blended into a smooth field phi with
 is the level set of phi that keeps the design volume:
 
 * 2D: phi is sampled on a fine grid (``grid`` points per element size); the closed iso-lines
-  are fitted with smooth periodic splines; holes smaller than the smoothing radius and parts
-  below ``min_part`` of the area are dropped; the shape is cut to the design domain, so the
+  are fitted with smooth periodic splines and faired (:func:`fair_curve`: the total variation
+  of the tangent angle is penalized, so members that are straight in the design come out
+  straight while arcs stay arcs, GitHub issue #24); holes smaller than the smoothing radius and
+  parts below ``min_part`` of the area are dropped; the shape is cut to the design domain, so the
   edges and corners of the domain stay straight and sharp. The area of the cut shape is
   measured exactly (OpenCASCADE through Gmsh) and the level is corrected until it is within
   0.2 % of the design area. :func:`write_smooth_files_2d` writes it as ``design_smooth.step``
@@ -30,6 +32,10 @@ from .mesh import Mesh
 
 SMOOTH_FIGURE_RADIUS = 2.5      # default blending radius (element sizes): that of the very smooth export
 SPLINE_SIGMA = 0.35             # 2D: rms deviation of the fitted splines from the iso-lines (element sizes)
+FAIR_WEIGHT = 60.0              # 2D: weight of the fairing (element sizes); straight members stay straight
+FAIR_FULL_LENGTH = 60.0         # 2D: curves shorter than this (element sizes) are faired less
+FAIR_CORNER_TURN = 8.0          # 2D: largest turn (degrees) between samples half an element apart
+FAIR_EDGE_BAND = 2.0            # 2D: unfaired outside the domain, blended over this band (element sizes)
 SPLINE_CHUNK = 40               # 2D STEP: points per spline segment
 AREA_TOL = 2e-3                 # 2D: relative area tolerance of the volume-keeping level
 
@@ -162,9 +168,82 @@ def _region_area(polys) -> float:
     return sum(abs(_shoelace(o)) - sum(abs(_shoelace(h)) for h in hs) for o, hs in polys)
 
 
-def _spline_ring(R, sigma, step):
+def _resample(R, step):
+    """The closed polyline R resampled every ``step`` along its length."""
+    R2 = np.vstack([R, R[:1]])
+    d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(R2, axis=0), axis=1))]
+    n = max(int(round(d[-1] / step)), 8)
+    t = np.linspace(0.0, d[-1], n, endpoint=False)
+    return np.column_stack([np.interp(t, d, R2[:, 0]), np.interp(t, d, R2[:, 1])])
+
+
+def fair_curve(Q, lam: float, iters: int = 300):
+    """Fair the closed polyline Q (points equally spaced): the points P that minimize
+
+        1/2 sum |P_i - Q_i|^2 + lam * sum |P_{i-1} - 2 P_i + P_{i+1}|.
+
+    The second term is, up to the spacing, the total variation of the tangent angle: the total
+    of the absolute turning along the curve. A wave on a straight member turns one way and back
+    and costs its whole turning, so it is ironed flat; an arc turns one way only and costs the
+    same however it is drawn, so it stays an arc; a corner costs only its angle, so it stays a
+    corner. Convex; solved by ADMM, with the linear step diagonal in Fourier space (the
+    second difference of a closed curve is circulant)."""
+    n = len(Q)
+    rho = lam
+    dk = 2.0 * np.cos(2.0 * np.pi * np.arange(n) / n) - 2.0     # eigenvalues of the 2nd difference
+    denom = (1.0 + rho * dk ** 2)[:, None]
+
+    def d2(P):
+        return np.roll(P, 1, axis=0) - 2.0 * P + np.roll(P, -1, axis=0)
+
+    FQ = np.fft.fft(Q, axis=0)
+    P = Q.copy()
+    z = d2(P)
+    u = np.zeros_like(z)
+    for _ in range(iters):
+        P = np.real(np.fft.ifft((FQ + rho * dk[:, None] * np.fft.fft(z - u, axis=0)) / denom, axis=0))
+        v = d2(P) + u
+        nv = np.linalg.norm(v, axis=1, keepdims=True)
+        z = np.maximum(1.0 - (lam / rho) / np.maximum(nv, 1e-300), 0.0) * v      # group shrinkage
+        u = v - z
+    return P
+
+
+def _turning(C):
+    """Turning angle (radians) at each point of the closed polyline C."""
+    d = np.roll(C, -1, axis=0) - C
+    a = np.arctan2(d[:, 1], d[:, 0])
+    return np.abs((a - np.roll(a, 1) + np.pi) % (2 * np.pi) - np.pi)
+
+
+def _round_corners(C, max_turn_deg, iters=80):
+    """Round the corners left by the fairing: points that turn by more than
+    ``max_turn_deg`` (and two neighbours on each side) are moved towards the middle of their
+    neighbours until no point turns that much; straight parts away from corners are not
+    touched."""
+    lim = np.radians(max_turn_deg)
+    C = C.copy()
+    for _ in range(iters):
+        bad = _turning(C) > lim
+        if not bad.any():
+            break
+        m = bad.copy()
+        for k in (1, 2):
+            m |= np.roll(bad, k) | np.roll(bad, -k)
+        mid = 0.5 * (np.roll(C, 1, axis=0) + np.roll(C, -1, axis=0))
+        C[m] = 0.5 * C[m] + 0.5 * mid[m]
+    return C
+
+
+def _spline_ring(R, sigma, step, fair=0.0, loops=None):
     """A smooth closed curve through the ring R: a periodic smoothing spline with rms deviation
-    ``sigma``, sampled about every ``step``; R itself if the fit fails."""
+    ``sigma``, sampled about every ``step``; R itself if the fit fails. ``fair`` > 0: the curve
+    is then faired (:func:`fair_curve` with that weight), so members that are straight in the
+    design come out straight, and its corners are rounded. With the domain boundary ``loops``,
+    the curve keeps the spline outside the domain and blends into the faired curve within
+    FAIR_EDGE_BAND element sizes inside it, so the faired shape meets the domain boundary
+    (supports and loads) where the design does (fairing alone rounds the end of a member that
+    stands on a support away from it)."""
     from scipy.interpolate import splev, splprep
     R = R[np.r_[True, np.linalg.norm(np.diff(R, axis=0), axis=1) > 1e-12]]
     if len(R) < 8:
@@ -175,6 +254,17 @@ def _spline_ring(R, sigma, step):
         n = int(np.clip(length / step, 48, 4000))
         x, y = splev(np.linspace(0, 1, n, endpoint=False), tck)
         C = np.column_stack([x, y])
+        if fair > 0:
+            C = _resample(C, length / n)
+            # small holes and parts: less fairing (they have no long members to straighten)
+            lam = fair * min(1.0, length / (FAIR_FULL_LENGTH * step / 0.5))
+            Cf = _round_corners(fair_curve(C, lam), FAIR_CORNER_TURN)
+            if loops is not None:
+                band = FAIR_EDGE_BAND * step / 0.5
+                t = np.clip(_signed_distance(C, loops) / band, 0.0, 1.0)
+                a = (1.0 - t * t * (3.0 - 2.0 * t))[:, None]       # 1 outside, 0 deeper than band
+                Cf = a * C + (1.0 - a) * Cf
+            C = Cf
     except Exception:            # noqa: BLE001 - keep the polyline
         return R
     if not np.isfinite(C).all():
@@ -217,7 +307,8 @@ def _self_intersects(C) -> bool:
 
 
 def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: int = 4,
-                     sigma: float = SPLINE_SIGMA, min_part: float = 0.01, exact: bool = True) -> SmoothDesign2D:
+                     sigma: float = SPLINE_SIGMA, min_part: float = 0.01, exact: bool = True,
+                     fair: float = FAIR_WEIGHT) -> SmoothDesign2D:
     """The strongly smoothed design of the 2D density design ``x`` (see the module docstring).
     ``radius`` and ``sigma`` in element sizes (median); ``grid``: grid points per element size.
     ``exact``: measure the area and count parts and holes with OpenCASCADE (Gmsh) and correct
@@ -291,6 +382,8 @@ def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: 
 
     iso = level_for(target)
 
+    fair_w = fair * h
+
     def curves_at(level):
         polys = _filled(phi_gen, level)
         total = _region_area(polys)
@@ -300,13 +393,13 @@ def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: 
             if net < min_part * total:
                 n_drop_parts += 1
                 continue
-            oc = _spline_ring(o if _shoelace(o) > 0 else o[::-1], sigma * h, 0.5 * h)
+            oc = _spline_ring(o if _shoelace(o) > 0 else o[::-1], sigma * h, 0.5 * h, fair_w, loops)
             hc = []
             for hh in hs:
                 if abs(_shoelace(hh)) < min_hole:
                     n_drop_holes += 1
                     continue
-                hc.append(_spline_ring(hh if _shoelace(hh) < 0 else hh[::-1], sigma * h, 0.5 * h))
+                hc.append(_spline_ring(hh if _shoelace(hh) < 0 else hh[::-1], sigma * h, 0.5 * h, fair_w, loops))
             out.append((oc, hc))
         return out, {"dropped_small_holes": n_drop_holes, "dropped_small_parts": n_drop_parts}
 
