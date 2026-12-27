@@ -202,13 +202,15 @@ def run(project: dict, outdir: str, verbose: bool = True) -> dict:
     if want and refine == 0 and res.stats["elements"] <= gather_limit:
         gathered = _gather(comm, part, xp)
         if rank == 0:
-            from ..workflow import _export, _smoothed_figure, build_material
+            from ..workflow import _export, _smoothed_check, _smoothed_figure, build_material
             mesh = build_mesh(project)                     # the same (deterministic) serial mesh
             if d == 2:
                 from .. import viz
                 viz.save(viz.plot_density(mesh, gathered, title=f"MFEM design, {comm.Get_size()} rank(s)"),
                          os.path.join(outdir, "design.png"))
             sm = _smoothed_figure(opt, mesh, gathered, outdir, results, say, project)
+            _smoothed_check(opt, mesh, gathered, sm, outdir, results, say, project,
+                            float(opt.get("penal", 3.0)), float(opt.get("Emin", 1e-9)))
             _export(opt, mesh, gathered, outdir, build_material(project), results, say, smooth=sm)
     elif rank == 0 and opt.get("export"):
         why = (f"{refine} parallel refinement(s): the refined mesh exists only in pieces" if refine

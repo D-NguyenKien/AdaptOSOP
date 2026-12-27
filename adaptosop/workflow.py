@@ -254,7 +254,48 @@ def _smoothed_figure(opt: dict, mesh: Mesh, xphys, outdir: str, results: dict, s
         step(f"note: the strongly smoothed design has {s['n_parts']} part(s) and {s['n_holes']} hole(s) "
              f"(design: {s['design_n_parts']} and {s['design_n_holes']}); a smaller smoothed_figure radius "
              "keeps more of the design")
+    for w in (s.get("criteria") or {}).get("warnings", []):
+        step(f"note (strongly smoothed design): {w}")
+    if (s.get("criteria") or {}).get("error"):
+        step(f"criteria of the strongly smoothed design not measured: {s['criteria']['error']}")
     return sdz
+
+
+def smoothed_check_enabled(opt: dict) -> bool:
+    v = opt.get("smoothed_check", True)
+    if not isinstance(v, bool):
+        raise ValueError("optimization.smoothed_check must be true or false")
+    return v
+
+
+def _smoothed_check(opt: dict, mesh: Mesh, xphys, sdz, outdir: str, results: dict, step, project,
+                    penal: float = 3.0, Emin: float = 1e-9):
+    """smoothed_check.png and results["smoothed_check"] (GitHub issue #25): the strongly smoothed
+    2D design re-meshed and re-analysed, against the optimized design and the initial domain."""
+    if sdz is None or not smoothed_check_enabled(opt):
+        return
+    from .smooth_check import WORSE, check_smoothed_2d, figure
+    try:
+        t0 = time.perf_counter()
+        ch = check_smoothed_2d(project, mesh, xphys, sdz, penal=penal, Emin=Emin)
+        figure(ch, os.path.join(outdir, "smoothed_check.png"), _anchor_sets_dirs(project, mesh),
+               _anchor_sets_dirs(project, ch["smoothed"].mesh))
+    except Exception as exc:           # noqa: BLE001 - the run's results are written anyway
+        step(f"strongly smoothed design not re-analysed: {exc}")
+        results["smoothed_check"] = {"error": str(exc)}
+        return
+    tab = ch["table"]
+    tab["time_s"] = time.perf_counter() - t0
+    results["smoothed_check"] = tab
+    o, s, c = tab["optimized"], tab["smoothed"], tab["change_smoothed_vs_optimized"]
+    step(f"strongly smoothed design re-meshed ({s['n_elements']} elements) and re-analysed: smoothed_check.png; "
+         f"compliance {s['compliance']:.4g} (after run {o['compliance']:.4g}, {100 * c['compliance']:+.1f}%), "
+         f"99th-percentile von Mises {s['von_mises_p99']:.4g} ({100 * c['von_mises_p99']:+.1f}%), "
+         f"largest {s['max_von_mises']:.4g} ({100 * c['max_von_mises']:+.1f}%)")
+    if tab["worse"]:
+        what = " and ".join({"compliance": "the compliance", "von_mises_p99": "the stress"}[k] for k in tab["worse"])
+        step(f"note: {what} of the strongly smoothed design is more than {100 * WORSE:.0f}% higher than after the "
+             "run; check smoothed_check.png, or use a smaller smoothed_figure radius")
 
 
 def _export_options(spec):
@@ -771,7 +812,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
                     _check_adaptive_topology(opt, errors)
                 unknown = set(opt) - set(NLP_KEYS) - {"type", "method", "volfrac", "passive_solid", "passive_void", "adaptive",
                                                        "point_masses", "export", "retry", "preflight", "protect",
-                                                       "on_infeasible", "smoothed_figure"}
+                                                       "on_infeasible", "smoothed_figure", "smoothed_check"}
                 for k in sorted(unknown):
                     warnings.append(f"option '{k}' is not used by method '{method}'")
             elif objective not in TOPOLOGY_OBJECTIVES:
@@ -816,6 +857,7 @@ def validate_project(project: dict, mesh: Mesh | None = None) -> dict:
             if opt.get("export"):
                 _export_options(opt["export"])
             smoothed_figure_radius(opt)
+            smoothed_check_enabled(opt)
             if "on_infeasible" in opt:
                 from .remedy import mode as _remedy_mode
                 _remedy_mode(opt)
@@ -1163,6 +1205,8 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             if fm.dim == 2:
                 viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             sm = _smoothed_figure(opt, fm, r.xphys, outdir, results, step, project)
+            if coupled is None and no.objective != "frequency":
+                _smoothed_check(opt, fm, r.xphys, sm, outdir, results, step, project, no.penal, no.Emin)
             _export(opt, fm, r.xphys, outdir, mat, results, step, project, sm)
             return _finish(project, outdir, summary, results, log, t0, step)
         if objective == "stress":
@@ -1237,6 +1281,9 @@ def _run_once_inner(project: dict, outdir: str, verbose: bool = True) -> dict:
             viz.save(viz.plot_density(fm, r.xphys, title=title), os.path.join(outdir, "design.png"))
             viz.save(viz.plot_mesh(fm, lw=0.1), os.path.join(outdir, "final_mesh.png"))
         sm = _smoothed_figure(opt, fm, r.xphys, outdir, results, step, project)
+        if objective != "frequency":
+            _smoothed_check(opt, fm, r.xphys, sm, outdir, results, step, project,
+                            float(opt.get("penal", 3.0)), float(opt.get("Emin", 1e-9)))
         _export(opt, fm, r.xphys, outdir, mat, results, step, project, sm)
     elif opt["type"] == "shape_rbf":
         from .opt.shape_rbf import HoleShapeProblem, solve_hole_shape

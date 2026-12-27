@@ -36,6 +36,11 @@ FAIR_WEIGHT = 60.0              # 2D: weight of the fairing (element sizes); str
 FAIR_FULL_LENGTH = 60.0         # 2D: curves shorter than this (element sizes) are faired less
 FAIR_CORNER_TURN = 8.0          # 2D: largest turn (degrees) between samples half an element apart
 FAIR_EDGE_BAND = 2.0            # 2D: unfaired outside the domain, blended over this band (element sizes)
+STUB_WIDTH = 2.5                # 2D: dead-end spikes thinner than this (element sizes) are cut off
+MIN_MEMBER = 2.0                # 2D: thinner members of the smoothed design are reported (element sizes)
+GRAY_MAX = 0.15                 # 2D: a greyer design is reported (a filtered SIMP design: about 0.1)
+MEMBER_LENGTH = 4.0             # 2D: thin pieces shorter than this (element sizes) are not members
+LOST_AREA = 4.0                 # 2D: lost pieces of the design of at least this area (element sizes^2) are reported
 SPLINE_CHUNK = 40               # 2D STEP: points per spline segment
 AREA_TOL = 2e-3                 # 2D: relative area tolerance of the volume-keeping level
 
@@ -235,7 +240,49 @@ def _round_corners(C, max_turn_deg, iters=80):
     return C
 
 
-def _spline_ring(R, sigma, step, fair=0.0, loops=None):
+def _cut_stubs(C, width, loops=None, max_cuts=50, stats=None):
+    """Cut dead-end spikes off a closed curve (material on its left): a piece of material that
+    leaves the curve through a neck narrower than ``width`` and comes back (a curve length of
+    at least twice the neck plus 0.4 width), on average thinner than ``width``, lying inside
+    the design domain; also a blunt nub, and an acute free tip where it is thinner than width. Such a stub is what is left of a thin member that the design itself does
+    not complete (a grey crossing of thin braces): it carries no load. A thin member that
+    connects two places is bounded by two curves and is never cut; nor is a member that
+    reaches the domain boundary (a support or a load)."""
+    from scipy.spatial import cKDTree
+    inside = np.ones(len(C), bool) if loops is None else _signed_distance(C, loops) > 0
+    for _ in range(max_cuts):
+        n = len(C)
+        if n < 16:
+            break
+        seg = np.linalg.norm(np.roll(C, -1, axis=0) - C, axis=1)
+        s = np.concatenate([[0.0], np.cumsum(seg)])
+        L = s[-1]
+        best, best_arc = None, 0.0
+        for i, j in cKDTree(C).query_pairs(width, output_type="ndarray"):
+            i, j = (i, j) if i < j else (j, i)
+            a = s[j] - s[i]
+            if a <= L - a:
+                idx, arc = np.arange(i, j + 1), a
+            else:
+                idx, arc = np.r_[np.arange(j, n), np.arange(0, i + 1)], L - a
+            d = float(np.linalg.norm(C[i] - C[j]))
+            if arc < 2.0 * d + 0.4 * width or arc <= best_arc or not inside[idx].all():
+                continue
+            area = _shoelace(C[idx])
+            if area <= 0 or 2.0 * area / arc > width:     # a void inlet, or not thin
+                continue
+            best, best_arc = idx, arc
+        if best is None:
+            break
+        keep = np.ones(n, bool)
+        keep[best[1:-1]] = False
+        C, inside = C[keep], inside[keep]
+        if stats is not None:
+            stats["stubs_cut"] = stats.get("stubs_cut", 0) + 1
+    return C
+
+
+def _spline_ring(R, sigma, step, fair=0.0, loops=None, stats=None):
     """A smooth closed curve through the ring R: a periodic smoothing spline with rms deviation
     ``sigma``, sampled about every ``step``; R itself if the fit fails. ``fair`` > 0: the curve
     is then faired (:func:`fair_curve` with that weight), so members that are straight in the
@@ -255,7 +302,7 @@ def _spline_ring(R, sigma, step, fair=0.0, loops=None):
         x, y = splev(np.linspace(0, 1, n, endpoint=False), tck)
         C = np.column_stack([x, y])
         if fair > 0:
-            C = _resample(C, length / n)
+            C = _resample(_cut_stubs(_resample(C, length / n), STUB_WIDTH * step / 0.5, loops, stats=stats), length / n)
             # small holes and parts: less fairing (they have no long members to straighten)
             lam = fair * min(1.0, length / (FAIR_FULL_LENGTH * step / 0.5))
             Cf = _round_corners(fair_curve(C, lam), FAIR_CORNER_TURN)
@@ -306,6 +353,168 @@ def _self_intersects(C) -> bool:
     return False
 
 
+def _thinnest(S, far, X, Y, dx, h, t_lim):
+    """(thickness, location) of the thinnest member of the boolean raster S (spacing dx): the
+    pieces of the centre lines of S (the ridges of the distance to the void) inside ``far``
+    where the thickness (twice that distance) is below t_lim and that are at least
+    MEMBER_LENGTH element sizes long; a piece's thickness is its median. The teeth of jagged
+    element edges and the tips of the corners between two members have short centre lines
+    and are not members. (t_lim, None) if there is none."""
+    from scipy import ndimage as ndi
+    if not (S & far).any():
+        return float("nan"), None
+    D = ndi.distance_transform_edt(S) * dx
+    ridge = S & far & (D >= ndi.maximum_filter(D, size=3) - 1e-9) & (2 * D < t_lim)
+    lab, n = ndi.label(ndi.binary_dilation(ridge, iterations=1), structure=np.ones((3, 3)))
+    lab = np.where(ridge, lab, 0)
+    best = (float(t_lim), None)
+    for k, sl in enumerate(ndi.find_objects(lab), 1):
+        if sl is None:
+            continue
+        m = lab[sl] == k
+        if m.sum() * dx < MEMBER_LENGTH * h:
+            continue
+        tk = float(np.median(2 * D[sl][m]))
+        if tk < best[0]:
+            iy, ix = np.argwhere(m)[m.sum() // 2]
+            best = (tk, (float(X[sl][iy, ix]), float(Y[sl][iy, ix])))
+    return best
+
+
+def _grid(lo, hi, dx):
+    xs, ys = np.arange(lo[0], hi[0], dx), np.arange(lo[1], hi[1], dx)
+    X, Y = np.meshgrid(xs, ys)
+    return X, Y, np.column_stack([X.ravel(), Y.ravel()])
+
+
+def _raster_shape(curves, Q):
+    from matplotlib.path import Path
+    wind = np.zeros(len(Q))
+    for c in curves:                     # outer curves count +1, holes -1
+        wind += np.sign(_shoelace(c)) * Path(c).contains_points(Q)
+    return wind > 0.5
+
+
+def _raster_design(mesh: Mesh, x, Q, threshold=0.5):
+    import matplotlib.tri as mtri
+    e = mesh.elements
+    if e.shape[1] in (4, 8, 9):
+        tris, owner = np.vstack([e[:, [0, 1, 2]], e[:, [0, 2, 3]]]), np.r_[np.arange(len(e)), np.arange(len(e))]
+    else:
+        tris, owner = e[:, :3], np.arange(len(e))
+    tri = mtri.Triangulation(mesh.nodes[:, 0], mesh.nodes[:, 1], tris)
+    k = np.asarray(tri.get_trifinder()(Q[:, 0], Q[:, 1]))
+    return (k >= 0) & (np.asarray(x, float)[owner[np.maximum(k, 0)]] >= threshold)
+
+
+def member_thickness(curves, domain, h, dx=None, t_lim=None):
+    """(thinnest member thickness, its location) of a smoothed 2D shape, at least 1.5 element
+    sizes inside the domain (where the cut to the domain boundary makes members look thin).
+    The shape is rasterized with spacing dx (default h / 6); only members thinner than t_lim
+    (default 8 h) and at least MEMBER_LENGTH element sizes long are looked at (see
+    :func:`_thinnest`); (t_lim, None) if there is none."""
+    dx = dx or h / 6
+    P = np.concatenate(curves)
+    X, Y, Q = _grid(P.min(0) - 2 * dx, P.max(0) + 2 * dx, dx)
+    sdist = _signed_distance(Q, domain)
+    S = (_raster_shape(curves, Q) & (sdist > 0)).reshape(X.shape)
+    return _thinnest(S, (sdist > 1.5 * h).reshape(X.shape), X, Y, dx, h, t_lim or 8.0 * h)
+
+
+def design_member_thickness(mesh: Mesh, x, threshold: float = 0.5, dx=None, t_lim=None):
+    """(thinnest member thickness, its location) of the design region x >= threshold of a 2D
+    mesh (element densities, rasterized with spacing dx, default h / 6), as
+    :func:`member_thickness`."""
+    h = float(np.median(mesh.element_size()))
+    dx = dx or h / 6
+    X, Y, Q = _grid(mesh.nodes[:, :2].min(0) - 2 * dx, mesh.nodes[:, :2].max(0) + 2 * dx, dx)
+    S = _raster_design(mesh, x, Q, threshold).reshape(X.shape)
+    far = (_signed_distance(Q, domain_loops(mesh)) > 1.5 * h).reshape(X.shape)
+    return _thinnest(S, far, X, Y, dx, h, t_lim or 8.0 * h)
+
+
+def lost_material(mesh: Mesh, x, sdz: "SmoothDesign2D", dx=None):
+    """Pieces of the design (x >= 0.5) that the strongly smoothed design does not keep: more
+    than one element size away from the smoothed shape, each at least LOST_AREA square
+    element sizes. Returns [(area in square element sizes, (x, y))], largest first. (A member
+    thinner than the blending keeps is lost; the smoothed outline of a member that is kept
+    lies within about one element size of its edges.)"""
+    from scipy import ndimage as ndi
+    h = float(np.median(mesh.element_size()))
+    dx = dx or h / 6
+    X, Y, Q = _grid(mesh.nodes[:, :2].min(0) - 2 * dx, mesh.nodes[:, :2].max(0) + 2 * dx, dx)
+    Sd = _raster_design(mesh, x, Q).reshape(X.shape)
+    Ss = (_raster_shape(sdz.curves, Q).reshape(X.shape) if sdz.curves else np.zeros(X.shape, bool))
+    lost = Sd & (ndi.distance_transform_edt(~Ss) * dx > h)
+    lab, n = ndi.label(lost, structure=np.ones((3, 3)))
+    out = []
+    for k, sl in enumerate(ndi.find_objects(lab), 1):
+        m = lab[sl] == k
+        a = m.sum() * dx * dx / h ** 2
+        if a >= LOST_AREA:
+            iy, ix = np.argwhere(m)[m.sum() // 2]
+            out.append((float(a), (float(X[sl][iy, ix]), float(Y[sl][iy, ix]))))
+    return sorted(out, reverse=True)
+
+def quality_2d(mesh: Mesh, x, sdz: "SmoothDesign2D") -> dict:
+    """The fixed criteria of the strongly smoothed 2D design (GitHub issue #25), each measured
+    and compared with its limit; ``warnings``: the criteria not met, in plain words.
+
+    1. the design is nearly black and white: grayness (mean 4 x (1 - x)) at most GRAY_MAX;
+    2. every member of the design (x >= 0.5) is at least STUB_WIDTH element sizes thick, the
+       width that the blending keeps (thinner members are thinned or lost, and their ends are
+       left as dead-end spikes);
+    3. no piece of the design of LOST_AREA square element sizes or more is lost: every part of
+       the design lies within one element size of the smoothed shape (:func:`lost_material`);
+    4. dead-end spikes thinner than STUB_WIDTH are cut off (the one change made to the shape
+       beyond the blending and fairing: a dead end carries no load); their number;
+    5. every member of the smoothed design is at least MIN_MEMBER element sizes thick;
+    6. the area is that of the design within AREA_TOL.
+    (The supports and loads must be reached, and stiffness and stress are compared with the
+    design, in :func:`adaptosop.smooth_check.check_smoothed_2d`.) Criteria 2 and 4 are
+    measured at least 1.5 element sizes inside the domain."""
+    x = np.asarray(x, float)
+    h = float(np.median(mesh.element_size()))
+    v = mesh.measures()
+    gray = float((4 * x * (1 - x) * v).sum() / v.sum())
+    t_d, at_d = design_member_thickness(mesh, x, t_lim=STUB_WIDTH * h)
+    t_s, at_s = (member_thickness(sdz.curves, sdz.domain, h, t_lim=MIN_MEMBER * h) if sdz.curves
+                 else (float("nan"), None))
+    q = {"grayness": gray, "grayness_max": GRAY_MAX,
+         "design_min_member": t_d / h, "design_min_member_at": at_d, "design_min_member_limit": STUB_WIDTH,
+         "lost": [{"area": a, "at": p} for a, p in lost_material(mesh, x, sdz)], "lost_area_limit": LOST_AREA,
+         "stubs_cut": int(sdz.info.get("stubs_cut", 0)),
+         "smoothed_min_member": t_s / h, "smoothed_min_member_at": at_s, "smoothed_min_member_limit": MIN_MEMBER,
+         "area_ratio": float(sdz.area_ratio), "area_tol": AREA_TOL}
+    w = []
+
+    def at(p):
+        return f" near ({p[0]:.3g}, {p[1]:.3g})" if p else ""
+
+    if gray > GRAY_MAX:
+        w.append(f"the design is grey (grayness {gray:.2f} > {GRAY_MAX:.2f}): the smoothed outline depends on "
+                 "where the grey is cut; use projection (Heaviside) in the optimization")
+    if at_d is not None:
+        w.append(f"the design has members {t_d / h:.1f} element sizes thick{at(at_d)}, thinner than the "
+                 f"{STUB_WIDTH:g} the blending keeps: they come out thinner or are lost; use a larger filter "
+                 "radius (rmin) in the optimization")
+    if q["lost"]:
+        a = sum(d["area"] for d in q["lost"])
+        w.append(f"{len(q['lost'])} piece(s) of the design ({a:.0f} square element sizes in all, the largest"
+                 f"{at(q['lost'][0]['at'])}) are not in the smoothed design: members too thin or too grey for the "
+                 "blending; use a larger filter radius (rmin) or projection (Heaviside) in the optimization")
+    if q["stubs_cut"]:
+        w.append(f"{q['stubs_cut']} dead-end spike(s) (the ends of thin members that the blending loses) "
+                 "were cut off")
+    if at_s is not None:
+        w.append(f"the smoothed design has a member {t_s / h:.1f} element sizes thick{at(at_s)}, thinner "
+                 f"than {MIN_MEMBER:g}")
+    if abs(sdz.area_ratio - 1.0) > AREA_TOL:
+        w.append(f"the area is {100 * sdz.area_ratio:.1f}% of the design")
+    q["warnings"] = w
+    return q
+
+
 def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: int = 4,
                      sigma: float = SPLINE_SIGMA, min_part: float = 0.01, exact: bool = True,
                      fair: float = FAIR_WEIGHT) -> SmoothDesign2D:
@@ -336,13 +545,13 @@ def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: 
     sd = _signed_distance(Q, loops).reshape(X.shape)
     phi_gen = contourpy.contour_generator(xs, ys, phi, fill_type="OuterOffset")
     min_hole = np.pi * (0.5 * R) ** 2
+    inside = sd >= 0
+    phi_in = np.sort(phi[inside].ravel())[::-1]          # descending: the k largest values
 
     def grid_area(iso):
         g = np.minimum(phi - iso, sd)
         return _region_area(_filled(contourpy.contour_generator(xs, ys, g, fill_type="OuterOffset"), 0.0))
 
-    inside = sd >= 0
-    phi_in = np.sort(phi[inside].ravel())[::-1]          # descending: the k largest values
 
     def count_level(goal):
         """The level whose number of grid points inside the domain above it, times dx^2, is goal."""
@@ -387,43 +596,56 @@ def smooth_design_2d(mesh: Mesh, x, radius: float = SMOOTH_FIGURE_RADIUS, grid: 
     def curves_at(level):
         polys = _filled(phi_gen, level)
         total = _region_area(polys)
-        out, n_drop_holes, n_drop_parts = [], 0, 0
+        out, n_drop_holes, n_drop_parts, stats = [], 0, 0, {"stubs_cut": 0}
         for o, hs in polys:
             net = abs(_shoelace(o)) - sum(abs(_shoelace(hh)) for hh in hs)
             if net < min_part * total:
                 n_drop_parts += 1
                 continue
-            oc = _spline_ring(o if _shoelace(o) > 0 else o[::-1], sigma * h, 0.5 * h, fair_w, loops)
+            oc = _spline_ring(o if _shoelace(o) > 0 else o[::-1], sigma * h, 0.5 * h, fair_w, loops, stats)
             hc = []
             for hh in hs:
                 if abs(_shoelace(hh)) < min_hole:
                     n_drop_holes += 1
                     continue
-                hc.append(_spline_ring(hh if _shoelace(hh) < 0 else hh[::-1], sigma * h, 0.5 * h, fair_w, loops))
+                hc.append(_spline_ring(hh if _shoelace(hh) < 0 else hh[::-1], sigma * h, 0.5 * h, fair_w, loops,
+                                       stats))
             out.append((oc, hc))
-        return out, {"dropped_small_holes": n_drop_holes, "dropped_small_parts": n_drop_parts}
+        return out, {"dropped_small_holes": n_drop_holes, "dropped_small_parts": n_drop_parts, **stats}
 
-    polys, drop = curves_at(iso)
-    sdz = SmoothDesign2D(polys, loops, radius, iso, target, area=grid_area(iso), info=dict(drop))
-    if not exact:
+    def build(iso):
+        polys, drop = curves_at(iso)
+        sdz = SmoothDesign2D(polys, loops, radius, iso, target, area=grid_area(iso), info=dict(drop))
+        if exact:
+            fit_area(sdz)
         return sdz
-    try:
-        bias = 0.0
-        for it in range(3):
-            area, n_parts, n_holes = _occ_measure(sdz.polys, loops)
-            sdz.area, sdz.n_parts, sdz.n_holes, sdz.exact = area, n_parts, n_holes, True
-            if abs(area / target - 1.0) <= AREA_TOL or it == 2:
-                break
-            # the splines and the dropped pieces change the area by about the same amount at a
-            # nearby level: find the level whose grid area makes up for it
-            bias += area - target
-            sdz.iso = level_for(target - bias)
-            sdz.polys, drop = curves_at(sdz.iso)
-            sdz.info.update(drop)
-    except Exception as e:      # noqa: BLE001 - grid estimate instead
-        sdz.info["occ_error"] = str(e)
-        sdz.exact = False
-        sdz.area = grid_area(sdz.iso)
+
+    def fit_area(sdz):
+        try:
+            bias = 0.0
+            best = None
+            for it in range(6):
+                area, n_parts, n_holes = _occ_measure(sdz.polys, loops)
+                sdz.area, sdz.n_parts, sdz.n_holes, sdz.exact = area, n_parts, n_holes, True
+                if best is None or abs(area - target) < abs(best[0] - target):
+                    best = (area, n_parts, n_holes, sdz.iso, sdz.polys, dict(sdz.info))
+                if abs(area / target - 1.0) <= AREA_TOL:
+                    break
+                if it == 5:                 # the closest of the attempts
+                    sdz.area, sdz.n_parts, sdz.n_holes, sdz.iso, sdz.polys, sdz.info = best
+                    break
+                # the splines and the dropped pieces change the area by about the same amount at a
+                # nearby level: find the level whose grid area makes up for it
+                bias += area - target
+                sdz.iso = level_for(target - bias)
+                sdz.polys, drop = curves_at(sdz.iso)
+                sdz.info.update(drop)
+        except Exception as e:      # noqa: BLE001 - grid estimate instead
+            sdz.info["occ_error"] = str(e)
+            sdz.exact = False
+            sdz.area = grid_area(sdz.iso)
+
+    sdz = build(iso)
     return sdz
 
 
@@ -554,7 +776,7 @@ def _draw_anchors(ax, mesh, anchors, dim=2):
                 ax.plot(P[:, 0], P[:, 1], "o", ms=3.5, mfc="#d6292b", mec="white", mew=0.4, zorder=6)
 
 
-def _figure_2d(mesh, x, sdz: SmoothDesign2D, path, anchors=None, title=None, dpi=150):
+def _figure_2d(mesh, x, sdz: SmoothDesign2D, path, anchors=None, title=None, crit=None, dpi=150):
     import matplotlib
     matplotlib.use("Agg", force=False)
     import matplotlib.pyplot as plt
@@ -588,8 +810,25 @@ def _figure_2d(mesh, x, sdz: SmoothDesign2D, path, anchors=None, title=None, dpi
         for s in ax.spines.values():
             s.set_visible(False)
         ax.set_title(t, fontsize=12, fontweight="bold")
-    a1.text(0.5, -0.02, f"densities blended over {sdz.radius:g} element sizes; area {100 * sdz.area_ratio:.1f}% "
-            "of the design", transform=a1.transAxes, ha="center", va="top", fontsize=8, color="#5b6475")
+    note = f"densities blended over {sdz.radius:g} element sizes; area {100 * sdz.area_ratio:.1f}% of the design"
+    if crit and "smoothed_min_member" in crit:
+        t = crit["smoothed_min_member"]
+        note += (f"; thinnest member {t:.1f} element sizes" if crit.get("smoothed_min_member_at")
+                 else f"; no member thinner than {t:g} element sizes")
+        if crit.get("stubs_cut"):
+            note += f"; {crit['stubs_cut']} dead-end spike(s) cut off"
+    a1.text(0.5, -0.02, note, transform=a1.transAxes, ha="center", va="top", fontsize=8, color="#5b6475")
+    warn = [w.split(":")[0] for w in (crit or {}).get("warnings", []) if "dead-end" not in w]
+    if warn:
+        a1.text(0.5, -0.02 - 0.075 * (1 if side_by_side else 1.6), "check: " + "; ".join(warn),
+                transform=a1.transAxes, ha="center", va="top", fontsize=7.5, color="#b4441b", wrap=True)
+    marks = [(crit or {}).get("design_min_member_at")] + [d["at"] for d in (crit or {}).get("lost", [])]
+    for p in marks:
+        if p:
+            a0.plot(*p, "o", ms=14, mfc="none", mec="#d6292b", mew=1.4, zorder=7)
+    p = (crit or {}).get("smoothed_min_member_at")
+    if p:
+        a1.plot(*p, "o", ms=14, mfc="none", mec="#d6292b", mew=1.4, zorder=7)
     if title:
         fig.suptitle(title, fontsize=10, color="#5b6475")
     fig.tight_layout()
@@ -684,8 +923,12 @@ def smoothed_figure(mesh: Mesh, x, path: str, radius: float = SMOOTH_FIGURE_RADI
             raw_counts = design_counts_2d(mesh, x, opts)
         except Exception:        # noqa: BLE001 - no counts for the comparison
             raw_counts = None
-        _figure_2d(mesh, x, sdz, path, anchors, title)
-        out = {"file": os.path.basename(path), "radius": radius, "volume_ratio": sdz.area_ratio,
+        try:
+            crit = quality_2d(mesh, x, sdz)
+        except Exception as e:      # noqa: BLE001 - the figure is drawn anyway
+            crit = {"error": str(e), "warnings": []}
+        _figure_2d(mesh, x, sdz, path, anchors, title, crit)
+        out = {"file": os.path.basename(path), "radius": radius, "volume_ratio": sdz.area_ratio, "criteria": crit,
                "n_parts": sdz.n_parts, "n_holes": sdz.n_holes, "exact": sdz.exact}
         out.update({k: v for k, v in sdz.info.items() if v})
         if raw_counts is not None:

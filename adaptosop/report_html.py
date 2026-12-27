@@ -245,11 +245,13 @@ def colour_map(n: int = 256):
 def write_results_html(path: str, mesh: Mesh, cell_data: dict | None = None, point_data: dict | None = None,
                        summary: dict | None = None, title: str = "AdaptOSOP results",
                        max_bytes: float = MAX_BYTES, units: dict | None = None,
-                       smoothed_png: str | None = None) -> str:
+                       smoothed_png: str | None = None, check_png: str | None = None) -> str:
     """Write the self-contained viewer page and return its path. ``smoothed_png``: the picture
-    of the strongly smoothed design (design_smoothed.png), shown as a second view."""
+    of the strongly smoothed design (design_smoothed.png), shown as a second view;
+    ``check_png``: its stress check (smoothed_check.png), a third view."""
     data = results_payload(mesh, cell_data, point_data, summary, max_bytes, units)
     data["smoothed_png"] = _data_uri(smoothed_png) if smoothed_png else None
+    data["check_png"] = _data_uri(check_png) if check_png else None
     page = _TEMPLATE.replace("__FAVICON__", _favicon()).replace("__TITLE__", html.escape(title)).replace(
         "__DATA__", json.dumps(data).replace("</", "<\\/")).replace("__SCRIPT__", _SCRIPT)
     with open(path, "w", encoding="utf-8") as f:
@@ -312,8 +314,10 @@ def write_report(outdir: str, title: str | None = None, max_bytes: float = MAX_B
         summ[_with_unit("max displacement", units)] = float(np.max(np.linalg.norm(np.asarray(disp, float), axis=1)))
     name = title or (f"AdaptOSOP – {rj['name']}" if rj.get("name") else "AdaptOSOP results")
     png = os.path.join(outdir, "design_smoothed.png")
+    chk = os.path.join(outdir, "smoothed_check.png")
     return write_results_html(os.path.join(outdir, "results.html"), mesh, cdata, pdata, summ, name,
-                              max_bytes, units, png if os.path.exists(png) else None)
+                              max_bytes, units, png if os.path.exists(png) else None,
+                              chk if os.path.exists(chk) else None)
 
 
 def _data_uri(path: str) -> str | None:
@@ -364,6 +368,7 @@ _TEMPLATE = """<!DOCTYPE html>
  <h1>__TITLE__</h1><div class="sub">Interactive results &middot; AdaptOSOP</div>
  <fieldset id="fs_dv" style="display:none"><legend>Design view</legend>
   <div class="row"><button id="dv_int">interactive</button><button id="dv_sm">strongly smoothed</button></div>
+  <button id="dv_ck" style="display:none">stress check of the smoothed design</button>
  </fieldset>
  <fieldset><legend>Field</legend>
   <select id="field"></select>
@@ -396,10 +401,12 @@ _TEMPLATE = """<!DOCTYPE html>
 <script id="data" type="application/json">__DATA__</script>
 <script>__SCRIPT__</script>
 <script>(function(){ const D=JSON.parse(document.getElementById('data').textContent); if(!D.smoothed_png) return;
- const fs=document.getElementById('fs_dv'), v=document.getElementById('smv'), a=document.getElementById('dv_int'),
- b=document.getElementById('dv_sm'); document.getElementById('smimg').src=D.smoothed_png; fs.style.display='';
- function show(sm){ v.style.display=sm?'block':'none'; a.classList.toggle('on',!sm); b.classList.toggle('on',sm); }
- a.onclick=()=>show(false); b.onclick=()=>show(true); show(false); })();</script>
+ const fs=document.getElementById('fs_dv'), v=document.getElementById('smv'), img=document.getElementById('smimg'),
+ a=document.getElementById('dv_int'), b=document.getElementById('dv_sm'), c=document.getElementById('dv_ck');
+ fs.style.display=''; if(D.check_png) c.style.display='';
+ function show(k){ v.style.display=k?'block':'none'; if(k) img.src=(k==='ck'?D.check_png:D.smoothed_png);
+  a.classList.toggle('on',!k); b.classList.toggle('on',k==='sm'); c.classList.toggle('on',k==='ck'); }
+ a.onclick=()=>show(''); b.onclick=()=>show('sm'); c.onclick=()=>show('ck'); show(''); })();</script>
 </body></html>
 """
 

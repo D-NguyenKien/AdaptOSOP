@@ -234,7 +234,7 @@ How the smooth shape is made:
 
 1. The element densities are blended into a smooth field \(\varphi\) by moving least squares with a linear basis over `smoothed_figure` element sizes (2.5 by default, as `very_smooth`); see step 1 of [Very smooth design](#very-smooth-design-3d-printing-assembly-cad). The design stays attached to supports and loads.
 2. The shape is the level set of \(\varphi\) that keeps the design volume.
-3. 2D: \(\varphi\) is sampled on a grid of 4 points per element size; the outline and every hole are fitted with smooth periodic splines (rms deviation 0.35 element sizes). Each curve is then **faired** (since the fix of GitHub issue #24): among the curves close to it, the one with the least total variation of the tangent angle is taken, that is, the sum of the absolute turning angles is penalized (weight 60 element sizes, less for curves shorter than 60 element sizes). Turning back and forth costs, turning steadily in one direction does not cost more than the turn itself, so a member that is straight in the design comes out as a straight line instead of a wave, an arch stays a smooth arc, and the corners where members meet stay. The problem is convex and is solved by ADMM (alternating direction method of multipliers) with an FFT step in a few hundredths of a second per curve; the corners are then rounded to a radius of at least about 3.6 element sizes. Within 2 element sizes of the domain boundary the curve blends back into the spline, so members meet supports and loads over the same width as in the design. Holes smaller than a circle of diameter equal to the radius and parts below 1% of the area are dropped, and the shape is cut to the design domain. Every curve keeps the area it encloses. The area of the cut shape is measured exactly with OpenCASCADE and the level is corrected until it is within 0.2% of the design area.
+3. 2D: \(\varphi\) is sampled on a grid of 4 points per element size; the outline and every hole are fitted with smooth periodic splines (rms deviation 0.35 element sizes). Each curve is then **faired** (since the fix of GitHub issue #24): among the curves close to it, the one with the least total variation of the tangent angle is taken, that is, the sum of the absolute turning angles is penalized (weight 60 element sizes, less for curves shorter than 60 element sizes). Turning back and forth costs, turning steadily in one direction does not cost more than the turn itself, so a member that is straight in the design comes out as a straight line instead of a wave, an arch stays a smooth arc, and the corners where members meet stay. The problem is convex and is solved by ADMM (alternating direction method of multipliers) with an FFT step in a few hundredths of a second per curve; the corners are then rounded to a radius of at least about 3.6 element sizes. Within 2 element sizes of the domain boundary the curve blends back into the spline, so members meet supports and loads over the same width as in the design. Dead-end spikes inside the domain are cut off (see [Criteria](#criteria-of-the-smoothed-2d-design)). Holes smaller than a circle of diameter equal to the radius and parts below 1% of the area are dropped, and the shape is cut to the design domain. Every curve keeps the area it encloses. The area of the cut shape is measured exactly with OpenCASCADE and the level is corrected until it is within 0.2% of the design area.
 4. 3D: the right-hand picture is the iso-surface of the very smooth export (the surface of `design_smooth.stl`), next to the surface of `design.stl`.
 
 ![design_smoothed.png of examples/lbracket_stress.json](../figures/smoothed_lbracket.png)
@@ -265,4 +265,54 @@ s = smooth_design_2d(mesh, result.xphys)            # 2D: s.curves, s.area_ratio
 smoothed_figure(mesh, result.xphys, "out/design_smoothed.png", smooth=s)
 ```
 
-The strongly smoothed design is a picture of what the part can look like. It is not the optimized design: re-analyse the smooth STEP before you use it, as for any exported design.
+### Criteria of the smoothed 2D design
+
+The smoothing blends the densities over 2.5 element sizes, so it can only keep what is wider than that: it does not invent members and it cannot make a thin member thick. A design that is black and white with members at least 2.5 element sizes wide comes out right; a design with thinner or grey members does not, and the run says so. Every 2D run measures these criteria (`smoothed_figure.criteria` in `results.json`), prints a note for each one that is not met and writes it in red under the picture; the places are circled.
+
+| # | Criterion | Limit | When it is not met |
+|---|---|---|---|
+| 1 | grayness of the design (mean of 4x(1−x)) | ≤ 0.15 (a filtered SIMP design has about 0.1) | note: use projection (Heaviside) |
+| 2 | thinnest member of the design (x ≥ 0.5), along its centre line, at least 4 element sizes long | ≥ 2.5 element sizes | note: use a larger filter radius `rmin` |
+| 3 | pieces of the design more than one element size away from the smoothed shape (lost members) | none of 4 square element sizes or more | note with the place of the largest: larger `rmin` or projection |
+| 4 | dead-end spikes inside the domain thinner than 2.5 element sizes (the ends of a lost member) | — | **cut off** (a dead end carries no load) and counted; this is the only change to the shape besides blending and fairing |
+| 5 | thinnest member of the smoothed design | ≥ 2 element sizes | note with the place |
+| 6 | area of the smoothed design | design area ± 0.2% | note |
+| 7 | supports and loads reached by the smoothed design | all | stress check not made, with the name of the set |
+| 8 | compliance and 99th-percentile von Mises stress of the smoothed design ([stress check](#stress-check-of-the-smoothed-design)) | at most 10% above the design after the run | note |
+
+Criteria 2, 3 and 5 are measured at least 1.5 element sizes inside the domain (the cut to the domain boundary makes members look thin there). Thinner members are reported, not thickened: a member that the optimizer made thin, or grey, is a weak spot of the design itself, and the cure is in the optimization, not in the drawing.
+
+![Criteria not met: a pliers half optimized with rmin = 2.5 element sizes; its crossing braces are one element wide and grey](../figures/smoothed_criteria_pliers.png)
+
+The picture shows a design that does not meet them: the crossing braces of this pliers half (filter radius 2.5 element sizes, projection on) are one element wide and grey where they cross. The blending loses them (criterion 3, circled on the design: 47 square element sizes in 3 pieces) and their ends would be left as thin spikes standing on the chords (criterion 4: 2 cut off); the stress check gives 30% more 99th-percentile stress than after the run (criterion 8). Run again with `"rmin": 4.0`, the same design meets criteria 1, 2, 4–8 (two small grey pieces, 20 square element sizes, are still lost), with compliance −2.5% and 99th-percentile stress −17% after smoothing. The other designs of this guide meet all criteria.
+
+The strongly smoothed design is a new shape, not the optimized design. For 2D runs AdaptOSOP therefore re-analyses it (next section); a 3D smooth design should be re-analysed from `design_smooth.stl` before it is used, as any exported design.
+
+### Stress check of the smoothed design
+
+Since the fix of GitHub issue #25, every 2D topology run with a static analysis (compliance and stress objectives, SIMP, BESO, MMA, IPOPT, adaptive and MFEM runs) also writes `smoothed_check.png`: the strongly smoothed shape is meshed with triangles of the element size of the run, gets the supports and loads of the project, and is analysed again. The picture shows the von Mises stress of three states on one colour scale, with the numbers under each:
+
+- **Initial design domain**: the full domain, solid everywhere, before the optimization;
+- **After AdaptOSOP run**: the design as the run analysed it (element densities with the SIMP stiffness of the run); the stress is that of the solid material in the elements with density above 0.5, as `max_von_mises_solid` in `results.json`;
+- **Strongly smoothed (re-meshed)**: the smoothed shape as a solid part.
+
+![smoothed_check.png of examples/lbracket_stress.json](../figures/smoothed_check_lbracket.png)
+
+`results.json` gets a `smoothed_check` entry with, for each state, the area and its fraction of the domain, the compliance (load cases weighted as in the run), the mean displacement of the loaded nodes, the largest displacement, the largest and the 99th-percentile von Mises stress and the number of elements, and `change_smoothed_vs_optimized` (relative changes of the smoothed design against the design after the run). If the compliance or the 99th-percentile stress of the smoothed design is more than 10% higher, the run prints a note (listed under `worse`), and `results.html` shows the picture as a third **Design view**.
+
+Supports and loads are found on the new mesh by position: a boundary node of the smoothed part belongs to a set when it lies on a boundary edge of that set in the run's mesh. Forces are totals spread over the nodes of their set, so the smoothed part carries the same load. If the smoothed part does not reach a support or a load (the blending cut the member that stood on it), the check stops with a message that names the set.
+
+How to read it:
+
+- The smoothed part is usually a little stiffer than the design after the run (lower compliance), because the intermediate densities at the member edges, which SIMP penalizes, become solid material. On the L-bracket above the compliance is 1.2% lower and the 99th-percentile stress 1.1% higher; on the new test problems of #25 (deep beam, shelf bracket, portal frame, ring spanner) the compliance changed by −15% to +2% and the 99th-percentile stress by −6% to +2%.
+- The **largest** stress sits at a support, a point load or a re-entrant corner, where it is singular: it grows as the mesh is refined, and its value on two different meshes is not comparable. Compare the 99th percentile.
+- A clearly worse smoothed design has lost members: thin members (about two element sizes or less) are blended away by the radius. On a pair of pliers with thin cross-bracing the 99th-percentile stress of the smoothed design was 36% higher. A smaller `smoothed_figure` radius keeps more of the design; a finer mesh or a larger `rmin` in the optimization gives members that survive the smoothing.
+
+Switch the check off with `"smoothed_check": false` in the optimization block. It takes a few seconds (L-bracket, 6 400 elements: about 1 s for the mesh and the three analyses). In Python:
+
+```python
+from adaptosop.smooth_check import check_smoothed_2d, figure
+ch = check_smoothed_2d(project, mesh, result.xphys, s)     # s: smooth_design_2d(mesh, result.xphys)
+print(ch["table"]["change_smoothed_vs_optimized"])
+figure(ch, "out/smoothed_check.png")
+```
